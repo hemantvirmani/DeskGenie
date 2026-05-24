@@ -173,6 +173,12 @@
       "$comment_topK": "Maximum number of past episodes to inject per request.",
       "similarityThreshold": 0.40,
       "$comment_similarityThreshold": "Minimum cosine similarity (0–1) for an episode to be included. 0.40 works well for all-MiniLM-L6-v2; raise to be stricter."
+    },
+    "semantic": {
+      "$comment": "Semantic memory: distilled user facts written to semantic_memory.md and injected into every prompt.",
+      "enabled": true,
+      "distillationEveryN": 5,
+      "$comment_distillationEveryN": "Run distillation after every N indexed episodes. Lower = more frequent updates, more LLM calls."
     }
   }
 }

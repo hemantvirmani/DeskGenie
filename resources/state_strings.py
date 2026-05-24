@@ -17,6 +17,7 @@ class StateKeys:
     FILE_NAME = "file_name"
     CHAT_HISTORY = "chat_history"
     EPISODIC_CONTEXT = "episodic_context"
+    SEMANTIC_CONTEXT = "semantic_context"
 
 
 class ModelProviders:

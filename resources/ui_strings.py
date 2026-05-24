@@ -60,12 +60,18 @@ class AgentStrings:
     FINAL_ANSWER = "Final Answer: {answer}"
 
     # Memory
+    MEMORY_SEMANTIC_HEADER = (
+        "## What I generally know about this user\n\n"
+        "The following facts have been distilled from many past interactions. "
+        "Apply them proactively — do not say you lack access to this information."
+    )
     MEMORY_EPISODIC_HEADER = (
         "## What I already know about this user\n\n"
         "The following was established in prior conversations with this user. "
         "Use it to answer questions — do not say you lack access to this information."
     )
     MEMORY_EPISODIC_RETRIEVED = "[Memory] Retrieved {count} relevant past episode(s)"
+    MEMORY_SEMANTIC_LOADED = "[Memory] Injecting semantic memory ({chars} chars)"
 
 
 class ToolStrings:

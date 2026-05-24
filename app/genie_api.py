@@ -221,11 +221,11 @@ async def run_agent_task(task_id: str, message: str, file_name: str = None, chat
                 "message_length": len(message),
                 "mode": "chat"
             }):
-                # Phase 2: retrieve episodic context from past sessions
-                episodic_context = memory.build_context(message, chat_id)
+                # Phase 2+3: retrieve episodic and semantic context
+                episodic_context, semantic_context = memory.build_context(message, chat_id)
 
                 agent = MyGAIAAgents(logger=logger)
-                result = agent(message, file_name, chat_history=chat_history, episodic_context=episodic_context)
+                result = agent(message, file_name, chat_history=chat_history, episodic_context=episodic_context, semantic_context=semantic_context)
 
                 # Phase 2: index this episode after a successful run
                 if chat_id:

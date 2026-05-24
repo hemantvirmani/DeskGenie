@@ -314,10 +314,16 @@ DeskGenie/
 
 ## Roadmap
 
-- [x] Memory — short-term (current session) 
-- [x] Memory — episodic cross-session recall (ChromaDB)
-- [ ] Memory — semantic layer: distilled user facts injected into every prompt (Phase 3)
+- [ ] Memory — semantic distillation at regular intervals instead of every N steps only. If its happening at regular intervals, we can increase N.
+- [ ] Memory — precise distillation input: store `last_distilled_at` timestamp in `distillation_state.json` and query ChromaDB with `timestamp > last_distilled_at` so only genuinely new episodes are fed to the LLM, replacing the current imprecise N×2 window
+- [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
+- [ ] Memory — episodic pruning strategy (oldest/least-relevant episodes evicted as the ChromaDB collection grows)
+- [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
+- [ ] Add support for Multiple-Subagents
 - [ ] Scheduled tasks (run agent headlessly on a schedule, results visible in UI)
+- [x] Memory — short-term (current session)
+- [x] Memory — episodic cross-session recall (ChromaDB)
+- [x] Memory — semantic layer: distilled user facts injected into every prompt (Phase 3)
 - [x] Smoke tests for the desktop exe (CI) — basic import/startup check
 - [ ] End-to-end tests for the desktop exe (CI)
 - [ ] Comprehensive test suite

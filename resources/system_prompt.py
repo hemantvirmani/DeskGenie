@@ -111,3 +111,46 @@ def get_system_prompt() -> str:
 
 # Backward-compat alias for any code that imports SYSTEM_PROMPT directly.
 SYSTEM_PROMPT = get_system_prompt()
+
+
+_DISTILLATION_PROMPT_TEMPLATE = """\
+You are a memory distiller for a personal AI assistant called DeskGenie.
+Your job is to extract durable facts about the user from their recent interactions.
+
+## Recent interactions
+{episodes}
+
+## Existing facts (may be empty)
+{existing}
+
+## Rules
+- Only extract facts that are supported by 2 or more interactions, not one-off events.
+- Use hedged language: "tends to", "often", "prefers" — never "always" or "never".
+- Maximum 25 facts in the output. Prune the least-supported facts if over the limit.
+- Remove duplicates and resolve contradictions — the more recent interaction wins.
+- Do NOT store absolute file paths. Use folder alias names or descriptions instead.
+- Merge these new observations with the existing facts, keeping what still holds true.
+
+## Output format
+Return ONLY the markdown fact list, no preamble, no explanation, no code fences.
+Start the output with exactly this header line:
+
+# What I know about you
+
+Then one bullet per fact, like:
+- Prefers output files saved to the downloads folder
+- Often works with PDF and image files
+"""
+
+
+def get_distillation_prompt(episodes: str, existing: str) -> str:
+    """Build the semantic distillation prompt.
+
+    Args:
+        episodes: Formatted recent episode text.
+        existing: Current contents of semantic_memory.md, or empty string.
+
+    Returns:
+        Fully resolved prompt string ready to send to the LLM.
+    """
+    return _DISTILLATION_PROMPT_TEMPLATE.format(episodes=episodes, existing=existing or "None yet.")

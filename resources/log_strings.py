@@ -359,6 +359,10 @@ class MemoryMessages:
     EPISODIC_SKIPPED_ERROR = "[MEMORY] Skipping indexing — answer is an error response"
     EPISODIC_SKIPPED_DISABLED = "[MEMORY] Episodic memory disabled — skipping"
     BACKFILL_COMPLETE = "[MEMORY] Backfill complete: indexed {total} episodes from {chats} chats"
+    SEMANTIC_DISTILLED = "[MEMORY] Semantic memory updated ({facts} facts)"
+    SEMANTIC_DISTILL_EMPTY = "[MEMORY] Distiller returned empty output — semantic_memory.md unchanged"
+    SEMANTIC_DISTILL_ERROR = "[MEMORY] Semantic distillation failed: {error}"
+    SEMANTIC_SKIPPED_DISABLED = "[MEMORY] Semantic memory disabled — skipping"
 
 
 class APILogging:

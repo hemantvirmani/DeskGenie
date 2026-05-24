@@ -148,6 +148,10 @@ DEFAULT_CONFIG: dict = {
             "enabled": True,
             "topK": 3,
             "similarityThreshold": 0.40
+        },
+        "semantic": {
+            "enabled": True,
+            "distillationEveryN": 5
         }
     }
 }

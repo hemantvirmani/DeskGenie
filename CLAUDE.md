@@ -149,6 +149,10 @@ Before suggesting any CLI command for an installed tool:
 
 This applies to: `fastmcp`, `uvx`, `npx`, `pyinstaller`, `langchain-cli`, and any other tool where the installed version may differ from training data.
 
+## Git
+
+**Never commit without an explicit request.** Finishing a code task does not mean committing it. Wait for the user to say "commit this" or similar before staging or committing anything.
+
 ## Behavioral Guidelines
 
 ### 1. Think Before Coding

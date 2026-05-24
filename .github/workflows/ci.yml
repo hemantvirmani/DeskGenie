@@ -26,6 +26,9 @@ jobs:
       - name: Python compile check
         run: python -m compileall . -q -x "venv|\.venv|node_modules|dist|frontend"
 
+      - name: Semantic memory smoke tests
+        run: python tests/smoke_semantic.py
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:

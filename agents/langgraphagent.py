@@ -55,6 +55,7 @@ class AgentState(TypedDict):
     file_name: str
     chat_history: list      # prior Q&A pairs from current session; read-only after init
     episodic_context: str   # formatted past episodes from other sessions; read-only after init
+    semantic_context: str   # distilled user facts from semantic_memory.md; read-only after init
 
 
 class LangGraphAgent:
@@ -148,12 +149,16 @@ class LangGraphAgent:
         if state.get(SK.FILE_NAME):
             question_content += AR.FILE_REFERENCE_NOTE.format(file_name=state[SK.FILE_NAME])
 
-        # Build system prompt — append episodic context block if available
+        # Build system prompt — semantic facts first, then episodic episodes
         system_content = get_system_prompt()
+        semantic = state.get(SK.SEMANTIC_CONTEXT, "")
+        if semantic:
+            system_content += f"\n\n{S.MEMORY_SEMANTIC_HEADER}\n{semantic}"
+            self.logger.info(S.MEMORY_SEMANTIC_LOADED.format(chars=len(semantic)))
         episodic = state.get(SK.EPISODIC_CONTEXT, "")
         if episodic:
             system_content += f"\n\n{S.MEMORY_EPISODIC_HEADER}\n{episodic}"
-            self.logger.info(S.MEMORY_EPISODIC_RETRIEVED.format(count=episodic.count("[") ))
+            self.logger.info(S.MEMORY_EPISODIC_RETRIEVED.format(count=episodic.count("[")))
 
         messages = [SystemMessage(content=system_content)]
 
@@ -315,7 +320,7 @@ class LangGraphAgent:
         return graph.compile()
 
     @track_agent_execution("LangGraph")
-    def __call__(self, question: str, file_name: Optional[str] = None, chat_history: Optional[list] = None, episodic_context: Optional[str] = None) -> str:
+    def __call__(self, question: str, file_name: Optional[str] = None, chat_history: Optional[list] = None, episodic_context: Optional[str] = None, semantic_context: Optional[str] = None) -> str:
         """Invoke the agent graph with the given question and return the final answer.
 
         Args:
@@ -323,6 +328,7 @@ class LangGraphAgent:
             file_name: Optional file name if the question references a file
             chat_history: Prior Q&A pairs from the current chat session
             episodic_context: Formatted past episodes from other chat sessions
+            semantic_context: Distilled user facts from semantic_memory.md
         """
 
         truncated_q = f"{question[:50]}..." if len(question) > 50 else question
@@ -340,6 +346,7 @@ class LangGraphAgent:
                     SK.FILE_NAME: file_name or "",
                     SK.CHAT_HISTORY: chat_history or [],
                     SK.EPISODIC_CONTEXT: episodic_context or "",
+                    SK.SEMANTIC_CONTEXT: semantic_context or "",
                 },
                 config={"recursion_limit": config.AGENT_RECURSION_LIMIT}
             )

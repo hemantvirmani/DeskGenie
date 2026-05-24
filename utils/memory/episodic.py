@@ -1,5 +1,6 @@
 """Episodic memory — index and retrieve past Q&A episodes via ChromaDB."""
 
+import time
 from typing import Optional
 from resources.log_strings import MemoryMessages as MM
 
@@ -36,6 +37,7 @@ def index_episode(
             "msg_index": msg_index,
             "has_file": has_file,
             "tools_used": ",".join(tools_used or []),
+            "timestamp": int(time.time()),
         }
         collection.upsert(ids=[doc_id], documents=[text], metadatas=[metadata])
         print(MM.EPISODIC_INDEXED.format(doc_id=doc_id))
@@ -95,6 +97,41 @@ def retrieve_similar_episodes(
             episodes.append({"text": doc, "metadata": meta, "similarity": similarity})
 
         return episodes[:top_k]
+
+    except Exception as e:
+        print(MM.EPISODIC_QUERY_ERROR.format(error=e))
+        return []
+
+
+def get_recent_episodes(limit: int = 20) -> list:
+    """Return the *limit* most recent indexed episodes, sorted newest-first.
+
+    Used by the distiller to extract semantic facts from recent interactions.
+    Episodes without a timestamp (indexed before Phase 3) sort to the oldest end.
+
+    Args:
+        limit: Maximum number of episodes to return.
+
+    Returns:
+        List of dicts: [{text, metadata}], newest first. Empty list on failure.
+    """
+    from utils.memory.chroma_client import get_episodic_collection
+
+    try:
+        collection = get_episodic_collection()
+        if collection.count() == 0:
+            return []
+
+        result = collection.get(include=["documents", "metadatas"])
+        docs = result.get("documents") or []
+        metas = result.get("metadatas") or []
+
+        episodes = [
+            {"text": doc, "metadata": meta}
+            for doc, meta in zip(docs, metas)
+        ]
+        episodes.sort(key=lambda e: e["metadata"].get("timestamp", 0), reverse=True)
+        return episodes[:limit]
 
     except Exception as e:
         print(MM.EPISODIC_QUERY_ERROR.format(error=e))

@@ -1,8 +1,10 @@
-"""MemoryManager — orchestrates episodic context retrieval and post-run indexing."""
+"""MemoryManager — orchestrates episodic + semantic context retrieval and post-run indexing."""
 
-from typing import Optional
+import json
+from typing import Optional, Tuple
 
 from utils.user_config import get_memory_config
+from utils.data_dir import get_memory_dir
 from resources.log_strings import MemoryMessages as MM
 
 
@@ -16,30 +18,58 @@ _SKIP_PATTERNS = (
     "I don't have any information",
 )
 
+_DISTILLATION_STATE_FILE = "distillation_state.json"
+
+
+def _load_distillation_state() -> dict:
+    """Return persisted distillation counter, defaulting to zero."""
+    path = get_memory_dir() / _DISTILLATION_STATE_FILE
+    if not path.exists():
+        return {"episodes_since_last_distillation": 0}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {"episodes_since_last_distillation": 0}
+
+
+def _save_distillation_state(state: dict) -> None:
+    path = get_memory_dir() / _DISTILLATION_STATE_FILE
+    try:
+        path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
 
 class MemoryManager:
-    """Manages episodic memory: retrieves context before a run, indexes after."""
+    """Manages episodic and semantic memory: retrieves context before a run, indexes after."""
 
-    def build_context(self, question: str, chat_id: Optional[str]) -> str:
-        """Retrieve formatted episodic context for injection into the system prompt.
+    def build_context(self, question: str, chat_id: Optional[str]) -> Tuple[str, str]:
+        """Retrieve episodic and semantic context for injection into the system prompt.
 
         Args:
             question: The current user question.
             chat_id: Current chat group ID (episodes from this chat are excluded).
 
         Returns:
-            Formatted string block of relevant past Q&A pairs, or empty string if
-            memory is disabled, no results meet the threshold, or retrieval fails.
+            Tuple of (episodic_context, semantic_context). Either may be empty string
+            if memory is disabled, no results meet the threshold, or retrieval fails.
         """
         cfg = get_memory_config()
         if not cfg.get("enabled", True):
-            return ""
+            return "", ""
+
+        episodic = self._build_episodic_context(question, chat_id, cfg)
+        semantic = self._build_semantic_context(cfg)
+        return episodic, semantic
+
+    def _build_episodic_context(self, question: str, chat_id: Optional[str], cfg: dict) -> str:
+        """Retrieve formatted episodic context."""
         episodic_cfg = cfg.get("episodic", {})
         if not episodic_cfg.get("enabled", True):
             return ""
 
         top_k = episodic_cfg.get("topK", 3)
-        threshold = episodic_cfg.get("similarityThreshold", 0.72)
+        threshold = episodic_cfg.get("similarityThreshold", 0.40)
 
         from utils.memory.episodic import retrieve_similar_episodes
 
@@ -63,6 +93,15 @@ class MemoryManager:
 
         return "\n".join(lines).rstrip()
 
+    def _build_semantic_context(self, cfg: dict) -> str:
+        """Read semantic_memory.md if semantic memory is enabled."""
+        semantic_cfg = cfg.get("semantic", {})
+        if not semantic_cfg.get("enabled", True):
+            return ""
+
+        from utils.memory.semantic import read_semantic_memory
+        return read_semantic_memory()
+
     def post_run_index(
         self,
         chat_id: str,
@@ -72,7 +111,7 @@ class MemoryManager:
         answer: str,
         has_file: bool = False,
     ) -> None:
-        """Index a completed Q&A episode for future episodic retrieval.
+        """Index a completed Q&A episode and trigger distillation if due.
 
         Skips indexing if memory is disabled, the answer signals an error,
         or the episode is from CLI mode (no chat_id).
@@ -109,3 +148,40 @@ class MemoryManager:
             answer=answer,
             has_file=has_file,
         )
+
+        self._maybe_distill(cfg)
+
+    def _maybe_distill(self, cfg: dict) -> None:
+        """Increment episode counter and run distillation if the threshold is reached."""
+        semantic_cfg = cfg.get("semantic", {})
+        if not semantic_cfg.get("enabled", True):
+            return
+
+        every_n = semantic_cfg.get("distillationEveryN", 5)
+        state = _load_distillation_state()
+        count = state.get("episodes_since_last_distillation", 0) + 1
+
+        if count >= every_n:
+            ran = self.run_distillation()
+            _save_distillation_state({"episodes_since_last_distillation": 0 if ran else count})
+        else:
+            _save_distillation_state({"episodes_since_last_distillation": count})
+
+    def run_distillation(self) -> bool:
+        """Run semantic distillation immediately, regardless of the episode counter.
+
+        Can be called from any context: post-run trigger, a scheduled task,
+        a timed job, or a manual /distill-memory command.
+
+        Returns:
+            True if distillation ran and semantic_memory.md was updated.
+        """
+        cfg = get_memory_config()
+        if not cfg.get("enabled", True):
+            return False
+        if not cfg.get("semantic", {}).get("enabled", True):
+            print(MM.SEMANTIC_SKIPPED_DISABLED)
+            return False
+
+        from utils.memory.distiller import run_distillation as _distill
+        return _distill()
