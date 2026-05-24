@@ -151,7 +151,8 @@ DEFAULT_CONFIG: dict = {
         },
         "semantic": {
             "enabled": True,
-            "distillationEveryN": 5
+            "distillationEveryN": 20,
+            "distillationIntervalMinutes": 60
         }
     }
 }

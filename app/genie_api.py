@@ -29,7 +29,7 @@ from utils.langfuse_tracking import track_session
 from utils.log_streamer import LogStreamer, create_logger, set_global_logger, get_global_logger
 from utils.chat_storage import list_chats, get_chat, save_chat, delete_chat
 from utils.user_config import get_memory_config
-from utils.memory import MemoryManager
+from utils.memory import MemoryManager, start_distillation_scheduler
 from resources.ui_strings import APIStrings as S
 from resources.log_strings import APIMessages as API
 
@@ -43,6 +43,7 @@ async def lifespan(app: FastAPI):
     """Handle startup and shutdown events."""
     print(API.SERVER_STARTING)
     _shutdown_event.clear()
+    start_distillation_scheduler(_shutdown_event)
     # Set global logger to LogStreamer for UI mode (no console output)
     set_global_logger(LogStreamer(task_id="global", console_output=False))
     yield

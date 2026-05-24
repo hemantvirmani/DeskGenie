@@ -123,6 +123,46 @@ def clear_episodic_collection() -> int:
         return 0
 
 
+def get_episodes_since(since_timestamp: float, limit: int = 200) -> list:
+    """Return episodes indexed after since_timestamp, sorted newest-first.
+
+    Uses ChromaDB metadata filtering so only genuinely new episodes are fetched
+    rather than a fixed-size recency window.
+
+    Args:
+        since_timestamp: Unix timestamp (seconds). Episodes with timestamp >
+            this value are returned.
+        limit: Safety cap on returned episodes.
+
+    Returns:
+        List of dicts: [{text, metadata}], newest first. Empty list on failure.
+    """
+    from utils.memory.chroma_client import get_episodic_collection
+
+    try:
+        collection = get_episodic_collection()
+        if collection.count() == 0:
+            return []
+
+        result = collection.get(
+            where={"timestamp": {"$gt": int(since_timestamp)}},
+            include=["documents", "metadatas"],
+        )
+        docs = result.get("documents") or []
+        metas = result.get("metadatas") or []
+
+        episodes = [
+            {"text": doc, "metadata": meta}
+            for doc, meta in zip(docs, metas)
+        ]
+        episodes.sort(key=lambda e: e["metadata"].get("timestamp", 0), reverse=True)
+        return episodes[:limit]
+
+    except Exception as e:
+        print(MM.EPISODIC_QUERY_ERROR.format(error=e))
+        return []
+
+
 def get_recent_episodes(limit: int = 20) -> list:
     """Return the *limit* most recent indexed episodes, sorted newest-first.
 

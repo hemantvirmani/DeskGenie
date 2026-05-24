@@ -9,26 +9,33 @@ from resources.log_strings import MemoryMessages as MM
 from resources.system_prompt import get_distillation_prompt
 
 
-def run_distillation() -> bool:
+def run_distillation(last_distilled_at: float = 0.0) -> bool:
     """Extract/rewrite semantic_memory.md from recent episodes via the active LLM.
 
-    Fetches the most recent episodes from ChromaDB, reads the existing
-    semantic_memory.md, asks the active LLM provider to merge and distil,
-    and overwrites the file with the result.
+    When last_distilled_at > 0, fetches only episodes newer than that timestamp
+    so the LLM sees precisely the new data. On first run (last_distilled_at == 0),
+    falls back to the 50 most recent episodes.
+
+    Args:
+        last_distilled_at: Unix timestamp of the previous successful distillation.
+            Pass 0.0 to use the fallback recent-window behaviour.
 
     Returns:
         True if distillation ran and the file was updated, False otherwise
-        (no episodes, LLM error, etc.). Errors are logged but never raised.
+        (no new episodes, LLM error, etc.). Errors are logged but never raised.
     """
     try:
-        from utils.memory.episodic import get_recent_episodes
         from utils.memory.semantic import read_semantic_memory, write_semantic_memory
-        from utils.user_config import get_memory_config
 
-        cfg = get_memory_config()
-        every_n = cfg.get("semantic", {}).get("distillationEveryN", 5)
-        # Use 2× the distillation window so the LLM has context for the "2+ episodes" rule
-        episodes = get_recent_episodes(limit=every_n * 2)
+        if last_distilled_at > 0:
+            from utils.memory.episodic import get_episodes_since
+            episodes = get_episodes_since(last_distilled_at)
+            if not episodes:
+                print(MM.SEMANTIC_DISTILL_NO_NEW)
+                return False
+        else:
+            from utils.memory.episodic import get_recent_episodes
+            episodes = get_recent_episodes(limit=50)
 
         if not episodes:
             return False

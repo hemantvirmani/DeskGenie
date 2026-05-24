@@ -1,6 +1,7 @@
 """MemoryManager — orchestrates episodic + semantic context retrieval and post-run indexing."""
 
 import json
+import time
 import threading
 from typing import Optional, Tuple
 
@@ -23,14 +24,16 @@ _DISTILLATION_STATE_FILE = "distillation_state.json"
 
 
 def _load_distillation_state() -> dict:
-    """Return persisted distillation counter, defaulting to zero."""
+    """Return persisted distillation state, defaulting to zero/never."""
     path = get_memory_dir() / _DISTILLATION_STATE_FILE
+    defaults = {"episodes_since_last_distillation": 0, "last_distilled_at": 0.0}
     if not path.exists():
-        return {"episodes_since_last_distillation": 0}
+        return defaults
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        state = json.loads(path.read_text(encoding="utf-8"))
+        return {**defaults, **state}
     except Exception:
-        return {"episodes_since_last_distillation": 0}
+        return defaults
 
 
 def _save_distillation_state(state: dict) -> None:
@@ -153,26 +156,37 @@ class MemoryManager:
         threading.Thread(target=self._maybe_distill, args=(cfg,), daemon=True).start()
 
     def _maybe_distill(self, cfg: dict) -> None:
-        """Increment episode counter and run distillation if the threshold is reached."""
+        """Increment episode counter and run distillation when the N-count threshold is reached."""
         semantic_cfg = cfg.get("semantic", {})
         if not semantic_cfg.get("enabled", True):
             return
 
-        every_n = semantic_cfg.get("distillationEveryN", 5)
+        every_n = semantic_cfg.get("distillationEveryN", 20)
         state = _load_distillation_state()
         count = state.get("episodes_since_last_distillation", 0) + 1
 
         if count >= every_n:
             ran = self.run_distillation()
-            _save_distillation_state({"episodes_since_last_distillation": 0 if ran else count})
+            if not ran:
+                # Keep counter so we retry on the next episode
+                _save_distillation_state({
+                    "episodes_since_last_distillation": count,
+                    "last_distilled_at": state.get("last_distilled_at", 0.0),
+                })
         else:
-            _save_distillation_state({"episodes_since_last_distillation": count})
+            _save_distillation_state({
+                "episodes_since_last_distillation": count,
+                "last_distilled_at": state.get("last_distilled_at", 0.0),
+            })
 
     def run_distillation(self) -> bool:
         """Run semantic distillation immediately, regardless of the episode counter.
 
         Can be called from any context: post-run trigger, a scheduled task,
         a timed job, or a manual /distill-memory command.
+
+        Reads last_distilled_at from state so the distiller receives only genuinely
+        new episodes. Updates state on success (resets counter, advances timestamp).
 
         Returns:
             True if distillation ran and semantic_memory.md was updated.
@@ -184,8 +198,17 @@ class MemoryManager:
             print(MM.SEMANTIC_SKIPPED_DISABLED)
             return False
 
+        state = _load_distillation_state()
+        last_distilled_at = state.get("last_distilled_at", 0.0)
+
         from utils.memory.distiller import run_distillation as _distill
-        return _distill()
+        ran = _distill(last_distilled_at=last_distilled_at)
+        if ran:
+            _save_distillation_state({
+                "episodes_since_last_distillation": 0,
+                "last_distilled_at": time.time(),
+            })
+        return ran
 
     def clear_episodic(self) -> str:
         """Wipe all episodes from the ChromaDB episodic collection.
@@ -223,3 +246,26 @@ class MemoryManager:
         msg = MM.MEMORY_CLEARED.format(count=count)
         print(msg)
         return msg
+
+
+def start_distillation_scheduler(shutdown_event: threading.Event) -> None:
+    """Start a daemon thread that runs distillation on a fixed wall-clock interval.
+
+    Reads distillationIntervalMinutes from config on each wake-up so changes
+    to config.json take effect without a restart. Uses shutdown_event.wait()
+    instead of sleep() so the thread exits promptly when the app shuts down.
+
+    Args:
+        shutdown_event: Event that is set when the app is shutting down.
+    """
+    def _loop() -> None:
+        while not shutdown_event.is_set():
+            cfg = get_memory_config()
+            interval_minutes = cfg.get("semantic", {}).get("distillationIntervalMinutes", 60)
+            shutdown_event.wait(timeout=interval_minutes * 60)
+            if shutdown_event.is_set():
+                break
+            print(MM.SEMANTIC_DISTILL_TIMER.format(elapsed=interval_minutes * 60))
+            MemoryManager().run_distillation()
+
+    threading.Thread(target=_loop, daemon=True, name="distillation-scheduler").start()
