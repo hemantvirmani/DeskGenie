@@ -1,6 +1,7 @@
 """MemoryManager — orchestrates episodic + semantic context retrieval and post-run indexing."""
 
 import json
+import threading
 from typing import Optional, Tuple
 
 from utils.user_config import get_memory_config
@@ -149,7 +150,7 @@ class MemoryManager:
             has_file=has_file,
         )
 
-        self._maybe_distill(cfg)
+        threading.Thread(target=self._maybe_distill, args=(cfg,), daemon=True).start()
 
     def _maybe_distill(self, cfg: dict) -> None:
         """Increment episode counter and run distillation if the threshold is reached."""
