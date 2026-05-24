@@ -35,24 +35,13 @@ if _base_dir not in sys.path:
     sys.path.insert(0, _base_dir)
 
 # ---------------------------------------------------------------------------
-# 2. Load .env (dev convenience — prod uses system environment variables)
-# ---------------------------------------------------------------------------
-try:
-    from dotenv import load_dotenv
-    _env_file = os.path.join(_base_dir, '.env')
-    if os.path.exists(_env_file):
-        load_dotenv(_env_file)
-except ImportError:
-    pass  # python-dotenv not installed — silently skip
-
-# ---------------------------------------------------------------------------
-# 3. Detect mode
+# 2. Detect mode
 # ---------------------------------------------------------------------------
 _is_cli: bool = '--query' in sys.argv or '--gaia' in sys.argv
 _is_smoke_test: bool = '--smoke-test' in sys.argv
 
 # ---------------------------------------------------------------------------
-# 4. Windows console allocation for CLI mode inside a windowed exe.
+# 3. Windows console allocation for CLI mode inside a windowed exe.
 #    Must happen BEFORE basicConfig so the StreamHandler captures a valid
 #    sys.stderr (windowed exes have sys.stderr = None by default).
 # ---------------------------------------------------------------------------
@@ -64,7 +53,7 @@ if _is_cli and _is_frozen and sys.platform == 'win32':
     sys.stdin  = open('CONIN$',  'r', encoding='utf-8')
 
 # ---------------------------------------------------------------------------
-# 5. Apply log level from config.json (after console is ready)
+# 4. Apply log level from config.json (after console is ready)
 # ---------------------------------------------------------------------------
 import logging as _logging
 from utils.user_config import get_log_level as _get_log_level
