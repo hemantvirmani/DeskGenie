@@ -115,7 +115,7 @@ We welcome pull requests! Here's how to contribute:
    
    **Terminal 1 - Backend**:
    ```bash
-   python app/main.py
+   python deskgenie.py --server
    ```
    
    **Terminal 2 - Frontend**:

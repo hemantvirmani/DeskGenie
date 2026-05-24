@@ -10,14 +10,14 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 # Activate virtual environment (Windows)
 venv\Scripts\activate
 
-# Run backend (dev)
-python app/main.py
+# Run backend / web server (no window)
+python deskgenie.py --server
 
 # Run a single query (CLI)
-python app/main.py --query "your query here"
+python deskgenie.py --query "your query here"
 
 # Run GAIA benchmark (all questions)
-python app/main.py --gaia
+python deskgenie.py --gaia
 
 # Check all Python files compile
 python -m compileall . -q
@@ -55,7 +55,7 @@ python desktop/build.py
 
 ### Production (web server only)
 
-Build frontend first (`npm run build`), then `python app/main.py` serves both API and static files on port 8000.
+Build frontend first (`npm run build`), then `python deskgenie.py --server` serves both API and static files on port 8000.
 
 ## Architecture
 

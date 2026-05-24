@@ -92,8 +92,8 @@ source .venv/bin/activate        # Linux/macOS
 # Desktop app (recommended — native window, system tray)
 python deskgenie.py
 
-# Or: web UI only
-python app/main.py
+# Or: web server only (no window)
+python deskgenie.py --server
 # Then open http://localhost:8000
 ```
 
@@ -406,6 +406,7 @@ DeskGenie/
 - [ ] Memory — episodic pruning strategy (oldest/least-relevant episodes evicted as the ChromaDB collection grows)
 - [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
 - [ ] LiteLLM for enhanced routing to different providers
+- [ ] Better icon for DeskGenie
 - [ ] Add support for Multiple-Subagents
 - [ ] End-to-end tests for the desktop exe (CI)
 - [ ] Comprehensive unit test suite
@@ -432,7 +433,7 @@ DeskGenie/
 
 Yes — two other modes are available:
 
-- **Web UI**: `python app/main.py` → open `http://localhost:8000`. For dev hot-reload, run `python app/main.py` and `cd frontend && npm run dev` in separate terminals, then open `http://localhost:5173`.
+- **Web UI**: `python deskgenie.py --server` → open `http://localhost:8000`. For dev hot-reload, run `python deskgenie.py --server` and `cd frontend && npm run dev` in separate terminals, then open `http://localhost:5173`.
 - **CLI**: `python deskgenie.py --query "Merge all PDFs in my Downloads folder"`
 
 **Q. Can I use the file-ops tools from Claude Desktop or another MCP client?**

@@ -180,7 +180,7 @@ if [ -f "$ENV_FILE" ]; then
   echo "    export \$(grep -v '^#' .env | xargs)"
 fi
 
-echo "    python app/main.py"
+echo "    python deskgenie.py --server"
 echo ""
 echo -e "  ${BOLD}Terminal 2 — Frontend (dev mode):${RESET}"
 echo "    cd frontend"

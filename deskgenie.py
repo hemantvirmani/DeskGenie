@@ -7,6 +7,10 @@ GUI mode (default)
     python deskgenie.py
     DeskGenie.exe
 
+Web server mode (no window)
+    python deskgenie.py --server
+    DeskGenie.exe --server
+
 CLI mode
     python deskgenie.py --query "your query"
     python deskgenie.py --gaia
@@ -39,14 +43,15 @@ if _base_dir not in sys.path:
 # 2. Detect mode
 # ---------------------------------------------------------------------------
 _is_cli: bool = '--query' in sys.argv or '--gaia' in sys.argv
+_is_server: bool = '--server' in sys.argv
 _is_smoke_test: bool = '--smoke-test' in sys.argv
 
 # ---------------------------------------------------------------------------
-# 3. Windows console allocation for CLI mode inside a windowed exe.
+# 3. Windows console allocation for non-GUI modes inside a windowed exe.
 #    Must happen BEFORE basicConfig so the StreamHandler captures a valid
 #    sys.stderr (windowed exes have sys.stderr = None by default).
 # ---------------------------------------------------------------------------
-if _is_cli and _is_frozen and sys.platform == 'win32':
+if (_is_cli or _is_server) and _is_frozen and sys.platform == 'win32':
     import ctypes
     ctypes.windll.kernel32.AllocConsole()
     sys.stdout = open('CONOUT$', 'w', encoding='utf-8')
@@ -59,6 +64,24 @@ if _is_cli and _is_frozen and sys.platform == 'win32':
 import logging as _logging
 from utils.user_config import get_log_level as _get_log_level
 _logging.basicConfig(level=_get_log_level())
+
+
+# ---------------------------------------------------------------------------
+# Server mode
+# ---------------------------------------------------------------------------
+def _run_server() -> None:
+    """Start the FastAPI/uvicorn web server without a native window."""
+    import uvicorn
+    from app.genie_api import app as _app
+    from resources.log_strings import CLIMessages as CLI
+
+    print(CLI.SECTION_SEPARATOR)
+    print(CLI.LAUNCHING_UI)
+    print(CLI.BACKEND_API)
+    print(CLI.FRONTEND_PRODUCTION)
+    print(CLI.DEV_INSTRUCTIONS)
+
+    uvicorn.run(_app, host="0.0.0.0", port=8000)
 
 
 # ---------------------------------------------------------------------------
@@ -208,5 +231,7 @@ if __name__ == '__main__':
         sys.exit(0)
     elif _is_cli:
         _run_cli()
+    elif _is_server:
+        _run_server()
     else:
         _run_gui()
