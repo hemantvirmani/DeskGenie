@@ -87,7 +87,7 @@ def run_single_query(query: str) -> str:
     Returns:
         str: The agent's response
     """
-    from agents.agents import MyGAIAAgents
+    from agents.agents import DeskGenieAgent
     from utils.langfuse_tracking import track_session
 
     print(CLI.QUERY_HEADER)
@@ -100,7 +100,7 @@ def run_single_query(query: str) -> str:
         "query_length": len(query),
         "mode": "cli_query"
     }):
-        agent = MyGAIAAgents()
+        agent = DeskGenieAgent()
         result = agent(query, None)
 
     # Calculate runtime

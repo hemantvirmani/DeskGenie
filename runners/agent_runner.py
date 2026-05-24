@@ -3,7 +3,7 @@
 import threading
 import time
 from typing import Optional, Tuple, List, Dict
-from agents.agents import MyGAIAAgents
+from agents.agents import DeskGenieAgent
 from app import config
 from utils.langfuse_tracking import track_question_processing
 from utils.log_streamer import ConsoleLogger, Logger
@@ -26,7 +26,7 @@ class AgentRunner:
     def _initialize_agent(self) -> bool:
         """Initialize the agent. Returns True if successful."""
         try:
-            self.agent = MyGAIAAgents(logger=self.logger)
+            self.agent = DeskGenieAgent(logger=self.logger)
             return True
         except Exception as e:
             self.logger.error(S.ERROR_INSTANTIATING_AGENT.format(error=e))

@@ -7,7 +7,7 @@ from agents.langgraphagent import LangGraphAgent
 # and suppress warnings from unused agent implementations
 
 
-class MyGAIAAgents:
+class DeskGenieAgent:
     """Wrapper class for the LangGraph agent."""
 
     def __init__(self, logger: Logger = None):

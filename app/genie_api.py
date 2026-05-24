@@ -23,7 +23,7 @@ from typing import Optional
 import uuid
 import os
 
-from agents.agents import MyGAIAAgents
+from agents.agents import DeskGenieAgent
 from runners.question_runner import run_gaia_questions
 from utils.langfuse_tracking import track_session
 from utils.log_streamer import LogStreamer, create_logger, set_global_logger, get_global_logger
@@ -224,7 +224,7 @@ async def run_agent_task(task_id: str, message: str, file_name: str = None, chat
                 # Phase 2+3: retrieve episodic and semantic context
                 episodic_context, semantic_context = memory.build_context(message, chat_id)
 
-                agent = MyGAIAAgents(logger=logger)
+                agent = DeskGenieAgent(logger=logger)
                 result = agent(message, file_name, chat_history=chat_history, episodic_context=episodic_context, semantic_context=semantic_context)
 
                 # Phase 2: index this episode after a successful run

@@ -30,8 +30,8 @@ class TestSemanticReadWrite(unittest.TestCase):
 
 class TestBuildContextReturnType(unittest.TestCase):
     def test_disabled_returns_tuple(self):
-        from utils.memory.manager import MemoryManager
-        with patch("utils.memory.manager.get_memory_config", return_value={"enabled": False}):
+        from utils.memory.memory_manager import MemoryManager
+        with patch("utils.memory.memory_manager.get_memory_config", return_value={"enabled": False}):
             result = MemoryManager().build_context("hello", "chat123")
         self.assertIsInstance(result, tuple)
         self.assertEqual(result, ("", ""))
