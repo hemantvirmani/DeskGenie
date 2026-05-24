@@ -318,7 +318,8 @@ DeskGenie/
 - [x] Memory — episodic cross-session recall (ChromaDB)
 - [ ] Memory — semantic layer: distilled user facts injected into every prompt (Phase 3)
 - [ ] Scheduled tasks (run agent headlessly on a schedule, results visible in UI)
-- [ ] Smoke tests for the desktop exe (CI)
+- [x] Smoke tests for the desktop exe (CI) — basic import/startup check
+- [ ] End-to-end tests for the desktop exe (CI)
 - [ ] Comprehensive test suite
 - [ ] LiteLLM for enhanced routing to different providers
 - [x] MCP server support (Home Assistant integrated)
