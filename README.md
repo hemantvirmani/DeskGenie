@@ -402,7 +402,6 @@ DeskGenie/
 
 ## Roadmap
 
-- [x] Remove old CLI path and run everything via new desktop app path
 - [ ] Memory — episodic pruning strategy (oldest/least-relevant episodes evicted as the ChromaDB collection grows)
 - [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
 - [ ] LiteLLM for enhanced routing to different providers
@@ -413,6 +412,7 @@ DeskGenie/
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
 - [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
 - [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
+- [x] Remove old CLI path and run everything via new desktop app path
 - [x] Scheduled tasks — APScheduler-backed job runner driven by `config.json` (interval + cron triggers, fixed action registry)
 - [x] Memory — semantic distillation at regular intervals instead of every N steps only. If its happening at regular intervals, we can increase N.
 - [x] Memory — precise distillation input: store `last_distilled_at` timestamp in `distillation_state.json` and query ChromaDB with `timestamp > last_distilled_at` so only genuinely new episodes are fed to the LLM, replacing the current imprecise N×2 window
