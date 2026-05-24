@@ -346,7 +346,7 @@ async def run_predefined_task(task_id: str, filter_indices: list = None):
                 "question_count": len(filter_indices) if filter_indices else "all",
                 "mode": "benchmark"
             }):
-                return run_gaia_questions(filter=filter_tuple, logger=logger, stop_event=_shutdown_event)
+                return run_gaia_questions(filter=filter_tuple, logger=logger)
 
         stats = await loop.run_in_executor(None, execute_with_tracking)
 
