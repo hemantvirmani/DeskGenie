@@ -36,14 +36,14 @@ npm run build     # production build → frontend/dist
 
 ```bash
 # GUI mode — native window with system tray
-python desktop/app.py
+python deskgenie.py
 
 # CLI mode — query via desktop entry point
-python desktop/app.py --query "your query here"
-python desktop/app.py --gaia
+python deskgenie.py --query "your query here"
+python deskgenie.py --gaia
 
 # Enable DevTools (Edge inspector alongside the window)
-DESKGENIE_DEBUG=1 python desktop/app.py
+DESKGENIE_DEBUG=1 python deskgenie.py
 ```
 
 ### Production Build (exe)
@@ -95,7 +95,7 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 | `frontend/src/uiStrings.js` | All frontend-facing strings (no hardcoding) |
 | `resources/system_prompt.py` | Agent system prompt |
 | `external/scorer.py` | GAIA benchmark scorer — **do not modify** |
-| `desktop/app.py` | Desktop app entry point (GUI + CLI modes) |
+| `deskgenie.py` | Desktop app entry point (GUI + CLI modes) |
 | `desktop/server.py` | Port management and uvicorn server thread |
 | `desktop/single_instance.py` | Sentinel socket for single-instance enforcement |
 | `desktop/tray.py` | System tray icon (pystray) |

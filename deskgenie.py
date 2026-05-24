@@ -1,14 +1,15 @@
 """
-DeskGenie Desktop App — Entry Point
+DeskGenie — Entry Point
 
 Modes
 -----
 GUI mode (default)
-    python desktop/app.py
+    python deskgenie.py
     DeskGenie.exe
 
 CLI mode
-    python desktop/app.py --query "your query"
+    python deskgenie.py --query "your query"
+    python deskgenie.py --gaia
     DeskGenie.exe --query "your query"
 
 Dev vs Production
@@ -28,8 +29,8 @@ _is_frozen: bool = getattr(sys, 'frozen', False)
 if _is_frozen:
     _base_dir: str = sys._MEIPASS          # type: ignore[attr-defined]
 else:
-    # desktop/app.py lives one level below the project root
-    _base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # deskgenie.py lives at the project root
+    _base_dir = os.path.dirname(os.path.abspath(__file__))
 
 if _base_dir not in sys.path:
     sys.path.insert(0, _base_dir)
@@ -61,15 +62,73 @@ _logging.basicConfig(level=_get_log_level())
 
 
 # ---------------------------------------------------------------------------
+# CLI helpers
+# ---------------------------------------------------------------------------
+def _run_single_query(query: str) -> None:
+    import time
+    from agents.agents import DeskGenieAgent
+    from utils.langfuse_tracking import track_session
+    from resources.log_strings import CLIMessages as CLI
+
+    print(CLI.QUERY_HEADER)
+    print(CLI.QUERY_PREFIX.format(query=query))
+    print(CLI.QUERY_SEPARATOR)
+
+    start_time = time.time()
+    with track_session('CLI_Query', {'query_length': len(query), 'mode': 'cli_query'}):
+        agent = DeskGenieAgent()
+        result = agent(query, None)
+
+    elapsed = time.time() - start_time
+    print(CLI.QUERY_SEPARATOR.rstrip() + '\n')
+    print(CLI.COMPLETED_IN.format(minutes=int(elapsed // 60), seconds=int(elapsed % 60)))
+    print(CLI.RESPONSE_PREFIX.format(result=result))
+    print(CLI.RESPONSE_SEPARATOR)
+
+
+def _run_benchmark(gaia_arg: str) -> None:
+    from runners.question_runner import run_gaia_questions
+    from resources.log_strings import CLIMessages as CLI
+
+    test_filter = None
+    if gaia_arg.lower() != 'all':
+        try:
+            test_filter = tuple(int(idx.strip()) - 1 for idx in gaia_arg.split(','))
+        except ValueError:
+            print(CLI.ERROR_PREFIX.format(
+                error=f"Invalid --gaia value '{gaia_arg}'. Use '--gaia' for all or '--gaia 1,2,3' for specific 1-based indices."
+            ))
+            return
+
+    filter_desc = len(test_filter) if test_filter else 'ALL'
+    print(CLI.RUNNING_BENCHMARK.format(count=filter_desc))
+    run_gaia_questions(filter=test_filter)
+
+
+# ---------------------------------------------------------------------------
 # CLI mode
 # ---------------------------------------------------------------------------
 def _run_cli() -> None:
-    """Delegate to app/main.py CLI handling (--query and --gaia)."""
+    """Handle --query and --gaia from the command line."""
+    import argparse
     from utils.log_streamer import set_global_logger, ConsoleLogger
+    from resources.log_strings import CLIMessages as CLI
+
     set_global_logger(ConsoleLogger(task_id='cli'))
 
-    from app.main import main as _main
-    _main()
+    parser = argparse.ArgumentParser(description='Run the DeskGenie agent.')
+    parser.add_argument('--query', type=str,
+                        help='Run a single query through the agent.')
+    parser.add_argument('--gaia', type=str, nargs='?', const='all',
+                        help="Run GAIA benchmark. '--gaia' for all, '--gaia 2,4,6' for specific 1-based indices.")
+    args = parser.parse_args()
+
+    print(CLI.SECTION_SEPARATOR)
+
+    if args.query:
+        _run_single_query(args.query)
+    elif args.gaia is not None:
+        _run_benchmark(args.gaia)
 
 
 # ---------------------------------------------------------------------------

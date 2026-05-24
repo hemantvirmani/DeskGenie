@@ -90,7 +90,7 @@ source .venv/bin/activate        # Linux/macOS
 .venv\Scripts\activate           # Windows
 
 # Desktop app (recommended — native window, system tray)
-python desktop/app.py
+python deskgenie.py
 
 # Or: web UI only
 python app/main.py
@@ -308,7 +308,7 @@ To disable distillation entirely, set `"enabled": false` on the job (or set `mem
 Native window with a system tray icon. No browser tab, no terminal visible.
 
 ```bash
-python desktop/app.py
+python deskgenie.py
 ```
 
 - Minimize to tray with the close button
@@ -402,17 +402,17 @@ DeskGenie/
 
 ## Roadmap
 
-- [x] Scheduled tasks — APScheduler-backed job runner driven by `config.json` (interval + cron triggers, fixed action registry)
-- [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
-- [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
-- [ ] Remove old CLI path and run everything via new desktop app path
+- [x] Remove old CLI path and run everything via new desktop app path
 - [ ] Memory — episodic pruning strategy (oldest/least-relevant episodes evicted as the ChromaDB collection grows)
+- [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
 - [ ] LiteLLM for enhanced routing to different providers
 - [ ] Add support for Multiple-Subagents
 - [ ] End-to-end tests for the desktop exe (CI)
-- [ ] Comprehensive test suite
+- [ ] Comprehensive unit test suite
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
+- [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
 - [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
+- [x] Scheduled tasks — APScheduler-backed job runner driven by `config.json` (interval + cron triggers, fixed action registry)
 - [x] Memory — semantic distillation at regular intervals instead of every N steps only. If its happening at regular intervals, we can increase N.
 - [x] Memory — precise distillation input: store `last_distilled_at` timestamp in `distillation_state.json` and query ChromaDB with `timestamp > last_distilled_at` so only genuinely new episodes are fed to the LLM, replacing the current imprecise N×2 window
 - [x] Memory — short-term (current session)
@@ -433,7 +433,7 @@ DeskGenie/
 Yes — two other modes are available:
 
 - **Web UI**: `python app/main.py` → open `http://localhost:8000`. For dev hot-reload, run `python app/main.py` and `cd frontend && npm run dev` in separate terminals, then open `http://localhost:5173`.
-- **CLI**: `python app/main.py --query "Merge all PDFs in my Downloads folder"`
+- **CLI**: `python deskgenie.py --query "Merge all PDFs in my Downloads folder"`
 
 **Q. Can I use the file-ops tools from Claude Desktop or another MCP client?**
 
@@ -483,8 +483,8 @@ Add this to your client's MCP config (e.g. Claude Desktop's `claude_desktop_conf
 **Q. How do I run the GAIA benchmark?**
 
 ```bash
-python app/main.py --gaia          # all questions
-python app/main.py --gaia 2,4,6   # specific questions (1-based)
+python deskgenie.py --gaia          # all questions
+python deskgenie.py --gaia 2,4,6   # specific questions (1-based)
 ```
 
 Or type `/gaia` / `/gaia 2,4,6` directly in the chat UI.

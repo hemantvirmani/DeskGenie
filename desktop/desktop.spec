@@ -34,7 +34,7 @@ for pkg in _metadata_packages:
         pass  # skip if package not installed
 
 a = Analysis(
-    [os.path.join(project_root, 'desktop', 'app.py')],
+    [os.path.join(project_root, 'deskgenie.py')],
     pathex=[project_root],
     binaries=[],
     datas=[
