@@ -1,0 +1,74 @@
+"""APScheduler setup — loads jobs from config.json and manages the scheduler lifecycle."""
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+from apscheduler.triggers.cron import CronTrigger
+from resources.log_strings import SchedulerMessages as SM
+
+_scheduler: AsyncIOScheduler | None = None
+
+_INTERVAL_KEYS = ("weeks", "days", "hours", "minutes", "seconds")
+_CRON_KEYS = ("year", "month", "day", "week", "day_of_week", "hour", "minute", "second")
+
+
+def get_scheduler() -> AsyncIOScheduler:
+    """Return the singleton AsyncIOScheduler, creating it if necessary."""
+    global _scheduler
+    if _scheduler is None:
+        _scheduler = AsyncIOScheduler()
+    return _scheduler
+
+
+def load_jobs(scheduler: AsyncIOScheduler) -> None:
+    """Read jobs from config.json and register them with the scheduler.
+
+    Unknown actions and triggers are logged and skipped rather than raising.
+    Disabled jobs (enabled: false) are silently ignored.
+
+    Args:
+        scheduler: The APScheduler instance to register jobs on.
+    """
+    from utils.user_config import get_scheduler_config
+    from utils.scheduler.actions import ACTION_REGISTRY
+
+    jobs = get_scheduler_config().get("jobs", [])
+    registered = 0
+
+    for job in jobs:
+        if not job.get("enabled", True):
+            continue
+
+        job_id = job.get("id", "unnamed")
+        action_name = job.get("action", "")
+        fn = ACTION_REGISTRY.get(action_name)
+        if fn is None:
+            print(SM.UNKNOWN_ACTION.format(action=action_name, job_id=job_id))
+            continue
+
+        trigger = _build_trigger(job)
+        if trigger is None:
+            print(SM.UNKNOWN_TRIGGER.format(trigger=job.get("trigger"), job_id=job_id))
+            continue
+
+        scheduler.add_job(fn, trigger, id=job_id, replace_existing=True)
+        print(SM.JOB_REGISTERED.format(job_id=job_id, trigger=job.get("trigger")))
+        registered += 1
+
+    print(SM.STARTED.format(count=registered))
+
+
+def _build_trigger(job: dict) -> IntervalTrigger | CronTrigger | None:
+    """Build an APScheduler trigger from a job config dict."""
+    trigger_type = job.get("trigger")
+
+    if trigger_type == "interval":
+        kwargs = {k: job[k] for k in _INTERVAL_KEYS if job.get(k)}
+        if not kwargs:
+            return None
+        return IntervalTrigger(**kwargs)
+
+    if trigger_type == "cron":
+        kwargs = {k: job[k] for k in _CRON_KEYS if k in job}
+        return CronTrigger(**kwargs)
+
+    return None

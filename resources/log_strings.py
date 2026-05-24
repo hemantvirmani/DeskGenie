@@ -371,6 +371,15 @@ class MemoryMessages:
     MEMORY_CLEARED = "[MEMORY] All memory cleared ({count} episode(s) deleted, semantic facts reset)"
 
 
+class SchedulerMessages:
+    """Log strings for the APScheduler-backed job runner."""
+    JOB_REGISTERED = "[SCHEDULER] Registered job '{job_id}' (trigger: {trigger})"
+    UNKNOWN_ACTION = "[SCHEDULER] Unknown action '{action}' for job '{job_id}' — skipping"
+    UNKNOWN_TRIGGER = "[SCHEDULER] Unknown trigger '{trigger}' for job '{job_id}' — skipping"
+    STARTED = "[SCHEDULER] Started with {count} job(s)"
+    STOPPED = "[SCHEDULER] Stopped"
+
+
 class APILogging:
     """Logging strings for API operations."""
 

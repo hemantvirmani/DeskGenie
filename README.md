@@ -237,6 +237,68 @@ DeskGenie can load tools from any MCP-compatible server. Add entries under `mcpS
 }
 ```
 
+### Scheduled tasks
+
+DeskGenie runs background jobs on a schedule driven by the `scheduler.jobs` array in `config.json`. Jobs are powered by APScheduler and start automatically when the app launches.
+
+Each job requires:
+
+| Field | Required | Description |
+| ----- | -------- | ----------- |
+| `id` | yes | Unique name for the job |
+| `enabled` | yes | Set `false` to disable without deleting the entry |
+| `trigger` | yes | `"interval"` or `"cron"` |
+| `action` | yes | Built-in action to run (see below) |
+
+**Interval trigger** — repeat on a fixed cadence. Add any of: `weeks`, `days`, `hours`, `minutes`, `seconds`.
+
+```json
+{
+  "id": "my_hourly_job",
+  "enabled": true,
+  "trigger": "interval",
+  "hours": 1,
+  "action": "distill_memory"
+}
+```
+
+**Cron trigger** — run on a cron schedule. Supports: `year`, `month`, `day`, `week`, `day_of_week`, `hour`, `minute`, `second`.
+
+```json
+{
+  "id": "my_daily_job",
+  "enabled": true,
+  "trigger": "cron",
+  "hour": 3,
+  "minute": 0,
+  "action": "distill_memory"
+}
+```
+
+**Built-in actions:**
+
+| Action | What it does |
+| ------ | ------------ |
+| `distill_memory` | Run semantic memory distillation — extract durable user facts from recent episodes into `semantic_memory.md` |
+
+The default config ships with one job:
+
+```json
+"scheduler": {
+  "jobs": [
+    {
+      "id": "semantic_distillation",
+      "enabled": true,
+      "trigger": "interval",
+      "minutes": 60,
+      "action": "distill_memory"
+    }
+  ]
+}
+```
+
+To disable distillation entirely, set `"enabled": false` on the job (or set `memory.semantic.enabled: false` to skip it even if the job fires).
+
 ---
 
 ## Running modes
@@ -340,20 +402,23 @@ DeskGenie/
 
 ## Roadmap
 
-- [ ] Memory — semantic distillation at regular intervals instead of every N steps only. If its happening at regular intervals, we can increase N.
-- [ ] Memory — precise distillation input: store `last_distilled_at` timestamp in `distillation_state.json` and query ChromaDB with `timestamp > last_distilled_at` so only genuinely new episodes are fed to the LLM, replacing the current imprecise N×2 window
-- [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
+- [x] Scheduled tasks — APScheduler-backed job runner driven by `config.json` (interval + cron triggers, fixed action registry)
+- [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
+- [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
+- [ ] Remove old CLI path and run everything via new desktop app path
 - [ ] Memory — episodic pruning strategy (oldest/least-relevant episodes evicted as the ChromaDB collection grows)
-- [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
+- [ ] LiteLLM for enhanced routing to different providers
 - [ ] Add support for Multiple-Subagents
-- [ ] Scheduled tasks (run agent headlessly on a schedule, results visible in UI)
+- [ ] End-to-end tests for the desktop exe (CI)
+- [ ] Comprehensive test suite
+- [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
+- [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
+- [x] Memory — semantic distillation at regular intervals instead of every N steps only. If its happening at regular intervals, we can increase N.
+- [x] Memory — precise distillation input: store `last_distilled_at` timestamp in `distillation_state.json` and query ChromaDB with `timestamp > last_distilled_at` so only genuinely new episodes are fed to the LLM, replacing the current imprecise N×2 window
 - [x] Memory — short-term (current session)
 - [x] Memory — episodic cross-session recall (ChromaDB)
 - [x] Memory — semantic layer: distilled user facts injected into every prompt (Phase 3)
 - [x] Smoke tests for the desktop exe (CI) — basic import/startup check
-- [ ] End-to-end tests for the desktop exe (CI)
-- [ ] Comprehensive test suite
-- [ ] LiteLLM for enhanced routing to different providers
 - [x] MCP server support (Home Assistant integrated)
 - [x] Multi-provider LLM support (Gemini, Claude, Ollama, HuggingFace)
 - [x] Windows desktop app (exe)

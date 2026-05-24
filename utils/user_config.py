@@ -151,9 +151,20 @@ DEFAULT_CONFIG: dict = {
         },
         "semantic": {
             "enabled": True,
-            "distillationEveryN": 20,
-            "distillationIntervalMinutes": 60
+            "distillationEveryN": 20
         }
+    },
+
+    "scheduler": {
+        "jobs": [
+            {
+                "id": "semantic_distillation",
+                "enabled": True,
+                "trigger": "interval",
+                "minutes": 60,
+                "action": "distill_memory"
+            }
+        ]
     }
 }
 
@@ -482,6 +493,20 @@ def get_memory_config() -> dict:
     return _deep_merge(
         DEFAULT_CONFIG["memory"],
         _load_config().get("memory", {})
+    )
+
+
+def get_scheduler_config() -> dict:
+    """Return the ``scheduler`` section of config.json.
+
+    The user's jobs list wholly replaces the default list when present.
+
+    Returns:
+        Dict with scheduler settings; falls back to defaults for missing keys.
+    """
+    return _deep_merge(
+        DEFAULT_CONFIG["scheduler"],
+        _load_config().get("scheduler", {})
     )
 
 

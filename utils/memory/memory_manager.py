@@ -246,26 +246,3 @@ class MemoryManager:
         msg = MM.MEMORY_CLEARED.format(count=count)
         print(msg)
         return msg
-
-
-def start_distillation_scheduler(shutdown_event: threading.Event) -> None:
-    """Start a daemon thread that runs distillation on a fixed wall-clock interval.
-
-    Reads distillationIntervalMinutes from config on each wake-up so changes
-    to config.json take effect without a restart. Uses shutdown_event.wait()
-    instead of sleep() so the thread exits promptly when the app shuts down.
-
-    Args:
-        shutdown_event: Event that is set when the app is shutting down.
-    """
-    def _loop() -> None:
-        while not shutdown_event.is_set():
-            cfg = get_memory_config()
-            interval_minutes = cfg.get("semantic", {}).get("distillationIntervalMinutes", 60)
-            shutdown_event.wait(timeout=interval_minutes * 60)
-            if shutdown_event.is_set():
-                break
-            print(MM.SEMANTIC_DISTILL_TIMER.format(elapsed=interval_minutes * 60))
-            MemoryManager().run_distillation()
-
-    threading.Thread(target=_loop, daemon=True, name="distillation-scheduler").start()

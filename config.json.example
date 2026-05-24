@@ -177,8 +177,32 @@
     "semantic": {
       "$comment": "Semantic memory: distilled user facts written to semantic_memory.md and injected into every prompt.",
       "enabled": true,
-      "distillationEveryN": 5,
-      "$comment_distillationEveryN": "Run distillation after every N indexed episodes. Lower = more frequent updates, more LLM calls."
+      "distillationEveryN": 20,
+      "$comment_distillationEveryN": "Run distillation after every N indexed episodes. Interval-based distillation is configured in the scheduler section below."
     }
+  },
+
+  "scheduler": {
+    "$comment": [
+      "Scheduled jobs driven by APScheduler.",
+      "Each job needs: id, enabled, trigger, action.",
+      "",
+      "trigger types:",
+      "  'interval' — repeat on a fixed cadence. Keys: weeks, days, hours, minutes, seconds.",
+      "  'cron'     — run on a cron schedule. Keys: year, month, day, week, day_of_week, hour, minute, second.",
+      "",
+      "Built-in actions:",
+      "  'distill_memory' — run semantic memory distillation (extract user facts from recent episodes)."
+    ],
+    "jobs": [
+      {
+        "id": "semantic_distillation",
+        "enabled": true,
+        "trigger": "interval",
+        "minutes": 60,
+        "$comment": "Run semantic distillation every hour. Increase minutes to reduce LLM calls.",
+        "action": "distill_memory"
+      }
+    ]
   }
 }
