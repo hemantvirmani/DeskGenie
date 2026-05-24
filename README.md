@@ -48,11 +48,13 @@ cd DeskGenie
 ### 2. Run setup
 
 **Linux / macOS:**
+
 ```bash
 chmod +x setup.sh && ./setup.sh
 ```
 
 **Windows (Git Bash):**
+
 ```bash
 bash setup.sh
 ```
@@ -66,7 +68,7 @@ The script creates a virtual environment, installs all dependencies, and places 
 Open `config.json` from the platform config directory:
 
 | Platform | Path |
-|----------|------|
+| -------- | ---- |
 | Windows  | `%LOCALAPPDATA%\DeskGenie\config.json` |
 | macOS    | `~/Library/Application Support/DeskGenie/config.json` |
 | Linux    | `~/.local/share/DeskGenie/config.json` |
@@ -74,7 +76,7 @@ Open `config.json` from the platform config directory:
 Set `llm.activeProvider` and fill in the API key for that provider:
 
 | Provider | Where to get a key |
-|----------|--------------------|
+| -------- | ------------------ |
 | `google` (default) | [Google AI Studio](https://aistudio.google.com) — free tier available |
 | `anthropic` | [Anthropic Console](https://console.anthropic.com) |
 | `ollama` | No key needed — run [Ollama](https://ollama.com) locally |
@@ -112,6 +114,8 @@ What papers on arXiv are there about diffusion models this week?
 Rename all files matching IMG_* to vacation_{n}.jpg
 Find duplicate files in my Documents folder
 Check my Gmail for unread messages from John this week  (requires Gmail MCP)
+/clear-episodic                                           (wipe cross-session memory)
+/clear-memory                                             (full memory reset)
 ```
 
 ---
@@ -152,6 +156,28 @@ Check my Gmail for unread messages from John this week  (requires Gmail MCP)
 - Run Python code for calculations or data tasks
 - Classical cipher encryption/decryption
 
+### 🔌 MCP Servers
+
+- Load tools from any MCP-compatible server (Home Assistant, Gmail, Google Drive, and more)
+- Same config format as Claude Code — paste an `mcpServers` block and it just works
+- DeskGenie's own PDF, image, and file tools are also exposed as a standalone MCP server for use in Claude Desktop or other clients
+
+### 🧠 Memory
+
+DeskGenie remembers across conversations at three levels:
+
+- **Short-term** — last N messages from the current chat are injected as history so follow-up references ("sort them", "do the same for the other folder") work naturally
+- **Episodic** — past Q&A from any chat is stored locally in ChromaDB and retrieved by semantic similarity when a new question is related
+- **Semantic** — after every N queries, an LLM distills durable facts about your preferences into a `semantic_memory.md` file that is injected into every prompt
+
+Memory management commands (type in chat):
+
+| Command | Effect |
+| ------- | ------ |
+| `/clear-episodic` | Wipe cross-session episode store — semantic facts preserved |
+| `/clear-semantic` | Delete the distilled facts file — episode store preserved |
+| `/clear-memory` | Full reset — both stores cleared |
+
 ---
 
 ## Configuration
@@ -161,7 +187,7 @@ All settings live in `config.json` (see path above). The full schema with explan
 ### Key settings
 
 | Setting | What it does |
-|---------|-------------|
+| ------- | ------------ |
 | `llm.activeProvider` | Which LLM drives the agent |
 | `llm.providers.*` | API keys and model names per provider |
 | `agent.maxSteps` | Max tool calls per query (default: 25) |
@@ -181,7 +207,7 @@ DeskGenie maintains two layers of memory across conversations:
 
 Memory is off by default on the first run and requires no configuration to work. To disable it entirely, set `memory.enabled: false` in `config.json`.
 
-See [MEMORY_ARCHITECTURE.md](MEMORY_ARCHITECTURE.md) for the full design, guardrails, and planned Phase 3 (semantic memory).
+See [MEMORY_ARCHITECTURE.md](MEMORY_ARCHITECTURE.md) for the full design and guardrails.
 
 ### Folder aliases
 
@@ -234,7 +260,7 @@ python desktop/app.py
 These are optional — only needed for specific features:
 
 | Dependency | Feature | Install |
-|------------|---------|---------|
+| ---------- | ------- | ------- |
 | [FFmpeg](https://ffmpeg.org/) | Audio/video extraction and compression | `brew install ffmpeg` / `choco install ffmpeg` / `apt install ffmpeg` |
 | [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) | OCR (extract text from images) | `brew install tesseract` / `apt install tesseract-ocr` / [Windows installer](https://github.com/UB-Mannheim/tesseract/wiki) |
 | LibreOffice | Word→PDF on Linux/macOS | `brew install --cask libreoffice` / `apt install libreoffice` |
@@ -281,7 +307,7 @@ git push origin v1.2.0
 ### Multi-model architecture
 
 | Role | Default model | Config key |
-|------|--------------|------------|
+| ---- | ------------- | ---------- |
 | Agent (reasoning + tools) | Gemini 2.5 Flash | `llm.activeProvider` |
 | Advisor (escalation for hard problems) | Gemini 2.5 Pro | `llm.providers.google.advisorModel` |
 | Vision (images, video, YouTube) | Gemini 2.5 Flash | `llm.providers.google.visionModel` |
