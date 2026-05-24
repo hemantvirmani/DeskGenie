@@ -363,6 +363,10 @@ class MemoryMessages:
     SEMANTIC_DISTILL_EMPTY = "[MEMORY] Distiller returned empty output — semantic_memory.md unchanged"
     SEMANTIC_DISTILL_ERROR = "[MEMORY] Semantic distillation failed: {error}"
     SEMANTIC_SKIPPED_DISABLED = "[MEMORY] Semantic memory disabled — skipping"
+    EPISODIC_CLEARED = "[MEMORY] Episodic collection cleared ({count} episode(s) deleted)"
+    SEMANTIC_CLEARED = "[MEMORY] semantic_memory.md deleted"
+    SEMANTIC_CLEAR_ALREADY_EMPTY = "[MEMORY] semantic_memory.md did not exist — nothing to clear"
+    MEMORY_CLEARED = "[MEMORY] All memory cleared ({count} episode(s) deleted, semantic facts reset)"
 
 
 class APILogging:

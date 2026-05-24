@@ -191,6 +191,19 @@ async def chat(request: ChatRequest):
 
     return ChatResponse(task_id=task_id, status="pending")
 
+def _handle_memory_command(command: str) -> str:
+    """Execute a /clear-* memory management command without invoking the agent."""
+    memory = MemoryManager()
+    cmd = command.strip().lower()
+    if cmd == "/clear-episodic":
+        return memory.clear_episodic()
+    if cmd == "/clear-semantic":
+        return memory.clear_semantic()
+    if cmd == "/clear-memory":
+        return memory.clear_all()
+    return S.UNKNOWN_COMMAND.format(command=command)
+
+
 async def run_agent_task(task_id: str, message: str, file_name: str = None, chat_id: str = None):
     """Run agent task in background."""
     logger = create_logger(task_id, streaming=True)
@@ -201,6 +214,14 @@ async def run_agent_task(task_id: str, message: str, file_name: str = None, chat
 
     try:
         tasks_store[task_id]["status"] = "running"
+
+        # Handle memory slash commands before invoking the agent
+        if message.strip().lower().startswith("/clear-"):
+            result = _handle_memory_command(message)
+            tasks_store[task_id]["status"] = "completed"
+            tasks_store[task_id]["result"] = result
+            return
+
         start_time = time.time()
 
         chat_history = _extract_chat_history(chat_id)

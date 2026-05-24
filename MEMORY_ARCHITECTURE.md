@@ -1,16 +1,14 @@
-# DeskGenie Memory Architecture Plan
+# DeskGenie Memory Architecture
 
-## Background
+## Overview
 
-DeskGenie currently runs each agent invocation as a cold start — no history from the
-current chat session or past sessions is passed to the agent. The chat JSON files on
-disk contain everything needed; they are just never used at inference time.
-
-This document defines a two-layer memory system (plus short-term context) to fix that.
+DeskGenie implements a two-layer memory system (plus short-term context) so the agent
+is never starting cold. Each invocation has access to the current session's history,
+semantically similar past interactions, and a distilled profile of the user's preferences.
 
 ---
 
-## The Memory Types
+## Memory Types
 
 | Type | What it stores | Analogy | Retrieval |
 |---|---|---|---|
@@ -23,8 +21,8 @@ This document defines a two-layer memory system (plus short-term context) to fix
 
 Storing and replaying tool chains adds complexity for marginal gain. Gemini 2.5 Flash
 already rediscovers good sequences reliably, and tool chains vary too much by context
-(different paths, file types, intent) to be usefully reusable. Dropped for now; if
-empirical evidence shows repeated rediscovery failures, revisit.
+(different paths, file types, intent) to be usefully reusable. Dropped; if empirical
+evidence shows repeated rediscovery failures, revisit.
 
 ### Why the two active types are distinct
 
@@ -36,7 +34,7 @@ Paris is the capital of France; the episode got discarded, the fact remained.
 
 ---
 
-## Storage Decisions
+## Storage
 
 ```
 Short-term              ──► Existing chat JSON   (last N message pairs, no new infra)
@@ -51,7 +49,7 @@ If you need "tell the agent everything it should always know", it is a markdown 
 
 ChromaDB's built-in default embedding function — an ONNX version of `all-MiniLM-L6-v2`,
 downloaded automatically to a local cache on first use (~22 MB). No API key required,
-works offline, provider-agnostic. Switching the chat LLM to kimi, Ollama, or anything
+works offline, provider-agnostic. Switching the chat LLM to Ollama, Anthropic, or anything
 else has no effect on embeddings.
 
 **No `sentence-transformers` package.** ChromaDB handles the model download internally.
@@ -66,7 +64,7 @@ else has no effect on embeddings.
   semantic_memory.md   ← plain markdown facts, edited by distiller or by hand
 ```
 
-`semantic_memory.md` format (like CLAUDE.md — human-readable, manually editable):
+`semantic_memory.md` format (human-readable, manually editable):
 
 ```markdown
 # What I know about you
@@ -79,7 +77,7 @@ else has no effect on embeddings.
 
 ---
 
-## Full Data Flow
+## Data Flow
 
 ```
 User sends message in chat topic "PDF experiments"
@@ -123,19 +121,18 @@ User sends message in chat topic "PDF experiments"
       │                                                       │
       │  1. save_chat()       → persists JSON (existing)    │
       │  2. index_episode()   → write Q&A to ChromaDB       │
-      │  3. distill_semantics() → every N queries, sync,    │
-      │                           uses active LLM provider,  │
-      │                           rewrites semantic_memory.md│
+      │  3. distill_semantics() → every N queries, async    │
+      │                           daemon thread, active LLM  │
+      │                           provider rewrites the file │
       └─────────────────────────────────────────────────────┘
 ```
 
 ### Distillation trigger
 
-Distillation runs **synchronously after the Nth query** (not in the background).
-The user experiences a slightly longer response on that turn. N is configurable
-(`memory.semantic.distillationEveryN`, default 5). The active LLM provider
-(whatever is set in `config.json → llm.activeProvider`) runs the distillation call —
-no second API key required, no Google lock-in.
+Distillation runs **asynchronously in a daemon thread** after the Nth query — it
+does not block the response. N is configurable (`memory.semantic.distillationEveryN`,
+default 5). The active LLM provider (whatever is set in `config.json → llm.activeProvider`)
+runs the distillation call — no second API key required, no Google lock-in.
 
 ---
 
@@ -169,15 +166,14 @@ injected into the prompt as a `## Relevant past context` block.
 
 Plain markdown bullet list. Written by the distiller, readable and editable by hand.
 The entire file is injected into every prompt — no search, no threshold, no retrieval
-logic. If the file grows unwieldy the distiller is responsible for deduplication and
-pruning on each rewrite.
+logic. The distiller is responsible for deduplication and pruning on each rewrite.
 
 ---
 
 ### Procedural — *not implemented*
 
-Placeholder. Storing and replaying tool chains was evaluated and dropped (see note
-above). The section is kept here so the decision is visible and reversible.
+Storing and replaying tool chains was evaluated and dropped (see note above). The
+section is kept here so the decision is visible and revisitable.
 
 ---
 
@@ -207,38 +203,7 @@ then the current question as the final `HumanMessage`.
 
 ---
 
-## New Files
-
-```
-utils/
-  memory/
-    __init__.py        — exports MemoryManager
-    chroma_client.py   — shared persistent ChromaDB client (one instance, episodic collection)
-    episodic.py        — index_episode(), retrieve_similar_episodes()
-    semantic.py        — read_semantic_memory(), write_semantic_memory()
-    manager.py         — MemoryManager: orchestrates episodic + semantic + distillation trigger
-    distiller.py       — LLM call to extract/rewrite semantic facts from recent episodes
-    backfill.py        — one-time script to index all existing chat JSON files into ChromaDB
-```
-
----
-
-## Changes to Existing Files
-
-| File | Change |
-|---|---|
-| `app/genie_api.py:80` | Add `chat_id: Optional[str]` to `ChatRequest` |
-| `app/genie_api.py:149` | Call `MemoryManager.build_context(question, chat_id)` before invoking agent; call `MemoryManager.post_run_index(...)` after |
-| `agents/langgraphagent.py:142` | `_init_questions` accepts `memory_context` dict and `chat_history` list; assembles full message list |
-| `agents/langgraphagent.py:308` | `__call__` accepts `chat_history` and `memory_context` kwargs, passes them to `_init_questions` |
-| `agents/agents.py:23` | `__call__` passes through `chat_history` and `memory_context` |
-| `utils/chat_storage.py:56` | `save_chat` triggers `MemoryManager.on_chat_saved(chat)` after writing to disk |
-| `utils/data_dir.py` | Add `get_memory_dir()` → `%LOCALAPPDATA%\DeskGenie\memory\` |
-| `config.json.example` | Add `memory` section (see below) |
-
----
-
-## Config Additions (`config.json`)
+## Configuration (`config.json`)
 
 ```json
 "memory": {
@@ -247,7 +212,7 @@ utils/
   "episodic": {
     "enabled": true,
     "topK": 3,
-    "similarityThreshold": 0.72
+    "similarityThreshold": 0.40
   },
   "semantic": {
     "enabled": true,
@@ -261,74 +226,63 @@ the semantic facts file is rewritten after every 5 queries.
 
 ---
 
-## Dependencies to Add
+## Dependencies
 
 ```
 chromadb    # embedded vector store + built-in ONNX embeddings (~22 MB cached on first use)
 ```
 
-One new dependency. No `sentence-transformers`. No API key for embeddings.
+One dependency. No `sentence-transformers`. No API key for embeddings.
 
 ---
 
-## Phased Implementation
+## Design Decisions
 
-### Phase 1 — Current chat context (no new dependencies)
+### Short-term context
 
-**Goal**: Agent maintains coherence within a session. "Sort them by date" after "list my
-files" works without re-stating context.
+The current session's last N message pairs are loaded from the existing chat JSON and
+prepended as alternating `HumanMessage` / `AIMessage` turns before the current question.
+No new infrastructure — pure JSON reads from files that already existed.
 
-1. Add `chat_id: Optional[str]` to `ChatRequest`
-2. In `run_agent_task`, load the chat JSON and extract the last N message pairs
-3. Pass the list into `LangGraphAgent.__call__`
-4. In `_init_questions`, prepend the prior turns as alternating `HumanMessage` / `AIMessage`
-   before the current question
+**`chat_id` ownership**: `chat_id` is a session identifier, not frontend intelligence.
+The frontend passes it because it knows which conversation the user is looking at; all
+reasoning about what to do with it (load history, inject into prompts) lives entirely
+in the backend.
 
-No new dependencies. No vector DB. Pure JSON reads from existing chat files.
-
-#### Design decision — chat_id ownership
-
-`chat_id` is a session identifier, not frontend intelligence. The frontend passes
-it because it knows which conversation the user is looking at; all reasoning about
-what to do with it (load history, inject into prompts) is entirely backend.
-
-Programmatic callers (CLI, scheduled tasks) have no frontend to supply `chat_id`.
-The fix for those callers is not to remove `chat_id` from the API, but to have
-the backend create the chat group and return its ID at task-creation time so the
-caller can pass it explicitly. See the Scheduled Tasks section for the full design.
+Programmatic callers (CLI, scheduled tasks) have no frontend to supply `chat_id`. The
+fix is not to remove it from the API, but to have the backend create the chat group and
+return its ID at task-creation time so the caller can pass it explicitly.
 
 ---
 
-### Phase 2 — Episodic memory
+### Episodic memory
 
-**Goal**: Agent recalls similar situations from any past session, not just the current one.
+Past Q&A exchanges are stored in ChromaDB via `utils/memory/`. After each agent run,
+`post_run_index()` is called explicitly in `genie_api.py` — not as a side-effect of
+`save_chat()`. Explicit orchestration keeps memory concerns out of the persistence layer.
 
-1. Add `chromadb` to `requirements.txt`
-2. Create `utils/memory/` skeleton — `chroma_client.py`, `episodic.py`, `manager.py`
-3. Hook `save_chat` → `MemoryManager.on_chat_saved()` → `index_episode()`
-4. Run `backfill.py` once to index all existing chat files
-5. In `run_agent_task`, call `retrieve_similar_episodes(question)` and inject results
+`backfill.py` indexes all existing chat JSON files into ChromaDB on first run.
 
 ---
 
-### Phase 3 — Semantic memory
+### Semantic memory
 
-**Goal**: Agent behaves like it knows the user personally — applies preferences
-proactively without being told.
+After every N episodes, a distillation LLM call reads the most recent episodes and the
+existing `semantic_memory.md`, extracts durable facts, and overwrites the file.
+Distillation runs in a **daemon thread** so it never blocks the Nth response.
 
-1. Implement `semantic.py` (file read/write) and `distiller.py` (LLM call)
-2. Distillation triggered synchronously after every N queries in `post_run_index()`
-3. Uses whatever active LLM provider is configured — no hardcoded model
-4. Distiller prompt instructs the LLM to: read recent episodes, extract durable facts,
-   merge with existing `semantic_memory.md`, deduplicate, rewrite the file
-5. Hard preferences remain in `config.json → preferences` (already exists)
+The active LLM provider is used — no hardcoded model, no second API key required.
+
+Hard preferences (default output dir, image quality, PDF DPI) remain in
+`config.json → preferences` and are not distilled into `semantic_memory.md`.
 
 ---
 
-### Phase 4 — Procedural memory (deferred / not planned)
+### Procedural memory — not implemented
 
-Not implemented. Revisit only if there is empirical evidence that the agent repeatedly
-fails to rediscover working tool chains for common task types.
+Storing and replaying tool chains was evaluated and dropped. Gemini 2.5 Flash already
+rediscovers good sequences reliably, and chains vary too much by context to be usefully
+reusable. Revisit only if there is empirical evidence of repeated rediscovery failures.
 
 ---
 
@@ -346,8 +300,8 @@ future answers.
 
 | Guardrail | Implementation |
 | --- | --- |
-| Only index successful runs | Skip indexing if answer is an error string or `step_count < 1` |
-| Similarity threshold | Already 0.72 — do not lower it |
+| Only index successful runs | Skip indexing if answer matches any `_SKIP_PATTERNS` (error strings, empty response) |
+| Similarity threshold | Default 0.40 (tuned for `all-MiniLM-L6-v2`); configurable via `memory.episodic.similarityThreshold` |
 | Hard injection cap | Top-3 episodes maximum, never more |
 
 ---
@@ -402,14 +356,6 @@ The plain markdown format makes every rewrite inspectable and manually correctab
 
 ---
 
-## Recommended Start
-
-Begin with **Phase 1**. It delivers the highest day-to-day value (session coherence)
-with no new dependencies. Phase 2 adds cross-session recall. Phase 3 adds the
-"agent knows you" layer on top of the same infrastructure.
-
----
-
 ## Future: Scheduled Tasks
 
 Scheduled tasks (agent runs triggered on a schedule, without the UI open) have
@@ -418,7 +364,7 @@ two requirements the current CLI `--query` path does not satisfy:
 1. **Persistence** — results must be written to a chat group so the user can
    review what ran when they next open the UI.
 2. **Context** — each run should see what the previous run of the same task did,
-   using Phase 1 history injection.
+   using the short-term context injection.
 
 ### Design
 
@@ -428,14 +374,14 @@ user opens the UI and sees the full history of past runs in the sidebar.
 
 ### What needs to change
 
-The current `run_agent_task` in `app/genie_api.py` has no concept of saving
-results — saving is done by the frontend after polling. Headless runs have no
-frontend, so `run_agent_task` needs a `save_result: bool = False` flag path
-that calls `save_chat()` directly after the agent returns.
+`run_agent_task` in `app/genie_api.py` has no concept of saving results — saving
+is done by the frontend after polling. Headless runs have no frontend, so
+`run_agent_task` needs a `save_result: bool = False` flag path that calls
+`save_chat()` directly after the agent returns.
 
 `_extract_chat_history` already accepts a `chat_id` — a scheduled task passes
-its dedicated group's ID, and automatically gets the last N prior runs as
-context. No new memory infrastructure needed.
+its dedicated group's ID, and automatically gets the last N prior runs as context.
+No new memory infrastructure needed.
 
 ### What to avoid
 

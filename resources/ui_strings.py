@@ -201,6 +201,9 @@ class APIStrings:
     API_TITLE = "DeskGenie API"
     SERVICE_NAME = "DeskGenie"
 
+    # Memory commands
+    UNKNOWN_COMMAND = "Unknown command: {command}"
+
     # Chat
     CHAT_COMPLETED_WITH_TIME = "Chat completed in {minutes}m {seconds}s"
     CHAT_FAILED = "Chat task failed: {error}"

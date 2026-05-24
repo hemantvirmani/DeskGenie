@@ -103,6 +103,26 @@ def retrieve_similar_episodes(
         return []
 
 
+def clear_episodic_collection() -> int:
+    """Delete all episodes from the ChromaDB episodic collection.
+
+    Returns:
+        Number of episodes deleted, or 0 on failure.
+    """
+    from utils.memory.chroma_client import get_episodic_collection
+
+    try:
+        collection = get_episodic_collection()
+        result = collection.get()
+        ids = result.get("ids", [])
+        if ids:
+            collection.delete(ids=ids)
+        return len(ids)
+    except Exception as e:
+        print(MM.EPISODIC_QUERY_ERROR.format(error=e))
+        return 0
+
+
 def get_recent_episodes(limit: int = 20) -> list:
     """Return the *limit* most recent indexed episodes, sorted newest-first.
 

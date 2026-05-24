@@ -186,3 +186,40 @@ class MemoryManager:
 
         from utils.memory.distiller import run_distillation as _distill
         return _distill()
+
+    def clear_episodic(self) -> str:
+        """Wipe all episodes from the ChromaDB episodic collection.
+
+        Returns:
+            Human-readable confirmation string.
+        """
+        from utils.memory.episodic import clear_episodic_collection
+        count = clear_episodic_collection()
+        print(MM.EPISODIC_CLEARED.format(count=count))
+        return MM.EPISODIC_CLEARED.format(count=count)
+
+    def clear_semantic(self) -> str:
+        """Delete semantic_memory.md.
+
+        Returns:
+            Human-readable confirmation string.
+        """
+        from utils.memory.semantic import clear_semantic_memory
+        cleared = clear_semantic_memory()
+        msg = MM.SEMANTIC_CLEARED if cleared else MM.SEMANTIC_CLEAR_ALREADY_EMPTY
+        print(msg)
+        return msg
+
+    def clear_all(self) -> str:
+        """Wipe both episodic and semantic memory.
+
+        Returns:
+            Human-readable confirmation string.
+        """
+        from utils.memory.episodic import clear_episodic_collection
+        from utils.memory.semantic import clear_semantic_memory
+        count = clear_episodic_collection()
+        clear_semantic_memory()
+        msg = MM.MEMORY_CLEARED.format(count=count)
+        print(msg)
+        return msg

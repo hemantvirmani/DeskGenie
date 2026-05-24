@@ -17,6 +17,22 @@ def read_semantic_memory() -> str:
         return ""
 
 
+def clear_semantic_memory() -> bool:
+    """Delete semantic_memory.md if it exists.
+
+    Returns:
+        True if the file was deleted, False if it didn't exist.
+    """
+    path = get_memory_dir() / _FILENAME
+    if not path.exists():
+        return False
+    try:
+        path.unlink()
+        return True
+    except Exception:
+        return False
+
+
 def write_semantic_memory(content: str) -> None:
     """Overwrite semantic_memory.md with *content*.
 
