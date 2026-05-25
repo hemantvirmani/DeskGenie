@@ -448,7 +448,7 @@ DeskGenie/
 - [ ] Rework LLMs structure in the factory model so that fallback and switch becomes very easy. This will push away the need for LiteLLM.
 - [P] LiteLLM for enhanced routing to different providers
 - [P] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
-- [P] Increase the test coverage to 90%
+- [P] Increase the test coverage to 90% (As of 5/25/2026, it is 51%). LLMs are blocking this as of now.
 - [x] Memory — episodic pruning strategy (oldest distilled episodes evicted daily at 3am; max 120 episodes, configurable via `memory.episodic.maxEpisodes`)
 - [X] Add integration tests for the desktop exe and a unit test suite covering key/important cases
 - [x] Remove old CLI path and run everything via new desktop app path
