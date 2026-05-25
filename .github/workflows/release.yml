@@ -40,7 +40,7 @@ jobs:
 
       - name: Smoke test
         run: |
-          $proc = Start-Process -FilePath "dist\DeskGenie\DeskGenie.exe" -ArgumentList '--smoke-test' -PassThru -Wait -WindowStyle Hidden
+          $proc = Start-Process -FilePath "dist\windows\DeskGenie\DeskGenie.exe" -ArgumentList '--smoke-test' -PassThru -Wait -WindowStyle Hidden
           if ($proc.ExitCode -ne 0) {
             Write-Error "Smoke test failed with exit code $($proc.ExitCode)"
             exit 1
@@ -49,11 +49,11 @@ jobs:
 
       - name: Add config template and install guide to release
         run: |
-          Copy-Item config.json.example dist\DeskGenie\config.json.example
-          Copy-Item INSTALL.md dist\DeskGenie\INSTALL.md
+          Copy-Item config.json.example dist\windows\DeskGenie\config.json.example
+          Copy-Item INSTALL.md dist\windows\DeskGenie\INSTALL.md
 
       - name: Zip release artifact
-        run: Compress-Archive -Path dist\DeskGenie\* -DestinationPath DeskGenie-${{ github.ref_name }}-windows.zip
+        run: Compress-Archive -Path dist\windows\DeskGenie\* -DestinationPath DeskGenie-${{ github.ref_name }}-windows.zip
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

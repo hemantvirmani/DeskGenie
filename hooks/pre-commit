@@ -5,10 +5,10 @@
 set -e
 
 # Locate Python — prefer venv, fall back to system
-if [ -f "venv/Scripts/python.exe" ]; then
-  PYTHON="venv/Scripts/python.exe"
-elif [ -f "venv/bin/python" ]; then
-  PYTHON="venv/bin/python"
+if [ -f ".venv/Scripts/python.exe" ]; then
+  PYTHON=".venv/Scripts/python.exe"
+elif [ -f ".venv/bin/python" ]; then
+  PYTHON=".venv/bin/python"
 else
   PYTHON="python"
 fi
