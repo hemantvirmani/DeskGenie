@@ -104,7 +104,8 @@ class LangGraphAgent:
                 model=get_default_model_name(model_provider),
                 temperature=temperature,
                 api_key=google_cfg.get("apiKey", ""),
-                timeout=timeout
+                timeout=timeout,
+                thinking_budget=0,
                 ).bind_tools(self.tools)
 
         elif model_provider == MP.HUGGINGFACE:

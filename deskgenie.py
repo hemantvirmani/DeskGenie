@@ -140,6 +140,8 @@ def _run_cli() -> None:
     set_global_logger(ConsoleLogger(task_id='cli'))
 
     parser = argparse.ArgumentParser(description='Run the DeskGenie agent.')
+    parser.add_argument('--server', action='store_true',
+                        help='Run as a web server (API + static files on port 8000).')
     parser.add_argument('--query', type=str,
                         help='Run a single query through the agent.')
     parser.add_argument('--gaia', type=str, nargs='?', const='all',

@@ -209,7 +209,7 @@ def _try_load_json(path: Path) -> Optional[dict]:
     """Attempt to parse a JSON file; return None on any error."""
     from resources.log_strings import ConfigMessages as CM
     try:
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, "r", encoding="utf-8-sig") as fh:
             return json.load(fh)
     except json.JSONDecodeError as exc:
         print(CM.CONFIG_PARSE_ERROR.format(error=exc))
