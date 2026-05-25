@@ -342,6 +342,25 @@ cd frontend && npm install && cd ..
 
 Copy `config.json.example` to the platform config path and fill in your values.
 
+### Daily use on the same machine as development
+
+You can run DeskGenie as a daily user and a developer on the same machine without conflicts. The exe (GUI mode) and the dev server use different ports and don't interfere with each other.
+
+**Daily driver** — keep `DeskGenie.exe` running in the system tray as normal. It auto-assigns a port starting at 41955 and enforces a single instance via a sentinel socket.
+
+**Dev server** — run the source code on port 8000 in a separate terminal. The single-instance lock is GUI-mode only, so this starts cleanly alongside the exe:
+
+```bash
+# Terminal 1 — backend (port 8000)
+python deskgenie.py --server
+
+# Terminal 2 — frontend with hot reload (port 5173, proxies to 8000)
+cd frontend && npm run dev
+# Open http://localhost:5173
+```
+
+Both the exe and the dev server read from the same `%LOCALAPPDATA%\DeskGenie\config.json`, so your API keys, folder aliases, memory, and chat history are shared — no duplication needed.
+
 ### Build the Windows exe
 
 ```bash
@@ -405,8 +424,9 @@ DeskGenie/
 - [ ] Memory — episodic pruning strategy (oldest/least-relevant episodes evicted as the ChromaDB collection grows)
 - [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
 - [ ] LiteLLM for enhanced routing to different providers
-- [ ] Better icon for DeskGenie
 - [ ] Add support for Multiple-Subagents
+- [ ] Better tracking via LengthFuse or whatever else
+- [ ] Better icon for DeskGenie
 - [-] End-to-end tests for the desktop exe (CI)
 - [-] Comprehensive unit test suite
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
@@ -521,6 +541,22 @@ python -m pytest tests/unit tests/integration --cov=. --cov-report=term-missing 
 # With coverage — HTML report (open htmlcov/index.html)
 python -m pytest tests/unit tests/integration --cov=. --cov-report=html -q
 ```
+
+### When tests run automatically
+
+**On your desktop** (after `python scripts/install_hooks.py`):
+
+| Event | What runs |
+| ----- | --------- |
+| `git commit` | Unit tests only (~5s) — blocks the commit if they fail |
+| `git push` | Unit + integration tests (~15s) — blocks the push if they fail |
+
+**On GitHub:**
+
+| Event | What runs |
+| ----- | --------- |
+| Push to `main` | Unit + integration tests + frontend build |
+| Pull request targeting `main` | Same |
 
 ---
 

@@ -145,3 +145,86 @@ class TestRunDistillation:
         cfg = {"enabled": True, "semantic": {"enabled": False}}
         with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg):
             assert MemoryManager().run_distillation() is False
+
+
+# ---------------------------------------------------------------------------
+# clear_episodic / clear_semantic / clear_all
+# ---------------------------------------------------------------------------
+
+class TestClearMethods:
+    def test_clear_episodic_calls_collection_clear(self):
+        with patch("utils.memory.episodic.clear_episodic_collection", return_value=5) as mock_clear:
+            result = MemoryManager().clear_episodic()
+        mock_clear.assert_called_once()
+        assert "5" in result  # count appears in message
+
+    def test_clear_semantic_when_file_exists(self):
+        with patch("utils.memory.semantic.clear_semantic_memory", return_value=True):
+            result = MemoryManager().clear_semantic()
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    def test_clear_semantic_when_already_empty(self):
+        with patch("utils.memory.semantic.clear_semantic_memory", return_value=False):
+            result = MemoryManager().clear_semantic()
+        assert isinstance(result, str)
+
+    def test_clear_all_calls_both(self):
+        with patch("utils.memory.episodic.clear_episodic_collection", return_value=3) as mock_ep, \
+             patch("utils.memory.semantic.clear_semantic_memory", return_value=True) as mock_sem:
+            result = MemoryManager().clear_all()
+        mock_ep.assert_called_once()
+        mock_sem.assert_called_once()
+        assert isinstance(result, str)
+
+
+# ---------------------------------------------------------------------------
+# _maybe_distill — counter increment and threshold logic
+# ---------------------------------------------------------------------------
+
+class TestMaybeDistill:
+    def _cfg(self, every_n: int = 20) -> dict:
+        return {
+            "enabled": True,
+            "semantic": {"enabled": True, "distillationEveryN": every_n},
+        }
+
+    def test_increments_counter_below_threshold(self, tmp_memory_dir):
+        mm = MemoryManager()
+        mm._maybe_distill(self._cfg(every_n=10))
+        state = _load_distillation_state()
+        assert state["episodes_since_last_distillation"] == 1
+
+    def test_counter_accumulates_across_calls(self, tmp_memory_dir):
+        mm = MemoryManager()
+        mm._maybe_distill(self._cfg(every_n=10))
+        mm._maybe_distill(self._cfg(every_n=10))
+        state = _load_distillation_state()
+        assert state["episodes_since_last_distillation"] == 2
+
+    def test_runs_distillation_at_threshold(self, tmp_memory_dir):
+        _save_distillation_state({"episodes_since_last_distillation": 9, "last_distilled_at": 0.0})
+        with patch("utils.memory.distiller.run_distillation", return_value=True) as mock_distill:
+            MemoryManager()._maybe_distill(self._cfg(every_n=10))
+        mock_distill.assert_called_once()
+
+    def test_resets_counter_after_successful_distillation(self, tmp_memory_dir):
+        _save_distillation_state({"episodes_since_last_distillation": 9, "last_distilled_at": 0.0})
+        with patch("utils.memory.distiller.run_distillation", return_value=True):
+            MemoryManager()._maybe_distill(self._cfg(every_n=10))
+        state = _load_distillation_state()
+        assert state["episodes_since_last_distillation"] == 0
+
+    def test_keeps_counter_when_distillation_fails(self, tmp_memory_dir):
+        _save_distillation_state({"episodes_since_last_distillation": 9, "last_distilled_at": 0.0})
+        with patch("utils.memory.distiller.run_distillation", return_value=False):
+            MemoryManager()._maybe_distill(self._cfg(every_n=10))
+        state = _load_distillation_state()
+        # count advances to 10 and is kept (not reset) when distillation fails
+        assert state["episodes_since_last_distillation"] == 10
+
+    def test_skips_when_semantic_disabled(self, tmp_memory_dir):
+        cfg = {"semantic": {"enabled": False}}
+        with patch("utils.memory.distiller.run_distillation") as mock_distill:
+            MemoryManager()._maybe_distill(cfg)
+        mock_distill.assert_not_called()

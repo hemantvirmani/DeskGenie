@@ -1,8 +1,10 @@
 """Unit tests for utils/user_config.py — all patched to avoid touching real config."""
 
+import copy
 import logging
 import pytest
 from unittest.mock import patch
+import utils.user_config as _uc
 from utils.user_config import (
     _deep_merge,
     DEFAULT_CONFIG,
@@ -13,12 +15,34 @@ from utils.user_config import (
     get_provider_config,
     get_agent_config,
     get_search_config,
+    get_folder_alias,
+    set_folder_alias,
+    remove_folder_alias,
+    list_folder_aliases,
+    get_preference,
+    set_preference,
+    get_all_preferences,
+    reset_config,
 )
 
 
 # ---------------------------------------------------------------------------
 # _deep_merge
 # ---------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def _restore_default_config():
+    """Deep-copy DEFAULT_CONFIG before each test; restore after.
+
+    _deep_merge shares mutable dict references for new keys, so set_folder_alias
+    and set_preference can mutate DEFAULT_CONFIG["folder_aliases"] / ["preferences"].
+    This fixture prevents cross-test contamination.
+    """
+    saved = copy.deepcopy(_uc.DEFAULT_CONFIG)
+    yield
+    _uc.DEFAULT_CONFIG.clear()
+    _uc.DEFAULT_CONFIG.update(saved)
+
 
 class TestDeepMerge:
     def test_flat_override(self):
@@ -185,3 +209,87 @@ class TestGetSearchConfig:
         assert cfg["webMaxResults"] == 8
         assert cfg["wikiMaxDocs"] == 5
         assert cfg["arxivMaxDocs"] == 3
+
+
+# ---------------------------------------------------------------------------
+# Folder aliases
+# ---------------------------------------------------------------------------
+
+class TestFolderAliases:
+    def test_get_alias_missing_returns_none(self, tmp_config_dir):
+        assert get_folder_alias("work") is None
+
+    def test_set_and_get_alias(self, tmp_config_dir):
+        set_folder_alias("work", "C:/Work")
+        assert get_folder_alias("work") == "C:/Work"
+
+    def test_get_alias_case_insensitive(self, tmp_config_dir):
+        set_folder_alias("docs", "C:/Docs")
+        assert get_folder_alias("DOCS") == "C:/Docs"
+        assert get_folder_alias("Docs") == "C:/Docs"
+
+    def test_remove_alias_existing(self, tmp_config_dir):
+        import json
+        # Pre-write config file so DEFAULT_CONFIG is not mutated by a set call
+        initial = copy.deepcopy(_uc.DEFAULT_CONFIG)
+        initial["folder_aliases"]["tmp"] = "/tmp"
+        (tmp_config_dir / "config.json").write_text(json.dumps(initial), encoding="utf-8")
+
+        result = remove_folder_alias("tmp")
+        assert result is True
+        assert get_folder_alias("tmp") is None
+
+    def test_remove_alias_nonexistent_returns_false(self, tmp_config_dir):
+        assert remove_folder_alias("ghost") is False
+
+    def test_list_aliases_empty(self, tmp_config_dir):
+        assert list_folder_aliases() == {}
+
+    def test_list_aliases_populated(self, tmp_config_dir):
+        set_folder_alias("a", "/a")
+        set_folder_alias("b", "/b")
+        aliases = list_folder_aliases()
+        assert aliases.get("a") == "/a"
+        assert aliases.get("b") == "/b"
+
+    def test_set_alias_overwrites(self, tmp_config_dir):
+        set_folder_alias("x", "/old")
+        set_folder_alias("x", "/new")
+        assert get_folder_alias("x") == "/new"
+
+
+# ---------------------------------------------------------------------------
+# Preferences
+# ---------------------------------------------------------------------------
+
+class TestPreferences:
+    def test_get_preference_default_value(self, tmp_config_dir):
+        assert get_preference("missing_key", "fallback") == "fallback"
+
+    def test_get_preference_known_default(self, tmp_config_dir):
+        # image_quality ships with a default of 85
+        assert get_preference("image_quality") == 85
+
+    def test_set_and_get_preference(self, tmp_config_dir):
+        set_preference("image_quality", 95)
+        assert get_preference("image_quality") == 95
+
+    def test_set_preference_new_key(self, tmp_config_dir):
+        set_preference("custom_key", "hello")
+        assert get_preference("custom_key") == "hello"
+
+    def test_get_all_preferences_returns_dict(self, tmp_config_dir):
+        prefs = get_all_preferences()
+        assert isinstance(prefs, dict)
+        assert "image_quality" in prefs
+
+    def test_get_all_preferences_reflects_set(self, tmp_config_dir):
+        set_preference("pdf_dpi", 300)
+        prefs = get_all_preferences()
+        assert prefs["pdf_dpi"] == 300
+
+    def test_reset_config_restores_defaults(self, tmp_config_dir):
+        set_preference("image_quality", 10)
+        reset_config()
+        # After reset, config.json holds defaults
+        assert get_preference("image_quality") == DEFAULT_CONFIG["preferences"]["image_quality"]
