@@ -4,7 +4,7 @@ import threading
 from typing import Callable
 
 import pystray
-from desktop.icon import get_tray_icon
+from windows.icon import get_tray_icon
 
 
 def create_tray(window, on_quit: Callable[[], None]) -> pystray.Icon:

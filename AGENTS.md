@@ -45,8 +45,8 @@ DESKGENIE_DEBUG=1 python deskgenie.py
 ### Production Build (exe)
 
 ```bash
-# Builds frontend + packages everything into dist/DeskGenie/DeskGenie.exe
-python desktop/build.py
+# Builds frontend + packages everything into dist/windows/DeskGenie/DeskGenie.exe
+python windows/build.py
 ```
 
 ### Production (web server only)
@@ -90,12 +90,12 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 | `frontend/src/uiStrings.js` | All frontend-facing strings (no hardcoding) |
 | `resources/system_prompt.py` | Agent system prompt |
 | `deskgenie.py` | Desktop app entry point (GUI + CLI modes) |
-| `desktop/server.py` | Port management and uvicorn server thread |
-| `desktop/single_instance.py` | Sentinel socket for single-instance enforcement |
-| `desktop/tray.py` | System tray icon (pystray) |
-| `desktop/icon.py` | Runtime icon generation (Pillow, no external file) |
-| `desktop/desktop.spec` | PyInstaller build spec |
-| `desktop/build.py` | One-command production build (frontend + exe) |
+| `windows/server.py` | Port management and uvicorn server thread |
+| `windows/single_instance.py` | Sentinel socket for single-instance enforcement |
+| `windows/tray.py` | System tray icon (pystray) |
+| `windows/icon.py` | Runtime icon generation (Pillow, no external file) |
+| `windows/desktop.spec` | PyInstaller build spec |
+| `windows/build.py` | One-command production build (frontend + exe) |
 
 ## Coding Conventions (from `.clinerules`)
 

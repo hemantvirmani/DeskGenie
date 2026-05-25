@@ -1,5 +1,5 @@
 # PyInstaller spec for DeskGenie desktop app
-# Run from the project root:  pyinstaller desktop/desktop.spec --clean
+# Run from the project root:  pyinstaller windows/desktop.spec --clean
 
 import os
 from PyInstaller.utils.hooks import copy_metadata
@@ -135,5 +135,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='DeskGenie',
+    name='windows/DeskGenie',
 )

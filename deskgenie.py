@@ -138,9 +138,9 @@ def _run_cli() -> None:
 def _run_gui() -> None:
     """Start the FastAPI server, then open a native pywebview window."""
     import webview
-    from desktop.single_instance import acquire, focus_existing_window, release
-    from desktop.server import find_free_port, start_server_thread, wait_for_server
-    from desktop.tray import create_tray
+    from windows.single_instance import acquire, focus_existing_window, release
+    from windows.server import find_free_port, start_server_thread, wait_for_server
+    from windows.tray import create_tray
 
     # Enforce single instance
     if not acquire():

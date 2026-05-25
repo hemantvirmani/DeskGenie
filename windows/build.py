@@ -3,12 +3,12 @@ DeskGenie production build script.
 
 Steps:
   1. Build the React frontend  (npm run build)
-  2. Run PyInstaller           (pyinstaller desktop/desktop.spec --clean)
+  2. Run PyInstaller           (pyinstaller windows/desktop.spec --clean)
 
-Output: dist/DeskGenie/DeskGenie.exe  (plus supporting files in the same folder)
+Output: dist/windows/DeskGenie/DeskGenie.exe  (plus supporting files in the same folder)
 
 Usage (from project root):
-    python desktop/build.py
+    python windows/build.py
 """
 
 import subprocess
@@ -43,14 +43,14 @@ def main() -> None:
     print('Step 2/2: Building desktop exe with PyInstaller...')
     print('=' * 60)
     result = subprocess.run(
-        [sys.executable, '-m', 'PyInstaller', 'desktop/desktop.spec', '--clean', '-y'],
+        [sys.executable, '-m', 'PyInstaller', 'windows/desktop.spec', '--clean', '-y'],
         cwd=project_root,
     )
     if result.returncode != 0:
         print('\nERROR: PyInstaller build failed.')
         sys.exit(1)
 
-    exe_path = os.path.join(project_root, 'dist', 'DeskGenie', 'DeskGenie.exe')
+    exe_path = os.path.join(project_root, 'dist', 'windows', 'DeskGenie', 'DeskGenie.exe')
     print('\n' + '=' * 60)
     print('Build complete!')
     print(f'Executable: {exe_path}')

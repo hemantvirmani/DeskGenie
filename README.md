@@ -382,8 +382,8 @@ Both the exe and the dev server read from the same `%LOCALAPPDATA%\DeskGenie\con
 ### Build the Windows exe
 
 ```bash
-python desktop/build.py
-# Output: dist/DeskGenie/DeskGenie.exe
+python windows/build.py
+# Output: dist/windows/DeskGenie/DeskGenie.exe
 ```
 
 End users run the exe directly — no Python required.
@@ -426,7 +426,7 @@ DeskGenie/
 │   └── mcp_tools.py        # MCP server loader
 ├── mcp_servers/
 │   └── file_ops_server.py  # Standalone MCP server (optional)
-├── desktop/                # Native app (PyInstaller)
+├── windows/                # Windows native app (PyInstaller)
 ├── frontend/               # React + Tailwind UI
 ├── utils/
 │   ├── memory/             # Episodic memory (ChromaDB) + MemoryManager
