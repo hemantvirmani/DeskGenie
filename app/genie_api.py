@@ -23,7 +23,6 @@ import uuid
 import os
 
 from agents.agents import DeskGenieAgent
-from runners.question_runner import run_gaia_questions
 from utils.langfuse_tracking import track_session
 from utils.log_streamer import LogStreamer, create_logger, set_global_logger, get_global_logger
 from utils.chat_storage import list_chats, get_chat, save_chat, delete_chat
@@ -95,12 +94,6 @@ class TaskStatus(BaseModel):
     result: Optional[str] = None
     error: Optional[str] = None
 
-class BenchmarkRequest(BaseModel):
-    filter_indices: Optional[list[int]] = None  # e.g., [0, 2, 5] or None for all
-
-class BenchmarkResponse(BaseModel):
-    task_id: str
-    status: str
 
 class ChatGroupMessage(BaseModel):
     role: str
@@ -295,77 +288,6 @@ async def get_task_status(task_id: str):
         result=task["result"],
         error=task["error"]
     )
-
-# --- Benchmark Endpoints ---
-
-@app.post("/api/benchmark", response_model=BenchmarkResponse)
-async def run_benchmark(request: BenchmarkRequest):
-    """Run benchmark tests on GAIA questions."""
-    task_id = str(uuid.uuid4())
-
-    # Store task as pending
-    tasks_store[task_id] = {
-        "status": "pending",
-        "result": None,
-        "error": None
-    }
-
-    # Run benchmark in background (track for cleanup)
-    task = asyncio.create_task(run_predefined_task(
-        task_id=task_id,
-        filter_indices=request.filter_indices
-    ))
-    _background_tasks.add(task)
-    task.add_done_callback(_background_tasks.discard)
-
-    return BenchmarkResponse(task_id=task_id, status="pending")
-
-async def run_predefined_task(task_id: str, filter_indices: list = None):
-    """Run benchmark task in background."""
-    # Create logger for this task
-    logger = create_logger(task_id, streaming=True)
-
-    # Set this task's logger as global so tools can access it
-    previous_logger = get_global_logger()
-    set_global_logger(logger)
-
-    try:
-        tasks_store[task_id]["status"] = "running"
-
-        # Convert list to tuple if provided
-        filter_tuple = tuple(filter_indices) if filter_indices else None
-        question_desc = f"indices {filter_indices}" if filter_indices else "all questions"
-
-        # Run benchmark in thread pool to avoid blocking with Langfuse tracking
-        loop = asyncio.get_event_loop()
-
-        def execute_with_tracking():
-            with track_session("Benchmark_Run", {
-                "task_id": task_id,
-                "filter_indices": str(filter_indices) if filter_indices else "all",
-                "question_count": len(filter_indices) if filter_indices else "all",
-                "mode": "benchmark"
-            }):
-                return run_gaia_questions(filter=filter_tuple, logger=logger)
-
-        stats = await loop.run_in_executor(None, execute_with_tracking)
-
-        tasks_store[task_id]["status"] = "completed"
-        if stats:
-            tasks_store[task_id]["result"] = S.BENCHMARK_RESULT_SUMMARY.format(**stats)
-        else:
-            tasks_store[task_id]["result"] = S.BENCHMARK_RESULT_FALLBACK
-        logger.success(S.BENCHMARK_COMPLETED)
-
-    except Exception as e:
-        tasks_store[task_id]["status"] = "error"
-        tasks_store[task_id]["error"] = str(e)
-        logger.error(S.BENCHMARK_FAILED.format(error=str(e)))
-    finally:
-        # Restore previous global logger
-        set_global_logger(previous_logger)
-        logger.close()
-
 
 # --- SSE Endpoints for Log Streaming ---
 

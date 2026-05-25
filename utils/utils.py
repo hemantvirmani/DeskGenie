@@ -1,4 +1,4 @@
-"""Utility functions for GAIA Benchmark Agent including retry logic and answer cleanup."""
+"""Utility functions for the DeskGenie agent."""
 
 import time
 import requests

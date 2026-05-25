@@ -5,7 +5,7 @@ Edit %LOCALAPPDATA%\\DeskGenie\\config.json (or the config.json next to the
 exe) to change those values.  See config.json.example for the full schema.
 
 This file now holds only internal engine constants that end-users do not
-need to touch: timeouts, retry logic, search limits, benchmark settings, etc.
+need to touch: timeouts, retry logic, search limits, etc.
 """
 
 # =============================================================================
@@ -20,9 +20,6 @@ DESKTOP_APP_PORT = 41955       # Preferred port for the desktop app (uncommon to
 
 AGENT_TIMEOUT_SECONDS = 180  # 3 minutes max per question
 
-# File Paths
-QUESTIONS_FILE = "files/questions2.json"
-METADATA_FILE = "files/metadata.jsonl"
 FILES_DIR = "files"
 
 # API Timeouts (in seconds)
@@ -47,10 +44,5 @@ EMPTY_RESPONSE_RETRY_BACKOFF = 2.0  # multiplier for subsequent retries
 
 # Agent Step / Recursion Limits
 AGENT_RECURSION_LIMIT = 100
-INTER_QUESTION_PAUSE_SECONDS = 5  # Pause between questions in batch mode (0 to disable)
-
-# Scorer Configuration
-SCORER = "llm"  # Options: "llm" (Ollama LLM judge) | "generous" (rule-based matching)
-
 # Langfuse observability keys have moved to config.json → observability.langfuse.*
 

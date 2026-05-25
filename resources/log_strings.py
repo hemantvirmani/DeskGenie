@@ -42,9 +42,6 @@ class CLIMessages:
     FRONTEND_PRODUCTION = "  Frontend:    http://localhost:8000 (production) or http://localhost:5173 (dev)"
     DEV_INSTRUCTIONS = "\nFor development, run 'cd frontend && npm run dev' in a separate terminal."
     
-    # Benchmark mode
-    RUNNING_BENCHMARK = "Running GAIA benchmark on {count} questions..."
-    
     # Error messages
     ERROR_PREFIX = "Error: {error}"
 
@@ -95,47 +92,6 @@ class ReactMessages:
     # Errors
     AGENT_INVOCATION_FAILED_RETRIES = "Agent failed after retries: {error}"
     AGENT_INVOCATION_FAILED = "Agent invocation failed: {error}"
-
-
-class AgentRunnerMessages:
-    """Messages for agent runner operations."""
-    
-    # Initialization
-    ERROR_INSTANTIATING_AGENT = "Failed to instantiate agent: {error}"
-    RUNNING_AGENT_ON_QUESTIONS = "Running agent on {total} questions..."
-    
-    # Question processing
-    SKIPPING_MISSING_DATA = "Skipping question {item} due to missing task_id or question_text"
-    LINE_SEPARATOR = f"\n{LogSeparators.HEADER}"
-    QUESTION_TEXT = "Question {num}: {question}"
-    EXCEPTION_RUNNING_AGENT = "Exception while running agent for task {task_id}: {error}"
-
-
-class QuestionRunnerMessages:
-    """Messages for question runner operations."""
-    
-    # Loading
-    LOADED_QUESTIONS = "Loaded {count} questions from {file_path}"
-    ERROR_LOADING_GROUND_TRUTH = "Failed to load ground truth: {error}"
-    
-    # Verification
-    VERIFICATION_HEADER = f"\n{LogSeparators.HEADER}\nVERIFICATION RESULTS\n{LogSeparators.HEADER}"
-    VERIFYING_RESULTS = "Verifying {results} results against {truth} ground truth entries"
-    QUESTION_CORRECT = "Question {num}: ✓ Correct"
-    QUESTION_INCORRECT = "Question {num}: ✗ Incorrect\n  Expected: {expected}\n  Got: {answer}"
-    QUESTION_NO_TRUTH = "Question {num}: ⚠ No ground truth available"
-    
-    # Runtime
-    RUNTIME = "Total runtime: {minutes}m {seconds}s"
-    
-    # Processing
-    PROCESSING_HEADER = f"\n{LogSeparators.HEADER}\nPROCESSING QUESTIONS\n{LogSeparators.HEADER}"
-    ERROR_LOADING_QUESTIONS = "Failed to load questions: {error}"
-    INVALID_QUESTIONS_DATA = "Invalid questions data: {error}"
-    INVALID_FILTER = "Invalid filter specified: {error}"
-    RUNNING_SELECTED = "Running {count} selected questions"
-    RUNNING_ALL = "Running all {count} questions"
-    ERROR_INITIALIZING_AGENT = "Failed to initialize agent"
 
 
 class ConfigMessages:
@@ -210,13 +166,6 @@ class AgentLogging:
     ERROR_INSTANTIATING_AGENT = "Error instantiating agent: {error}"
     GOOGLE_API_KEY_NOT_FOUND = "GOOGLE_API_KEY not found - analyze_youtube_video will fail"
 
-    # Execution
-    RUNNING_AGENT_ON_QUESTIONS = "Running agent on {total} questions..."
-    SKIPPING_MISSING_DATA = "Skipping item with missing task_id or question: {item}"
-    TASK_RESULT = "Task {task_id}: {answer}"
-    QUESTION_TEXT = "Q{num}: {question}"
-    EXCEPTION_RUNNING_AGENT = "Exception running agent on task {task_id}: {error}"
-
     # LangGraph Agent
     LANGGRAPH_STARTING = "LangGraph Agent starting - Question: {question}"
     LANGGRAPH_FILE = "File: {file_name}"
@@ -289,37 +238,6 @@ class ToolLogging:
     EXECUTE_PYTHON_CALLED = "execute_python called ({length} chars)"
 
 
-class QuestionRunnerLogging:
-    """Logging strings for question runner operations."""
-
-    # Loading
-    LOADED_QUESTIONS = "Loaded {count} questions from {file_path}"
-    ERROR_LOADING_GROUND_TRUTH = "Error loading ground truth: {error}"
-    ERROR_LOADING_QUESTIONS = "Error loading questions: {error}"
-
-    # Validation
-    INVALID_QUESTIONS_DATA = "Invalid questions data: {error}"
-    INVALID_FILTER = "Invalid filter: {error}"
-
-    # Processing
-    PROCESSING_HEADER = "=== Processing GAIA Questions ==="
-    RUNNING_SELECTED = "Running {count} selected questions"
-    RUNNING_ALL = "Running all {count} questions"
-    COMPLETED_HEADER = "=== Completed GAIA Questions ==="
-    ERROR_INITIALIZING_AGENT = "Error initializing agent."
-
-    # Verification
-    VERIFICATION_HEADER = "=== Verification Results ==="
-    VERIFYING_RESULTS = "Verifying {results} results against {truth} ground truth entries"
-    QUESTION_CORRECT = "Q{num}: ✓ Correct ({match_type}) (expected: {expected}, got: {actual})"
-    QUESTION_INCORRECT = "Q{num}: ✗ Incorrect (expected: {expected}, got: {actual})"
-    QUESTION_NO_TRUTH = "Q{num}: No ground truth found"
-
-    # Summary
-    SUMMARY = "SUMMARY: {correct}/{total} correct ({accuracy:.1f}%)"
-    RUNTIME = "Runtime: {minutes}m {seconds}s"
-
-
 class DesktopToolLogging:
     """Logging strings for desktop tool operations."""
 
@@ -388,8 +306,3 @@ class APILogging:
     CHAT_COMPLETED_WITH_TIME = "Chat completed in {minutes}m {seconds}s"
     CHAT_FAILED = "Chat task failed: {error}"
 
-    # Benchmark
-    BENCHMARK_COMPLETED = "GAIA Benchmark completed"
-    BENCHMARK_FAILED = "GAIA Benchmark failed: {error}"
-    BENCHMARK_RESULT_SUMMARY = "{correct}/{total} correct ({accuracy:.1f}%)"
-    BENCHMARK_RESULT_FALLBACK = "Benchmark completed - see logs for details"

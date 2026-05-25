@@ -13,7 +13,6 @@ Web server mode (no window)
 
 CLI mode
     python deskgenie.py --query "your query"
-    python deskgenie.py --gaia
     DeskGenie.exe --query "your query"
 
 Dev vs Production
@@ -42,7 +41,7 @@ if _base_dir not in sys.path:
 # ---------------------------------------------------------------------------
 # 2. Detect mode
 # ---------------------------------------------------------------------------
-_is_cli: bool = '--query' in sys.argv or '--gaia' in sys.argv
+_is_cli: bool = '--query' in sys.argv
 _is_server: bool = '--server' in sys.argv
 _is_smoke_test: bool = '--smoke-test' in sys.argv
 
@@ -109,30 +108,11 @@ def _run_single_query(query: str) -> None:
     print(CLI.RESPONSE_SEPARATOR)
 
 
-def _run_benchmark(gaia_arg: str) -> None:
-    from runners.question_runner import run_gaia_questions
-    from resources.log_strings import CLIMessages as CLI
-
-    test_filter = None
-    if gaia_arg.lower() != 'all':
-        try:
-            test_filter = tuple(int(idx.strip()) - 1 for idx in gaia_arg.split(','))
-        except ValueError:
-            print(CLI.ERROR_PREFIX.format(
-                error=f"Invalid --gaia value '{gaia_arg}'. Use '--gaia' for all or '--gaia 1,2,3' for specific 1-based indices."
-            ))
-            return
-
-    filter_desc = len(test_filter) if test_filter else 'ALL'
-    print(CLI.RUNNING_BENCHMARK.format(count=filter_desc))
-    run_gaia_questions(filter=test_filter)
-
-
 # ---------------------------------------------------------------------------
 # CLI mode
 # ---------------------------------------------------------------------------
 def _run_cli() -> None:
-    """Handle --query and --gaia from the command line."""
+    """Handle --query from the command line."""
     import argparse
     from utils.log_streamer import set_global_logger, ConsoleLogger
     from resources.log_strings import CLIMessages as CLI
@@ -144,16 +124,12 @@ def _run_cli() -> None:
                         help='Run as a web server (API + static files on port 8000).')
     parser.add_argument('--query', type=str,
                         help='Run a single query through the agent.')
-    parser.add_argument('--gaia', type=str, nargs='?', const='all',
-                        help="Run GAIA benchmark. '--gaia' for all, '--gaia 2,4,6' for specific 1-based indices.")
     args = parser.parse_args()
 
     print(CLI.SECTION_SEPARATOR)
 
     if args.query:
         _run_single_query(args.query)
-    elif args.gaia is not None:
-        _run_benchmark(args.gaia)
 
 
 # ---------------------------------------------------------------------------

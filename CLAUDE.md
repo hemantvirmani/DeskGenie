@@ -16,9 +16,6 @@ python deskgenie.py --server
 # Run a single query (CLI)
 python deskgenie.py --query "your query here"
 
-# Run GAIA benchmark (all questions)
-python deskgenie.py --gaia
-
 # Check all Python files compile
 python -m compileall . -q
 ```
@@ -40,7 +37,6 @@ python deskgenie.py
 
 # CLI mode — query via desktop entry point
 python deskgenie.py --query "your query here"
-python deskgenie.py --gaia
 
 # Enable DevTools (Edge inspector alongside the window)
 DESKGENIE_DEBUG=1 python deskgenie.py
@@ -66,7 +62,7 @@ React UI / CLI
     ↓
 FastAPI (app/genie_api.py)  ←→  SSE log streaming
     ↓
-MyGAIAAgents (agents/agents.py)
+DeskGenieAgent (agents/agents.py)
     ↓
 LangGraphAgent (agents/langgraphagent.py)  ←  Google Gemini
     ↓
@@ -76,7 +72,6 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 ### Key flows
 
 - **Async chat**: POST `/api/chat` → returns `task_id` → frontend polls `/api/task/{id}` for result, streams logs via SSE at `/api/task/{id}/logs/stream`.
-- **Benchmark easter egg**: type `/gaia` in chat (all questions) or `/gaia 1,3,5` (specific 1-based indices). CLI equivalent: `--gaia` / `--gaia 1,3,5`.
 - **Agent loop**: LangGraphAgent builds a LangGraph state machine. State tracks `question`, `messages`, `answer`, `step_count`, `file_name`. Max 25 steps per iteration, recursion limit 100.
 
 ### Important files
@@ -86,7 +81,7 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 | `app/genie_api.py` | All REST endpoints, task store, SSE streaming |
 | `app/config.py` | Internal engine constants (timeouts, retry, limits, ports) |
 | `agents/langgraphagent.py` | Core LangGraph agent with Gemini |
-| `agents/agents.py` | `MyGAIAAgents` wrapper — the single public interface |
+| `agents/agents.py` | `DeskGenieAgent` wrapper — the single public interface |
 | `tools/desktop_tools.py` | PDF, image, file, document, media tools |
 | `tools/custom_tools.py` | Web search, Wikipedia, ArXiv, YouTube, HTTP requests, Python execution, classical ciphers, rate-limit wait, advisor |
 | `utils/log_streamer.py` | `LogStreamer` (UI) and `ConsoleLogger` (CLI) |
@@ -94,7 +89,6 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 | `resources/ui_strings.py` | All backend-facing strings (no hardcoding) |
 | `frontend/src/uiStrings.js` | All frontend-facing strings (no hardcoding) |
 | `resources/system_prompt.py` | Agent system prompt |
-| `external/scorer.py` | GAIA benchmark scorer — **do not modify** |
 | `deskgenie.py` | Desktop app entry point (GUI + CLI modes) |
 | `desktop/server.py` | Port management and uvicorn server thread |
 | `desktop/single_instance.py` | Sentinel socket for single-instance enforcement |

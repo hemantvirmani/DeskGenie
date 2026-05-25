@@ -8,13 +8,6 @@ export const LogStrings = {
   // Separators
   LOG_SEPARATOR: '='.repeat(30),
 
-  // Benchmark logs
-  STARTING_BENCHMARK_ALL: 'Starting GAIA benchmark (all questions)...',
-  STARTING_BENCHMARK_CUSTOM: 'Starting GAIA benchmark (questions: {questions})...',
-  BENCHMARK_COMPLETED: 'Benchmark completed successfully',
-  BENCHMARK_FAILED: 'Benchmark failed: {error}',
-  BENCHMARK_ERROR: 'Benchmark error: {error}',
-
   // Chat logs
   CHAT_PREFIX: 'Chat: "{preview}"',
 
@@ -23,10 +16,8 @@ export const LogStrings = {
 
   // Error logs
   ERROR_PREFIX: 'Error: {error}',
-  ERROR_INVALID_INDICES: 'Please enter valid comma-separated question numbers between 1 and 20.',
 
   // Message placeholders
-  RUNNING_BENCHMARK: 'Running benchmark...',
   NO_RESPONSE: 'No response',
 };
 

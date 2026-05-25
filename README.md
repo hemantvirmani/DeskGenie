@@ -519,15 +519,6 @@ Add this to your client's MCP config (e.g. Claude Desktop's `claude_desktop_conf
 
 - Set `logging.level: "DEBUG"` in `config.json` and re-run to see the full tool call trace
 
-**Q. How do I run the GAIA benchmark?**
-
-```bash
-python deskgenie.py --gaia          # all questions
-python deskgenie.py --gaia 2,4,6   # specific questions (1-based)
-```
-
-Or type `/gaia` / `/gaia 2,4,6` directly in the chat UI.
-
 ---
 
 ## Testing

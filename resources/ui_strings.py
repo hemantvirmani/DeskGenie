@@ -15,15 +15,6 @@ class AgentStrings:
     ERROR_INSTANTIATING_AGENT = "Failed to Create Agent: {error}"
     GOOGLE_API_KEY_NOT_FOUND = "GOOGLE_API_KEY Not Found"
 
-    # Execution
-    RUNNING_AGENT_ON_QUESTIONS = "Processing {total} Questions..."
-    SKIPPING_MISSING_DATA = "Skipping Invalid Questions: {item}"
-    TASK_RESULT = "Task {task_id} Complete: {answer}"
-    QUESTION_TEXT = "Q{num}: {question}"
-    EXCEPTION_RUNNING_AGENT = "Agent Error (Task {task_id}): {error}"
-    SHUTDOWN_STOPPING_AGENT_LOOP = "Shutdown requested. Stopping remaining question processing."
-    INTER_QUESTION_PAUSE = "Pausing {seconds}s before next question..."
-
     # LangGraph Agent
     LANGGRAPH_STARTING = "LangGraph Agent Starting: {question}"
     LANGGRAPH_FILE = "File: {file_name}"
@@ -120,38 +111,6 @@ class ToolStrings:
     ASK_ADVISOR_CALLED = "Advisor (Gemini Pro)"
 
 
-class QuestionRunnerStrings:
-    """Strings for question runner operations."""
-
-    # Loading
-    LOADED_QUESTIONS = "Loaded {count} questions from {file_path}"
-    ERROR_LOADING_GROUND_TRUTH = "Error loading ground truth: {error}"
-    ERROR_LOADING_QUESTIONS = "Error loading questions: {error}"
-
-    # Validation
-    INVALID_QUESTIONS_DATA = "Invalid questions data: {error}"
-    INVALID_FILTER = "Invalid filter: {error}"
-
-    # Processing
-    PROCESSING_HEADER = "=== Processing GAIA Questions ==="
-    RUNNING_SELECTED = "Processing {count} Selected Questions"
-    RUNNING_ALL = "Processing All {count} Questions"
-    COMPLETED_HEADER = "=== Completed GAIA Questions ==="
-    ERROR_INITIALIZING_AGENT = "Error initializing agent."
-
-    # Verification
-    VERIFICATION_HEADER = "=== Verification Results ==="
-    VERIFYING_RESULTS = "Verifying {results} results against {truth} ground truth entries"
-    QUESTION_CORRECT = "Q{num}: ✓ Correct ({match_type}) (expected: {expected}, got: {actual})"
-    QUESTION_INCORRECT = "Q{num}: ✗ Incorrect (expected: {expected}, got: {actual})"
-    QUESTION_NO_TRUTH = "Q{num}: No ground truth found"
-    SHUTDOWN_STOPPING_VERIFICATION = "Shutdown requested. Stopping verification early."
-
-    # Summary
-    SUMMARY = "SUMMARY: {correct}/{total} correct ({accuracy:.1f}%)"
-    RUNTIME = "Runtime: {minutes}m {seconds}s"
-
-
 class DesktopToolStrings:
     """Strings for desktop tool operations.
 
@@ -208,8 +167,3 @@ class APIStrings:
     CHAT_COMPLETED_WITH_TIME = "Chat completed in {minutes}m {seconds}s"
     CHAT_FAILED = "Chat task failed: {error}"
 
-    # Benchmark
-    BENCHMARK_COMPLETED = "GAIA Benchmark completed"
-    BENCHMARK_FAILED = "GAIA Benchmark failed: {error}"
-    BENCHMARK_RESULT_SUMMARY = "{correct}/{total} correct ({accuracy:.1f}%)"
-    BENCHMARK_RESULT_FALLBACK = "Benchmark completed - see logs for details"

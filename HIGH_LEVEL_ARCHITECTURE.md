@@ -142,7 +142,6 @@ graph TB
 - **Desktop Integration**: Direct access to local file system
 - **Extensible Architecture**: Easy to add new tools and capabilities
 - **Real-Time Feedback**: Live log streaming for operation monitoring
-- **Benchmark Testing**: Built-in GAIA benchmark support for evaluation
 
 ## Technology Stack
 
