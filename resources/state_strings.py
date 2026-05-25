@@ -26,6 +26,7 @@ class ModelProviders:
     HUGGINGFACE = "huggingface"
     OLLAMA = "ollama"
     ANTHROPIC = "anthropic"
+    OPENAI_COMPATIBLE = "openai-compatible"
 
 class AgentReturns:
     """Non-error return strings for agent operations."""

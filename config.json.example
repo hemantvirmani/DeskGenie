@@ -15,56 +15,94 @@
     "it contains API keys and personal tokens."
   ],
 
-  "llm": {
-    "$comment": "LLM settings. Only the activeProvider section is used for the agent loop.",
-
-    "activeProvider": "google",
-
-    "$comment_activeProvider": [
-      "Which provider drives the main agent loop.",
-      "One of: 'google' | 'anthropic' | 'ollama' | 'huggingface'"
+  "inference": {
+    "$comment": [
+      "Role-based LLM routing.",
+      "",
+      "'roles' maps a purpose to a named LLM defined in 'llms'.",
+      "  primary   — the LLM to use first.",
+      "  fallbacks — ordered list of LLM names tried if primary exhausts all retries.",
+      "              Omit or leave [] for no fallback.",
+      "",
+      "'llms' is a dictionary of named LLM instances.",
+      "  Keys are arbitrary names you choose (e.g. 'gemini-flash', 'my-local-llm').",
+      "  Each entry must have 'type' and 'model'.",
+      "  Supported types: 'google' | 'anthropic' | 'ollama' | 'openai-compatible'",
+      "",
+      "Built-in roles: 'agent' (main loop), 'vision' (image/video tools), 'advisor' (hard reasoning)."
     ],
-
-    "agentTemperature": 0.0,
-    "$comment_agentTemperature": "Agent response temperature (0 = deterministic). Applied to all providers.",
 
     "callTimeout": 300,
     "$comment_callTimeout": "Seconds to wait for a single LLM API call before timing out.",
 
-    "providers": {
+    "roles": {
+      "agent": {
+        "$comment": "Drives the main reasoning loop.",
+        "primary": "gemini-flash",
+        "temperature": 0.0,
+        "$comment_temperature": "0 = deterministic. Raise slightly (e.g. 0.2) only if you see repetitive reasoning loops.",
+        "fallbacks": []
+      },
+      "vision": {
+        "$comment": "Used by image/video analysis tools. Must be a Google LLM.",
+        "primary": "gemini-flash",
+        "temperature": 0.0,
+        "fallbacks": []
+      },
+      "advisor": {
+        "$comment": "Used by the advisor tool for hard reasoning problems. A more capable model is recommended.",
+        "primary": "gemini-pro",
+        "temperature": 0.0,
+        "fallbacks": []
+      }
+    },
 
-      "google": {
-        "$comment": "Google Gemini — get key at https://aistudio.google.com",
+    "llms": {
+
+      "gemini-flash": {
+        "$comment": "Google Gemini 2.5 Flash — fast, cost-efficient. Get key at https://aistudio.google.com",
+        "type": "google",
         "apiKey": "YOUR_GOOGLE_API_KEY_HERE",
-        "agentModel": "gemini-2.5-flash",
-        "$comment_agentModel": "Main agent model (used when activeProvider = 'google').",
-        "visionModel": "gemini-2.5-flash",
-        "$comment_visionModel": "Model used by image/video analysis tools (always Google regardless of activeProvider).",
-        "advisorModel": "gemini-3.1-pro-preview",
-        "$comment_advisorModel": "Model used by the advisor tool for hard reasoning problems.",
+        "model": "gemini-2.5-flash",
         "visionTemperature": 0,
-        "$comment_visionTemperature": "Temperature for vision/analysis/advisor calls. Keep 0 for determinism.",
+        "$comment_visionTemperature": "Temperature used when this LLM is called by vision tools.",
         "maxOutputTokens": 1024,
-        "$comment_maxOutputTokens": "Max tokens returned by vision/analysis calls."
+        "$comment_maxOutputTokens": "Max tokens for vision/analysis calls."
       },
 
-      "anthropic": {
+      "gemini-pro": {
+        "$comment": "Google Gemini 2.5 Pro — more capable, used for advisor role.",
+        "type": "google",
+        "apiKey": "YOUR_GOOGLE_API_KEY_HERE",
+        "model": "gemini-2.5-pro"
+      },
+
+      "claude": {
         "$comment": "Anthropic Claude — get key at https://console.anthropic.com",
+        "type": "anthropic",
         "apiKey": "YOUR_ANTHROPIC_API_KEY_HERE",
-        "model": "claude-sonnet-4-5-20250929"
+        "model": "claude-sonnet-4-6"
       },
 
-      "ollama": {
-        "$comment": "Ollama (local) — run `ollama serve` and pull your model first.",
+      "local": {
+        "$comment": "Ollama (local or remote) — run `ollama serve` and pull your model first.",
+        "type": "ollama",
         "baseUrl": "http://127.0.0.1:11434",
         "model": "qwen3.5:2b"
       },
 
-      "huggingface": {
-        "$comment": "HuggingFace Inference API — get token at https://huggingface.co/settings/tokens",
-        "apiKey": "YOUR_HUGGINGFACE_TOKEN_HERE",
-        "model": "meta-llama/Llama-3.1-8B-Instruct"
+      "kimi": {
+        "$comment": [
+          "Example of an OpenAI-compatible endpoint (Moonshot Kimi).",
+          "Any provider with an OpenAI-compatible API can be added this way.",
+          "Get key at https://platform.moonshot.cn"
+        ],
+        "type": "openai-compatible",
+        "baseUrl": "https://api.moonshot.cn/v1",
+        "apiKey": "YOUR_KIMI_API_KEY_HERE",
+        "model": "moonshot-v1-8k"
       }
+
     }
   },
 

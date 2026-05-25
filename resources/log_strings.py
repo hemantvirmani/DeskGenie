@@ -94,6 +94,16 @@ class ReactMessages:
     AGENT_INVOCATION_FAILED = "Agent invocation failed: {error}"
 
 
+class LLMFactoryMessages:
+    """Messages for LLM client factory operations."""
+
+    FALLBACK_ACTIVATING   = "Primary '{primary}' failed — trying fallback '{fallback}'"
+    FALLBACK_SUCCESS      = "Fallback '{fallback}' responded successfully"
+    FALLBACK_EXHAUSTED    = "All providers exhausted for role '{role}' — returning error"
+    PROVIDER_BUILD_FAILED = "Failed to build LLM client for '{name}' (type='{ptype}'): {error}"
+    UNKNOWN_PROVIDER_TYPE = "Unknown provider type '{ptype}' for '{name}'"
+
+
 class ConfigMessages:
     """Messages for configuration operations."""
 

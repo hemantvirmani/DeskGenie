@@ -17,23 +17,20 @@ from langgraph.graph import MessagesState, StateGraph, START, END
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import tools_condition
 from langgraph.prebuilt import ToolNode
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
-from langchain_ollama import ChatOllama
-from langchain_anthropic import ChatAnthropic
-
 from tools.custom_tools import get_custom_tools_list
 from resources.system_prompt import get_system_prompt
 from utils.utils import cleanup_answer, extract_text_from_content, get_default_model_name
 from app import config
-from utils.user_config import get_active_provider, get_llm_config, get_provider_config
+from utils.user_config import get_role_config, get_inference_config
+from agents.llm_factory import LLMClientFactory
+from resources.log_strings import LLMFactoryMessages as FM
 
 from tools.desktop_tools import get_desktop_tools_list
 from tools.mcp_tools import get_mcp_tools_list
 from utils.langfuse_tracking import track_agent_execution, track_llm_call
 from utils.log_streamer import ConsoleLogger, Logger
 from resources.ui_strings import AgentStrings as S
-from resources.state_strings import StateKeys as SK, AgentReturns as AR, ModelProviders as MP
+from resources.state_strings import StateKeys as SK, AgentReturns as AR
 from resources.error_strings import AgentErrors as AE
 
 # Suppress BeautifulSoup GuessedAtParserWarning
@@ -67,14 +64,11 @@ class LangGraphAgent:
             logger: Optional logger for streaming logs to UI. If None, uses ConsoleLogger.
         """
         self.logger = logger or ConsoleLogger()
-
-        # Validate API key for the active provider
-        _active = get_active_provider()
-        if _active == MP.GOOGLE and not get_provider_config(MP.GOOGLE).get("apiKey"):
-            self.logger.warning(S.GOOGLE_API_KEY_NOT_FOUND)
-
         self.tools = self._get_all_tools()
-        self.llm_client_with_tools = self._create_llm_client()
+        self._factory = LLMClientFactory(self.tools, self.logger)
+        self._primary_llm_name: str = get_role_config("agent").get("primary", "gemini-flash")
+        self.llm_client_with_tools = self._factory.build_for_role("agent")
+        self._fallback_clients = self._factory.build_fallbacks("agent")
         self.graph = self._build_graph()
 
     def _get_all_tools(self) -> list:
@@ -91,56 +85,11 @@ class LangGraphAgent:
 
         return tools
 
-    def _create_llm_client(self, model_provider: str = None):
-        """Create and return the LLM client with tools bound based on the model provider."""
-        llm_cfg = get_llm_config()
-        model_provider = model_provider or get_active_provider()
-        temperature: float = llm_cfg.get("agentTemperature", 0.0)
-        timeout: int = llm_cfg.get("callTimeout", 300)
-
-        if model_provider == MP.GOOGLE:
-            google_cfg = get_provider_config(MP.GOOGLE)
-            return ChatGoogleGenerativeAI(
-                model=get_default_model_name(model_provider),
-                temperature=temperature,
-                api_key=google_cfg.get("apiKey", ""),
-                timeout=timeout,
-                thinking_budget=0,
-                ).bind_tools(self.tools)
-
-        elif model_provider == MP.HUGGINGFACE:
-            hf_cfg = get_provider_config(MP.HUGGINGFACE)
-            llmObject = HuggingFaceEndpoint(  # type: ignore[call-arg]
-                repo_id=hf_cfg.get("model", "meta-llama/Llama-3.1-8B-Instruct"),  # type: ignore[call-arg]
-                task="text-generation",  # type: ignore[call-arg]
-                max_new_tokens=512,  # type: ignore[call-arg]
-                temperature=0.7,  # type: ignore[call-arg]
-                do_sample=False,  # type: ignore[call-arg]
-                repetition_penalty=1.03,  # type: ignore[call-arg]
-                huggingfacehub_api_token=hf_cfg.get("apiKey", "")  # type: ignore[call-arg]
-            )
-            return ChatHuggingFace(llm=llmObject).bind_tools(self.tools)
-
-        elif model_provider == MP.OLLAMA:
-            # Ollama runs locally - ensure Ollama server is running with the model pulled
-            # e.g., `ollama serve` then `ollama pull qwen2.5:14b-instruct`
-            ollama_cfg = get_provider_config(MP.OLLAMA)
-            return ChatOllama(  # type: ignore[call-arg]
-                model=ollama_cfg.get("model", "qwen3.5:2b"),
-                base_url=ollama_cfg.get("baseUrl", "http://127.0.0.1:11434"),
-                temperature=temperature,
-                num_ctx=4096,  # Context window size
-            ).bind_tools(self.tools)
-
-        elif model_provider == MP.ANTHROPIC:
-            anthropic_cfg = get_provider_config(MP.ANTHROPIC)
-            return ChatAnthropic(  # type: ignore[call-arg]
-                model=get_default_model_name(model_provider),
-                api_key=anthropic_cfg.get("apiKey", ""),  # type: ignore[call-arg]
-                temperature=temperature  # type: ignore[call-arg]
-            ).bind_tools(self.tools)
-
-        raise ValueError(f"Unsupported model provider: {model_provider}")
+    def _create_llm_client(self, llm_name: Optional[str] = None):
+        """Recreate the primary (or named) LLM client. Used by the empty-response retry path."""
+        if llm_name:
+            return self._factory.build(llm_name)
+        return self._factory.build_for_role("agent")
 
     # Nodes
     def _init_questions(self, state: AgentState):
@@ -204,11 +153,23 @@ class LangGraphAgent:
                     else:
                         self.logger.error(S.RETRIES_EXHAUSTED.format(max_retries=max_retries))
                         self.logger.error(S.LLM_INVOCATION_FAILED_RETRIES.format(error=e))
-                        return {
-                            SK.MESSAGES: [],
-                            SK.ANSWER: AE.AGENT_FAILED_RETRIES.format(max_retries=max_retries, error=str(e)[:100]),
-                            SK.STEP_COUNT: current_step
-                        }
+                        # Try fallback providers before giving up
+                        for fb_name, fb_client in self._fallback_clients:
+                            self.logger.warning(FM.FALLBACK_ACTIVATING.format(
+                                primary=self._primary_llm_name, fallback=fb_name))
+                            try:
+                                response = fb_client.invoke(messages_to_send)
+                                self.logger.info(FM.FALLBACK_SUCCESS.format(fallback=fb_name))
+                                break
+                            except Exception as fb_err:
+                                self.logger.error(S.LLM_INVOCATION_FAILED.format(error=fb_err))
+                        else:
+                            self.logger.error(FM.FALLBACK_EXHAUSTED.format(role="agent"))
+                            return {
+                                SK.MESSAGES: [],
+                                SK.ANSWER: AE.AGENT_FAILED_RETRIES.format(max_retries=max_retries, error=str(e)[:100]),
+                                SK.STEP_COUNT: current_step
+                            }
                 else:
                     # Not a 504 error - fail immediately without retry
                     self.logger.error(S.LLM_INVOCATION_FAILED.format(error=e))

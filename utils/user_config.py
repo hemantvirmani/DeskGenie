@@ -17,7 +17,7 @@ import json
 import logging
 import sys
 from pathlib import Path
-from typing import Optional, Any
+from typing import Optional, Any, List
 
 from utils.data_dir import get_config_path
 
@@ -34,48 +34,38 @@ _VALID_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
 # ---------------------------------------------------------------------------
 DEFAULT_CONFIG: dict = {
     # ------------------------------------------------------------------
-    # LLM configuration
+    # Inference configuration (role-based LLM routing)
     # ------------------------------------------------------------------
-    "llm": {
-        # Which provider to use for the main agent loop.
-        # One of: "google" | "anthropic" | "ollama" | "huggingface"
-        "activeProvider": "google",
-
-        # Temperature applied to the agent LLM (all providers).
-        "agentTemperature": 0.0,
-
+    "inference": {
         # Seconds to wait for a single LLM API call before timing out.
         "callTimeout": 300,
 
-        "providers": {
-            "google": {
-                # Get your key at https://aistudio.google.com
+        # Roles map a purpose to a named LLM entry.
+        # "primary" must match a key in "llms".
+        # "temperature" controls randomness for this role (0 = deterministic).
+        # "fallbacks" is an ordered list of fallback LLM names tried when
+        # the primary exhausts all retries. Omit or leave empty for no fallback.
+        "roles": {
+            "agent":   {"primary": "gemini-flash", "temperature": 0.0, "fallbacks": []},
+            "vision":  {"primary": "gemini-flash", "temperature": 0.0, "fallbacks": []},
+            "advisor": {"primary": "gemini-pro",   "temperature": 0.0, "fallbacks": []}
+        },
+
+        # Named LLM instances. Keys are arbitrary user-chosen names.
+        # Each entry must have a "type" and a "model".
+        # Types: "google" | "anthropic" | "ollama" | "openai-compatible" | "huggingface"
+        "llms": {
+            "gemini-flash": {
+                "type": "google",
                 "apiKey": "",
-                # Main agent model
-                "agentModel": "gemini-2.5-flash",
-                # Model used by vision / analysis tools
-                "visionModel": "gemini-2.5-flash",
-                # Advisor tool uses a more capable model for hard reasoning
-                "advisorModel": "gemini-3.1-pro-preview",
-                # Temperature for vision/analysis calls (keep 0 for determinism)
+                "model": "gemini-2.5-flash",
                 "visionTemperature": 0,
-                # Max tokens returned by vision/analysis calls
                 "maxOutputTokens": 1024
             },
-            "anthropic": {
-                # Get your key at https://console.anthropic.com
+            "gemini-pro": {
+                "type": "google",
                 "apiKey": "",
-                "model": "claude-sonnet-4-5-20250929"
-            },
-            "ollama": {
-                # URL of the Ollama server (local or remote)
-                "baseUrl": "http://127.0.0.1:11434",
-                "model": "qwen3.5:2b"
-            },
-            "huggingface": {
-                # Get your token at https://huggingface.co/settings/tokens
-                "apiKey": "",
-                "model": "meta-llama/Llama-3.1-8B-Instruct"
+                "model": "gemini-2.5-pro"
             }
         }
     },
@@ -278,46 +268,76 @@ def _save_config(config: dict) -> bool:
 # Public read helpers
 # ---------------------------------------------------------------------------
 
-def get_llm_config() -> dict:
-    """Return the full ``llm`` section of config.json.
+def get_inference_config() -> dict:
+    """Return the full ``inference`` section of config.json.
 
     Returns:
-        Dict with keys ``activeProvider``, ``agentTemperature``,
-        ``callTimeout``, and ``providers``.
+        Dict with keys ``agentTemperature``, ``callTimeout``, ``roles``, ``llms``.
     """
-    return _load_config().get("llm", DEFAULT_CONFIG["llm"])
+    return _deep_merge(
+        DEFAULT_CONFIG["inference"],
+        _load_config().get("inference", {})
+    )
+
+
+def get_role_config(role: str) -> dict:
+    """Return the role config dict for a named role.
+
+    Args:
+        role: One of ``"agent"``, ``"vision"``, ``"advisor"``.
+
+    Returns:
+        Dict with keys ``primary`` and ``fallbacks``.
+    """
+    defaults = DEFAULT_CONFIG["inference"]["roles"].get(role, {"primary": "gemini-flash", "temperature": 0.0, "fallbacks": []})
+    roles = get_inference_config().get("roles", {})
+    return _deep_merge(defaults, roles.get(role, {}))
+
+
+def get_model_config(name: str) -> dict:
+    """Return the config dict for a named LLM instance.
+
+    Args:
+        name: Key in config.json ``inference.llms`` (e.g. ``"gemini-flash"``).
+
+    Returns:
+        LLM config dict merged with defaults for that entry (empty dict if unknown).
+    """
+    llms = get_inference_config().get("llms", {})
+    default_llms = DEFAULT_CONFIG["inference"]["llms"]
+    defaults = default_llms.get(name, {})
+    return _deep_merge(defaults, llms.get(name, {}))
+
+
+def get_fallback_providers(role: str) -> List[str]:
+    """Return the ordered fallback LLM name list for a role.
+
+    Args:
+        role: One of ``"agent"``, ``"vision"``, ``"advisor"``.
+
+    Returns:
+        List of fallback LLM names; empty list if none configured.
+    """
+    return get_role_config(role).get("fallbacks", [])
+
+
+# ---------------------------------------------------------------------------
+# Compatibility shims (used by legacy call sites during transition)
+# ---------------------------------------------------------------------------
+
+def get_llm_config() -> dict:
+    """Shim — returns inference config. Use get_inference_config() for new code."""
+    return get_inference_config()
 
 
 def get_active_provider() -> str:
-    """Return the active LLM provider name (e.g. ``"google"``).
-
-    Returns:
-        Provider string; falls back to ``"google"`` if unrecognised.
-    """
-    from resources.log_strings import ConfigMessages as CM
-    from resources.state_strings import ModelProviders as MP
-
-    provider = get_llm_config().get("activeProvider", "google")
-    valid = {MP.GOOGLE, MP.ANTHROPIC, MP.OLLAMA, MP.HUGGINGFACE}
-    if provider not in valid:
-        print(CM.LLM_UNKNOWN_PROVIDER.format(provider=provider))
-        return MP.GOOGLE
-    return provider
+    """Shim — returns the primary LLM name for the 'agent' role."""
+    return get_role_config("agent").get("primary", "gemini-flash")
 
 
-def get_provider_config(provider: str) -> dict:
-    """Return the configuration sub-dict for a specific provider.
-
-    Args:
-        provider: One of ``"google"``, ``"anthropic"``, ``"ollama"``,
-                  ``"huggingface"``.
-
-    Returns:
-        Provider config dict merged with defaults.
-    """
-    providers = get_llm_config().get("providers", {})
-    defaults = DEFAULT_CONFIG["llm"]["providers"].get(provider, {})
-    return _deep_merge(defaults, providers.get(provider, {}))
+def get_provider_config(name: str) -> dict:
+    """Shim — calls get_model_config(). Use get_model_config() for new code."""
+    return get_model_config(name)
 
 
 def get_mcp_servers() -> dict:

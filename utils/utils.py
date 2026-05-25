@@ -124,21 +124,20 @@ def extract_text_from_content(content: Any) -> str:
         return str(content)
 
 
-def get_default_model_name(provider: str = None) -> str:
-    """Return the default model name string for a given provider.
+def get_default_model_name(llm_name: str = None) -> str:
+    """Return the model ID string for a named LLM entry (or the agent primary).
 
     Args:
-        provider: One of the ModelProviders constants. Defaults to the
-                  activeProvider set in config.json.
+        llm_name: Key in ``inference.llms`` (e.g. ``"gemini-flash"``).
+                  Defaults to the primary LLM for the ``"agent"`` role.
 
     Returns:
-        The default model name string for that provider.
+        The model ID string (e.g. ``"gemini-2.5-flash"``).
     """
-    from utils.user_config import get_active_provider, get_provider_config
-    provider = provider or get_active_provider()
-    cfg = get_provider_config(provider)
-    # Google uses "agentModel"; all other providers use "model"
-    return cfg.get("agentModel") or cfg.get("model", "gemini-2.5-flash")
+    from utils.user_config import get_role_config, get_model_config
+    name = llm_name or get_role_config("agent").get("primary", "gemini-flash")
+    cfg = get_model_config(name)
+    return cfg.get("model", "gemini-2.5-flash")
 
 
 def cleanup_answer(answer: Any) -> str:

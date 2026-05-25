@@ -166,35 +166,37 @@ class TestGetSchedulerConfig:
 
 
 # ---------------------------------------------------------------------------
-# get_active_provider
+# get_active_provider (shim — returns roles.agent.primary name)
 # ---------------------------------------------------------------------------
 
 class TestGetActiveProvider:
-    def test_default_is_google(self, tmp_config_dir):
-        assert get_active_provider() == "google"
+    def test_default_returns_agent_primary_name(self, tmp_config_dir):
+        # Shim now returns the primary LLM name for the 'agent' role, not a provider type.
+        assert get_active_provider() == "gemini-flash"
 
-    def test_valid_anthropic(self):
-        cfg = {**DEFAULT_CONFIG, "llm": {**DEFAULT_CONFIG["llm"], "activeProvider": "anthropic"}}
+    def test_respects_custom_agent_primary(self):
+        cfg = {
+            **DEFAULT_CONFIG,
+            "inference": {
+                **DEFAULT_CONFIG["inference"],
+                "roles": {"agent": {"primary": "claude", "fallbacks": []}},
+            },
+        }
         with patch("utils.user_config._load_config", return_value=cfg):
-            assert get_active_provider() == "anthropic"
-
-    def test_invalid_falls_back_to_google(self):
-        cfg = {**DEFAULT_CONFIG, "llm": {**DEFAULT_CONFIG["llm"], "activeProvider": "notamodel"}}
-        with patch("utils.user_config._load_config", return_value=cfg):
-            assert get_active_provider() == "google"
+            assert get_active_provider() == "claude"
 
 
 # ---------------------------------------------------------------------------
-# get_provider_config
+# get_provider_config (shim — delegates to get_model_config)
 # ---------------------------------------------------------------------------
 
 class TestGetProviderConfig:
-    def test_google_defaults_present(self, tmp_config_dir):
-        cfg = get_provider_config("google")
-        assert "agentModel" in cfg
-        assert "visionModel" in cfg
+    def test_known_llm_name_returns_config(self, tmp_config_dir):
+        cfg = get_provider_config("gemini-flash")
+        assert cfg.get("type") == "google"
+        assert "model" in cfg
 
-    def test_unknown_provider_returns_empty(self, tmp_config_dir):
+    def test_unknown_name_returns_empty(self, tmp_config_dir):
         cfg = get_provider_config("unknownprovider")
         assert cfg == {}
 

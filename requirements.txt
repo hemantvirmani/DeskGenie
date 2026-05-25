@@ -24,6 +24,7 @@ langchain-huggingface
 langchain-community
 langchain_ollama
 langchain-anthropic
+langchain-openai
 
 # =============================================================================
 # Web & Research Tools

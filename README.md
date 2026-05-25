@@ -439,17 +439,18 @@ DeskGenie/
 
 ## Roadmap
 
-- [ ] LiteLLM for enhanced routing to different providers
 - [ ] Add support for Multiple-Subagents
 - [ ] Better eval via LangFuse or whatever else
 - [ ] Better icon for DeskGenie
 - [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
 - [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
-- [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
+- [ ] Rework LLMs structure in the factory model so that fallback and switch becomes very easy. This will push away the need for LiteLLM.
+- [P] LiteLLM for enhanced routing to different providers
+- [P] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
+- [P] Increase the test coverage to 90%
 - [x] Memory — episodic pruning strategy (oldest distilled episodes evicted daily at 3am; max 120 episodes, configurable via `memory.episodic.maxEpisodes`)
-- [-] End-to-end tests for the desktop exe (CI)
-- [-] Comprehensive unit test suite
+- [X] Add integration tests for the desktop exe and a unit test suite covering key/important cases
 - [x] Remove old CLI path and run everything via new desktop app path
 - [x] Scheduled tasks — APScheduler-backed job runner driven by `config.json` (interval + cron triggers, fixed action registry)
 - [x] Memory — semantic distillation at regular intervals instead of every N steps only. If its happening at regular intervals, we can increase N.
