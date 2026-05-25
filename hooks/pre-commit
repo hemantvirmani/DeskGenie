@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# pre-commit: run unit tests before every commit.
+# Install via: python scripts/install_hooks.py
+
+set -e
+
+# Locate Python — prefer venv, fall back to system
+if [ -f "venv/Scripts/python.exe" ]; then
+  PYTHON="venv/Scripts/python.exe"
+elif [ -f "venv/bin/python" ]; then
+  PYTHON="venv/bin/python"
+else
+  PYTHON="python"
+fi
+
+echo ">>> Running unit tests..."
+"$PYTHON" -m pytest tests/unit -q --tb=short
+
+if [ $? -ne 0 ]; then
+  echo ""
+  echo "✘ Unit tests failed. Commit aborted."
+  echo "  Fix the failures above or use 'git commit --no-verify' to skip."
+  exit 1
+fi
+
+echo "✔ Unit tests passed."

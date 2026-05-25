@@ -407,8 +407,8 @@ DeskGenie/
 - [ ] LiteLLM for enhanced routing to different providers
 - [ ] Better icon for DeskGenie
 - [ ] Add support for Multiple-Subagents
-- [ ] End-to-end tests for the desktop exe (CI)
-- [ ] Comprehensive unit test suite
+- [-] End-to-end tests for the desktop exe (CI)
+- [-] Comprehensive unit test suite
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
 - [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
 - [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
@@ -489,6 +489,38 @@ python deskgenie.py --gaia 2,4,6   # specific questions (1-based)
 ```
 
 Or type `/gaia` / `/gaia 2,4,6` directly in the chat UI.
+
+---
+
+## Testing
+
+Install dev dependencies first (one-time):
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+Install git hooks (one-time, runs tests automatically before commit/push):
+
+```bash
+python scripts/install_hooks.py
+```
+
+Run the test suite:
+
+```bash
+# Unit tests only (fast, ~5s)
+python -m pytest tests/unit -q
+
+# Unit + integration tests
+python -m pytest tests/unit tests/integration -q
+
+# With coverage — terminal summary
+python -m pytest tests/unit tests/integration --cov=. --cov-report=term-missing -q
+
+# With coverage — HTML report (open htmlcov/index.html)
+python -m pytest tests/unit tests/integration --cov=. --cov-report=html -q
+```
 
 ---
 

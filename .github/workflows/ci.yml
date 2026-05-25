@@ -26,7 +26,16 @@ jobs:
       - name: Python compile check
         run: python -m compileall . -q -x "venv|\.venv|node_modules|dist|frontend"
 
-      - name: Semantic memory smoke tests
+      - name: Install dev dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Unit tests
+        run: python -m pytest tests/unit -q --tb=short
+
+      - name: Integration tests
+        run: python -m pytest tests/integration -q --tb=short
+
+      - name: Semantic memory smoke tests (legacy)
         run: python tests/smoke_semantic.py
 
       - name: Set up Node

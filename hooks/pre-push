@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# pre-push: run unit + integration tests before every push.
+# Install via: python scripts/install_hooks.py
+
+set -e
+
+# Locate Python — prefer venv, fall back to system
+if [ -f "venv/Scripts/python.exe" ]; then
+  PYTHON="venv/Scripts/python.exe"
+elif [ -f "venv/bin/python" ]; then
+  PYTHON="venv/bin/python"
+else
+  PYTHON="python"
+fi
+
+echo ">>> Running unit + integration tests..."
+"$PYTHON" -m pytest tests/unit tests/integration -q --tb=short
+
+if [ $? -ne 0 ]; then
+  echo ""
+  echo "✘ Tests failed. Push aborted."
+  echo "  Fix the failures above or use 'git push --no-verify' to skip."
+  exit 1
+fi
+
+echo "✔ All tests passed."
