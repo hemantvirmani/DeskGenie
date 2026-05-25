@@ -2,7 +2,9 @@
 
 import os
 import socket
+import sys
 import tempfile
+import types
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -130,6 +132,34 @@ class TestWaitForServer:
         assert call_count == 3
 
 
+class TestStartServerThread:
+    def test_creates_uvicorn_server_and_starts_thread(self):
+        from windows.server import start_server_thread
+
+        fake_server = MagicMock()
+        fake_uvicorn = types.SimpleNamespace(
+            Config=MagicMock(return_value="server-config"),
+            Server=MagicMock(return_value=fake_server),
+        )
+        fake_genie_api = types.SimpleNamespace(app="fastapi-app")
+        fake_thread = MagicMock()
+
+        with patch.dict(sys.modules, {"uvicorn": fake_uvicorn, "app.genie_api": fake_genie_api}), \
+             patch("windows.server.threading.Thread", return_value=fake_thread) as mock_thread:
+            result = start_server_thread(41955)
+
+        fake_uvicorn.Config.assert_called_once_with(
+            "fastapi-app",
+            host='127.0.0.1',
+            port=41955,
+            log_level='warning',
+        )
+        fake_uvicorn.Server.assert_called_once_with("server-config")
+        mock_thread.assert_called_once_with(target=fake_server.run, daemon=True, name='deskgenie-server')
+        fake_thread.start.assert_called_once()
+        assert result is fake_thread
+
+
 # ---------------------------------------------------------------------------
 # windows/single_instance.py
 # ---------------------------------------------------------------------------
@@ -169,3 +199,33 @@ class TestSingleInstance:
         from windows.single_instance import release
         release()
         release()  # should not raise
+
+
+class TestFocusExistingWindow:
+    def test_noop_on_non_windows_platform(self):
+        from windows import single_instance
+        with patch.object(single_instance.sys, "platform", "linux"):
+            single_instance.focus_existing_window()
+
+    def test_focuses_existing_windows_window(self):
+        from windows import single_instance
+        user32 = MagicMock()
+        user32.FindWindowW.return_value = 123
+        fake_ctypes = types.SimpleNamespace(windll=types.SimpleNamespace(user32=user32))
+
+        with patch.object(single_instance.sys, "platform", "win32"), \
+             patch.dict(sys.modules, {"ctypes": fake_ctypes}):
+            single_instance.focus_existing_window()
+
+        user32.FindWindowW.assert_called_once_with(None, 'DeskGenie')
+        user32.ShowWindow.assert_called_once_with(123, 9)
+        user32.SetForegroundWindow.assert_called_once_with(123)
+
+    def test_focus_errors_are_swallowed(self):
+        from windows import single_instance
+        fake_ctypes = types.SimpleNamespace(windll=MagicMock())
+        fake_ctypes.windll.user32.FindWindowW.side_effect = RuntimeError("no desktop")
+
+        with patch.object(single_instance.sys, "platform", "win32"), \
+             patch.dict(sys.modules, {"ctypes": fake_ctypes}):
+            single_instance.focus_existing_window()

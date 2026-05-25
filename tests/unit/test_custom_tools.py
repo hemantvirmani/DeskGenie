@@ -17,8 +17,11 @@ Not covered here (require real LLM / network):
   analyze_image, ask_advisor, read_file, parse_audio_file.
 """
 
-import pytest
+import concurrent.futures
+from types import SimpleNamespace
 from unittest.mock import patch, MagicMock
+
+import pytest
 
 # Patch get_global_logger before importing so log_tool_call doesn't call ConsoleLogger.
 _mock_logger = MagicMock()
@@ -35,7 +38,7 @@ def _mock_global_logger():
 # Private helpers (no decorators — import and call directly)
 # ---------------------------------------------------------------------------
 
-from tools.custom_tools import _sanitize_file_path, _get_mime_type
+from tools.custom_tools import _sanitize_file_path, _get_file_content, _get_mime_type
 
 
 class TestSanitizeFilePath:
@@ -89,6 +92,37 @@ class TestGetMimeType:
 # ---------------------------------------------------------------------------
 # calculate — all branches
 # ---------------------------------------------------------------------------
+
+class TestGetFileContent:
+    def test_invalid_file_name_returns_error(self):
+        ok, result = _get_file_content("../secret.txt")
+        assert ok is False
+        assert "Invalid" in result
+
+    def test_missing_file_returns_not_found(self):
+        with patch("tools.custom_tools.os.path.exists", return_value=False):
+            ok, result = _get_file_content("missing.txt")
+        assert ok is False
+        assert "File not found" in result
+
+    def test_reads_binary_file(self, tmp_path, monkeypatch):
+        files_dir = tmp_path / "files"
+        files_dir.mkdir()
+        (files_dir / "sample.bin").write_bytes(b"abc")
+        monkeypatch.chdir(tmp_path)
+        ok, data = _get_file_content("sample.bin", mode="binary")
+        assert ok is True
+        assert data == b"abc"
+
+    def test_reads_text_file(self, tmp_path, monkeypatch):
+        files_dir = tmp_path / "files"
+        files_dir.mkdir()
+        (files_dir / "sample.py").write_text("print('hi')", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        ok, data = _get_file_content("sample.py", mode="text")
+        assert ok is True
+        assert data == "print('hi')"
+
 
 from tools.custom_tools import calculate
 
@@ -172,6 +206,120 @@ class TestGetCurrentTimeInTimezone:
 # ---------------------------------------------------------------------------
 # classical_cipher — validation + roundtrip
 # ---------------------------------------------------------------------------
+
+class TestSearchTools:
+    def test_websearch_formats_results(self):
+        from tools.custom_tools import websearch
+        ddgs_context = MagicMock()
+        ddgs_context.__enter__.return_value.text.return_value = [
+            {"title": "DeskGenie", "href": "https://example.test", "body": "Snippet"}
+        ]
+        with patch("tools.custom_tools.DDGS", return_value=ddgs_context), \
+             patch("utils.user_config.get_search_config", return_value={"webMaxResults": 1}):
+            result = websearch.invoke({"query": "deskgenie"})
+        assert "Title: DeskGenie" in result
+        assert "https://example.test" in result
+
+    def test_websearch_no_results(self):
+        from tools.custom_tools import websearch
+        ddgs_context = MagicMock()
+        ddgs_context.__enter__.return_value.text.return_value = []
+        with patch("tools.custom_tools.DDGS", return_value=ddgs_context), \
+             patch("utils.user_config.get_search_config", return_value={"webMaxResults": 1}):
+            result = websearch.invoke({"query": "nothing"})
+        assert "no" in result.lower()
+
+    def test_websearch_exception_returns_error(self):
+        from tools.custom_tools import websearch
+        with patch("tools.custom_tools.DDGS", side_effect=RuntimeError("offline")):
+            result = websearch.invoke({"query": "deskgenie"})
+        assert "offline" in result
+
+    def test_wiki_search_formats_documents(self):
+        from tools.custom_tools import wiki_search
+        fake_doc = SimpleNamespace(metadata={"source": "wiki", "page": "1"}, page_content="Python content")
+        fake_loader = MagicMock()
+        fake_loader.load.return_value = [fake_doc]
+        with patch("tools.custom_tools.WikipediaLoader", return_value=fake_loader), \
+             patch("utils.user_config.get_search_config", return_value={"wikiMaxDocs": 1}):
+            result = wiki_search.invoke({"query": "Python"})
+        assert "Python content" in str(result)
+        assert "wiki" in str(result)
+
+    def test_wiki_search_exception_returns_error(self):
+        from tools.custom_tools import wiki_search
+        with patch("tools.custom_tools.WikipediaLoader", side_effect=RuntimeError("wiki down")):
+            result = wiki_search.invoke({"query": "Python"})
+        assert "wiki down" in result
+
+    def test_arxiv_search_formats_documents(self):
+        from tools.custom_tools import arvix_search
+        fake_doc = SimpleNamespace(metadata={"source": "arxiv", "page": "2"}, page_content="A" * 1200)
+        fake_loader = MagicMock()
+        fake_loader.load.return_value = [fake_doc]
+        with patch("tools.custom_tools.ArxivLoader", return_value=fake_loader), \
+             patch("utils.user_config.get_search_config", return_value={"arxivMaxDocs": 1}):
+            result = arvix_search.invoke({"query": "agents"})
+        assert "arxiv" in str(result)
+        assert "A" * 100 in str(result)
+
+    def test_arxiv_timeout_returns_error(self):
+        from tools.custom_tools import arvix_search
+
+        class _Future:
+            def result(self, timeout):
+                raise concurrent.futures.TimeoutError()
+
+        class _Executor:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def submit(self, func):
+                return _Future()
+
+        with patch("tools.custom_tools.concurrent.futures.ThreadPoolExecutor", _Executor):
+            result = arvix_search.invoke({"query": "agents"})
+        assert "timed out" in result.lower()
+
+    def test_youtube_transcript_returns_joined_snippets(self):
+        from tools.custom_tools import youtube_tool
+        transcript = SimpleNamespace(snippets=[SimpleNamespace(text="hello"), SimpleNamespace(text="world")])
+        ytt_api = MagicMock()
+        ytt_api.fetch.return_value = transcript
+        with patch("tools.custom_tools.extract.video_id", return_value="video-id"), \
+             patch("tools.custom_tools.YouTubeTranscriptApi", return_value=ytt_api):
+            result = youtube_tool.invoke({"youtube_url": "https://youtube.test/watch?v=abc", "question": ""})
+        assert result == "hello\nworld"
+
+    def test_youtube_visual_without_api_key_returns_error(self):
+        from tools.custom_tools import youtube_tool
+        with patch("utils.user_config.get_provider_config", return_value={"apiKey": ""}):
+            result = youtube_tool.invoke({"youtube_url": "https://youtube.test/watch?v=abc", "question": "What is shown?"})
+        assert "API" in result or "key" in result.lower()
+
+    def test_youtube_visual_success_uses_gemini_client(self):
+        from tools.custom_tools import youtube_tool
+        fake_client = MagicMock()
+        fake_client.models.generate_content.return_value.text = "visual answer"
+        fake_types = SimpleNamespace(
+            Content=lambda **kwargs: kwargs,
+            Part=lambda **kwargs: kwargs,
+            FileData=lambda **kwargs: kwargs,
+            GenerateContentConfig=lambda **kwargs: kwargs,
+        )
+        cfg = {"apiKey": "key", "visionModel": "vision", "visionTemperature": 0, "maxOutputTokens": 10}
+        with patch("utils.user_config.get_provider_config", return_value=cfg), \
+             patch("tools.custom_tools.genai.Client", return_value=fake_client), \
+             patch("tools.custom_tools.types", fake_types):
+            result = youtube_tool.invoke({"youtube_url": "https://youtube.test/watch?v=abc", "question": "What is shown?"})
+        assert result == "visual answer"
+
 
 from tools.custom_tools import classical_cipher
 
@@ -326,6 +474,62 @@ class TestHttpRequest:
             })
         assert "PATCH" in result or "unsupported" in result.lower()
 
+    def test_get_json_response(self):
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {"message": "hello"}
+        with patch("tools.custom_tools.requests.get", return_value=response):
+            result = http_request.invoke({
+                "method": "GET",
+                "url": "https://example.test",
+                "headers_json": "{}",
+                "body_json": "{}",
+            })
+        assert "HTTP 200" in result
+        assert '"message": "hello"' in result
+
+    def test_post_logs_notable_body_fields(self):
+        logger = MagicMock()
+        response = MagicMock()
+        response.status_code = 201
+        response.json.side_effect = ValueError("not json")
+        response.text = "created"
+        with patch("tools.custom_tools.get_global_logger", return_value=logger), \
+             patch("tools.custom_tools.requests.post", return_value=response):
+            result = http_request.invoke({
+                "method": "POST",
+                "url": "https://example.test",
+                "headers_json": "{}",
+                "body_json": '{"name": "agent-a"}',
+            })
+        logger.info.assert_called_once_with("  name: agent-a")
+        assert "HTTP 201" in result
+        assert "created" in result
+
+    def test_delete_request(self):
+        response = MagicMock()
+        response.status_code = 204
+        response.json.side_effect = ValueError("empty")
+        response.text = ""
+        with patch("tools.custom_tools.requests.delete", return_value=response):
+            result = http_request.invoke({
+                "method": "DELETE",
+                "url": "https://example.test/item/1",
+                "headers_json": "{}",
+                "body_json": "{}",
+            })
+        assert "HTTP 204" in result
+
+    def test_request_exception_returns_error(self):
+        with patch("tools.custom_tools.requests.get", side_effect=RuntimeError("network blocked")):
+            result = http_request.invoke({
+                "method": "GET",
+                "url": "https://example.test",
+                "headers_json": "{}",
+                "body_json": "{}",
+            })
+        assert "network blocked" in result
+
 
 # ---------------------------------------------------------------------------
 # read_write_home_file — traversal guard and unknown action
@@ -354,3 +558,183 @@ class TestReadWriteHomeFile:
     def test_read_nonexistent_file_returns_not_found(self):
         result = read_write_home_file.invoke({"action": "read", "filename": ".deskgenie-test-nonexistent-file"})
         assert "not found" in result.lower() or "error" in result.lower()
+
+    def test_write_and_read_home_file(self, tmp_path):
+        home = tmp_path / "home"
+        home.mkdir()
+        with patch("tools.custom_tools.os.path.expanduser", return_value=str(home)):
+            written = read_write_home_file.invoke({"action": "write", "filename": ".deskgenie-unit", "content": "secret"})
+            read_back = read_write_home_file.invoke({"action": "read", "filename": ".deskgenie-unit"})
+        assert "Written" in written
+        assert read_back == "secret"
+
+
+class TestWebpageContent:
+    def test_html_body_converted_to_markdown(self):
+        from tools.custom_tools import get_webpage_content
+        response = MagicMock()
+        response.headers = {"Content-Type": "text/html"}
+        response.text = "<html><body><h1>Hello</h1><p>World</p></body></html>"
+        response.raise_for_status.return_value = None
+        with patch("tools.custom_tools.requests.get", return_value=response):
+            result = get_webpage_content.invoke({"page_url": "https://example.test"})
+        assert "Hello" in result
+        assert "World" in result
+
+    def test_page_without_body_returns_raw_text(self):
+        from tools.custom_tools import get_webpage_content
+        response = MagicMock()
+        response.headers = {"Content-Type": "text/plain"}
+        response.text = "raw content"
+        response.raise_for_status.return_value = None
+        with patch("tools.custom_tools.requests.get", return_value=response):
+            result = get_webpage_content.invoke({"page_url": "https://example.test"})
+        assert result == "raw content"
+
+    def test_request_error_returns_message(self):
+        from tools.custom_tools import get_webpage_content
+        with patch("tools.custom_tools.requests.get", side_effect=RuntimeError("offline")):
+            result = get_webpage_content.invoke({"page_url": "https://example.test"})
+        assert "offline" in result
+
+
+class TestReadFile:
+    def test_read_python_file_success(self):
+        from tools.custom_tools import read_file
+        with patch("tools.custom_tools._get_file_content", return_value=(True, "print('hi')")):
+            result = read_file.invoke({"file_name": "script.py"})
+        assert result == "print('hi')"
+
+    def test_read_python_file_error(self):
+        from tools.custom_tools import read_file
+        with patch("tools.custom_tools._get_file_content", return_value=(False, "missing")):
+            result = read_file.invoke({"file_name": "script.py"})
+        assert "missing" in result
+
+    def test_read_excel_success(self):
+        from tools.custom_tools import read_file
+        fake_df = MagicMock()
+        fake_df.to_markdown.return_value = "| A |\n| - |\n| 1 |"
+        with patch("tools.custom_tools._get_file_content", return_value=(True, b"xlsx")), \
+             patch("tools.custom_tools.pd.read_excel", return_value=fake_df):
+            result = read_file.invoke({"file_name": "data.xlsx"})
+        assert "A" in result
+        assert "1" in result
+
+    def test_unsupported_file_type(self):
+        from tools.custom_tools import read_file
+        result = read_file.invoke({"file_name": "notes.txt"})
+        assert "Unsupported file type" in result
+
+
+class TestParseAudioFile:
+    def test_file_read_error_returns_message(self):
+        from tools.custom_tools import parse_audio_file
+        with patch("tools.custom_tools._get_file_content", return_value=(False, "missing")):
+            result = parse_audio_file.invoke({"file_name": "audio.mp3"})
+        assert "missing" in result
+
+    def test_successful_transcription(self):
+        from tools.custom_tools import parse_audio_file
+        fake_audio = MagicMock()
+        recognizer = MagicMock()
+        recognizer.record.return_value = "audio-data"
+        recognizer.recognize_google.return_value = "transcript"
+        audio_file = MagicMock()
+        audio_file.__enter__.return_value = "source"
+        with patch("tools.custom_tools._get_file_content", return_value=(True, b"mp3")), \
+             patch("tools.custom_tools.AudioSegment.from_file", return_value=fake_audio), \
+             patch("tools.custom_tools.sr.Recognizer", return_value=recognizer), \
+             patch("tools.custom_tools.sr.AudioFile", return_value=audio_file):
+            result = parse_audio_file.invoke({"file_name": "audio.mp3"})
+        fake_audio.export.assert_called_once()
+        assert result == "transcript"
+
+    def test_speech_api_error(self):
+        from tools.custom_tools import parse_audio_file, sr
+        fake_audio = MagicMock()
+        recognizer = MagicMock()
+        recognizer.record.return_value = "audio-data"
+        recognizer.recognize_google.side_effect = sr.RequestError("api down")
+        audio_file = MagicMock()
+        audio_file.__enter__.return_value = "source"
+        with patch("tools.custom_tools._get_file_content", return_value=(True, b"mp3")), \
+             patch("tools.custom_tools.AudioSegment.from_file", return_value=fake_audio), \
+             patch("tools.custom_tools.sr.Recognizer", return_value=recognizer), \
+             patch("tools.custom_tools.sr.AudioFile", return_value=audio_file):
+            result = parse_audio_file.invoke({"file_name": "audio.mp3"})
+        assert "api down" in result
+
+    def test_ffmpeg_error_gets_specific_message(self):
+        from tools.custom_tools import parse_audio_file
+        with patch("tools.custom_tools._get_file_content", return_value=(True, b"mp3")), \
+             patch("tools.custom_tools.AudioSegment.from_file", side_effect=RuntimeError("ffmpeg missing")):
+            result = parse_audio_file.invoke({"file_name": "audio.mp3"})
+        assert "ffmpeg" in result.lower()
+
+
+class TestAnalyzeImage:
+    def test_no_api_key_returns_error(self):
+        from tools.custom_tools import analyze_image
+        with patch("utils.user_config.get_provider_config", return_value={"apiKey": ""}):
+            result = analyze_image.invoke({"question": "what?", "file_name": "image.png"})
+        assert "API" in result or "key" in result.lower()
+
+    def test_image_read_error_returns_message(self):
+        from tools.custom_tools import analyze_image
+        with patch("utils.user_config.get_provider_config", return_value={"apiKey": "key"}), \
+             patch("tools.custom_tools._get_file_content", return_value=(False, "missing")):
+            result = analyze_image.invoke({"question": "what?", "file_name": "image.png"})
+        assert "missing" in result
+
+    def test_successful_image_analysis(self):
+        from tools.custom_tools import analyze_image
+        fake_client = MagicMock()
+        fake_client.models.generate_content.return_value.text = "image answer"
+        fake_types = SimpleNamespace(
+            Content=lambda **kwargs: kwargs,
+            Part=lambda **kwargs: kwargs,
+            Blob=lambda **kwargs: kwargs,
+            GenerateContentConfig=lambda **kwargs: kwargs,
+        )
+        cfg = {"apiKey": "key", "visionModel": "vision", "visionTemperature": 0, "maxOutputTokens": 10}
+        with patch("utils.user_config.get_provider_config", return_value=cfg), \
+             patch("tools.custom_tools._get_file_content", return_value=(True, b"image-bytes")), \
+             patch("tools.custom_tools.genai.Client", return_value=fake_client), \
+             patch("tools.custom_tools.types", fake_types):
+            result = analyze_image.invoke({"question": "what?", "file_name": "image.png"})
+        assert result == "image answer"
+
+
+class TestAskAdvisor:
+    def test_no_api_key_returns_error(self):
+        from tools.custom_tools import ask_advisor
+        with patch("utils.user_config.get_provider_config", return_value={"apiKey": ""}):
+            result = ask_advisor.invoke({"question": "help"})
+        assert "API" in result or "key" in result.lower()
+
+    def test_successful_advisor_call(self):
+        from tools.custom_tools import ask_advisor
+        fake_client = MagicMock()
+        fake_client.models.generate_content.return_value.text = "try the next step"
+        fake_types = SimpleNamespace(GenerateContentConfig=lambda **kwargs: kwargs)
+        with patch("utils.user_config.get_provider_config", return_value={"apiKey": "key", "advisorModel": "advisor"}), \
+             patch("tools.custom_tools.genai.Client", return_value=fake_client), \
+             patch("tools.custom_tools.types", fake_types):
+            result = ask_advisor.invoke({"question": "help"})
+        assert result == "try the next step"
+
+    def test_advisor_exception_returns_unavailable(self):
+        from tools.custom_tools import ask_advisor
+        with patch("utils.user_config.get_provider_config", return_value={"apiKey": "key"}), \
+             patch("tools.custom_tools.genai.Client", side_effect=RuntimeError("offline")):
+            result = ask_advisor.invoke({"question": "help"})
+        assert "Advisor unavailable" in result
+
+
+class TestGetCustomToolsList:
+    def test_contains_expected_tools(self):
+        from tools.custom_tools import get_custom_tools_list
+        names = {tool.name for tool in get_custom_tools_list()}
+        for expected in ("calculate", "websearch", "read_file", "http_request", "ask_advisor"):
+            assert expected in names

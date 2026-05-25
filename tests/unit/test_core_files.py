@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import pytest
 from PIL import Image
@@ -391,6 +392,40 @@ class TestListDirectory:
         result = list_directory(str(empty))
         assert "empty" in result.lower()
 
+    def test_non_recursive_hides_dotfiles_by_default(self, tmp):
+        (tmp / ".secret").write_text("x")
+        (tmp / "visible.txt").write_text("x")
+        from tools.core.files import list_directory
+        result = list_directory(str(tmp))
+        assert "visible.txt" in result
+        assert ".secret" not in result
+
+    def test_non_recursive_can_show_hidden(self, tmp):
+        (tmp / ".secret").write_text("x")
+        from tools.core.files import list_directory
+        result = list_directory(str(tmp), show_hidden=True)
+        assert ".secret" in result
+
+    def test_non_recursive_max_items_truncates(self, tmp):
+        for i in range(3):
+            (tmp / f"file{i}.txt").write_text("x")
+        from tools.core.files import list_directory
+        result = list_directory(str(tmp), max_items=1)
+        assert "and 2 more items" in result
+
+    def test_recursive_no_matching_files(self, tmp):
+        (tmp / "a.txt").write_text("x")
+        from tools.core.files import list_directory
+        result = list_directory(str(tmp), recursive=True, pattern="*.pdf")
+        assert "No files found" in result
+
+    def test_recursive_max_items_truncates(self, tmp):
+        for i in range(3):
+            (tmp / f"file{i}.txt").write_text("x")
+        from tools.core.files import list_directory
+        result = list_directory(str(tmp), recursive=True, max_items=1)
+        assert "and 2 more files" in result
+
 
 # ---------------------------------------------------------------------------
 # get_media_info
@@ -429,13 +464,102 @@ class TestOcrImage:
         finally:
             files_module.TESSERACT_AVAILABLE = original
 
+    def test_ocr_success_returns_text(self, tmp):
+        import tools.core.files as files_module
+        img = _make_image(tmp / "img.png")
+        with patch.object(files_module, "TESSERACT_AVAILABLE", True), \
+             patch.object(files_module.pytesseract, "image_to_string", return_value="detected text"):
+            result = files_module.ocr_image(str(img), language="eng")
+        assert result == "detected text"
+
+    def test_ocr_success_writes_output_file(self, tmp):
+        import tools.core.files as files_module
+        img = _make_image(tmp / "img.png")
+        out = tmp / "ocr.txt"
+        with patch.object(files_module, "TESSERACT_AVAILABLE", True), \
+             patch.object(files_module.pytesseract, "image_to_string", return_value="detected text"):
+            result = files_module.ocr_image(str(img), output_txt=str(out))
+        assert "Successfully" in result
+        assert out.read_text(encoding="utf-8") == "detected text"
+
+
+class TestWordToPdf:
+    def test_success(self):
+        from tools.core.files import word_to_pdf
+        with patch("tools.core.files.docx_to_pdf_convert") as mock_convert:
+            result = word_to_pdf("in.docx", "out.pdf")
+        mock_convert.assert_called_once_with("in.docx", "out.pdf")
+        assert "Successfully" in result
+
+    def test_failure_returns_error(self):
+        from tools.core.files import word_to_pdf
+        with patch("tools.core.files.docx_to_pdf_convert", side_effect=RuntimeError("word missing")):
+            result = word_to_pdf("in.docx", "out.pdf")
+        assert "word missing" in result
+
+
+class TestMediaTools:
+    def test_video_to_audio_success(self):
+        from tools.core.files import video_to_audio
+        fake_audio = MagicMock()
+        fake_video = MagicMock(audio=fake_audio, duration=12.3)
+        with patch("tools.core.files.VideoFileClip", return_value=fake_video):
+            result = video_to_audio("in.mp4", "out.mp3")
+        fake_audio.write_audiofile.assert_called_once_with("out.mp3", verbose=False, logger=None)
+        fake_video.close.assert_called_once()
+        assert "Successfully" in result
+
+    def test_video_to_audio_no_audio(self):
+        from tools.core.files import video_to_audio
+        fake_video = MagicMock(audio=None)
+        with patch("tools.core.files.VideoFileClip", return_value=fake_video):
+            result = video_to_audio("silent.mp4", "out.mp3")
+        fake_video.close.assert_called_once()
+        assert "no audio" in result.lower()
+
+    def test_compress_video_success(self):
+        from tools.core.files import compress_video
+        fake_video = MagicMock(duration=10)
+        with patch("tools.core.files.VideoFileClip", return_value=fake_video), \
+             patch("tools.core.files.os.path.getsize", side_effect=[10 * 1024 * 1024, 4 * 1024 * 1024]):
+            result = compress_video("in.mp4", "out.mp4", target_size_mb=5)
+        fake_video.write_videofile.assert_called_once()
+        fake_video.close.assert_called_once()
+        assert "Compressed" in result
+
+    def test_compress_video_low_bitrate_floor(self):
+        from tools.core.files import compress_video
+        fake_video = MagicMock(duration=10_000)
+        with patch("tools.core.files.VideoFileClip", return_value=fake_video), \
+             patch("tools.core.files.os.path.getsize", side_effect=[10 * 1024 * 1024, 4 * 1024 * 1024]):
+            compress_video("in.mp4", "out.mp4", target_size_mb=1)
+        assert fake_video.write_videofile.call_args.kwargs["bitrate"] == "100000"
+
+    def test_get_media_info_video(self, tmp):
+        from tools.core.files import get_media_info
+        video_path = tmp / "movie.mp4"
+        video_path.write_bytes(b"video")
+        fake_video = MagicMock(duration=3.5, size=(1920, 1080), fps=30, audio=object())
+        with patch("tools.core.files.VideoFileClip", return_value=fake_video):
+            result = get_media_info(str(video_path))
+        assert "Type: Video" in result
+        assert "1920x1080" in result
+        fake_video.close.assert_called_once()
+
+    def test_get_media_info_audio(self, tmp):
+        from tools.core.files import get_media_info
+        audio_path = tmp / "audio.mp3"
+        audio_path.write_bytes(b"audio")
+        fake_audio = MagicMock(duration=2.0)
+        with patch("tools.core.files.AudioFileClip", return_value=fake_audio):
+            result = get_media_info(str(audio_path))
+        assert "Type: Audio" in result
+        assert "2.0 seconds" in result
+        fake_audio.close.assert_called_once()
+
 
 # ---------------------------------------------------------------------------
-# tools/desktop_tools.py — smoke test
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# pdf_to_images (quick win — was missing from initial test pass)
+# pdf_to_images
 # ---------------------------------------------------------------------------
 
 class TestPdfToImages:
@@ -492,10 +616,84 @@ class TestProcessImageMissingBranches:
 # ---------------------------------------------------------------------------
 
 class TestDesktopToolWrappers:
+    def test_pdf_extract_pages_delegates_to_core(self):
+        from tools import desktop_tools as dt
+        with patch.object(dt._core, "pdf_extract_pages", return_value="ok") as mock_core:
+            result = dt.pdf_extract_pages.func("in.pdf", "out.pdf", "1-2")
+        mock_core.assert_called_once_with("in.pdf", "out.pdf", "1-2")
+        assert result == "ok"
+
+    def test_pdf_delete_pages_delegates_to_core(self):
+        from tools import desktop_tools as dt
+        with patch.object(dt._core, "pdf_delete_pages", return_value="ok") as mock_core:
+            result = dt.pdf_delete_pages.func("in.pdf", "out.pdf", "2")
+        mock_core.assert_called_once_with("in.pdf", "out.pdf", "2")
+        assert result == "ok"
+
+    def test_pdf_merge_delegates_to_core(self):
+        from tools import desktop_tools as dt
+        with patch.object(dt._core, "pdf_merge", return_value="ok") as mock_core:
+            result = dt.pdf_merge.func("a.pdf,b.pdf", "out.pdf")
+        mock_core.assert_called_once_with("a.pdf,b.pdf", "out.pdf")
+        assert result == "ok"
+
+    def test_pdf_split_delegates_to_core(self):
+        from tools import desktop_tools as dt
+        with patch.object(dt._core, "pdf_split", return_value="ok") as mock_core:
+            result = dt.pdf_split.func("in.pdf", "out", 3)
+        mock_core.assert_called_once_with("in.pdf", "out", 3)
+        assert result == "ok"
+
+    def test_pdf_to_images_uses_preference_when_dpi_omitted(self):
+        from tools import desktop_tools as dt
+        with patch("utils.user_config.get_preference", return_value=144) as mock_pref, \
+             patch.object(dt._core, "pdf_to_images", return_value="ok") as mock_core:
+            result = dt.pdf_to_images.func("in.pdf", "out", "jpg")
+        mock_pref.assert_called_once_with("pdf_dpi", 200)
+        mock_core.assert_called_once_with("in.pdf", "out", "jpg", 144)
+        assert result == "ok"
+
+    def test_process_image_uses_preference_when_quality_omitted(self):
+        from tools import desktop_tools as dt
+        with patch("utils.user_config.get_preference", return_value=72) as mock_pref, \
+             patch.object(dt._core, "process_image", return_value="ok") as mock_core:
+            result = dt.process_image.func("convert", "in.png", "out.jpg")
+        mock_pref.assert_called_once_with("image_quality", 85)
+        mock_core.assert_called_once_with("convert", "in.png", "out.jpg", None, None, 72, 500, True)
+        assert result == "ok"
+
+    def test_image_and_file_wrappers_delegate_to_core(self):
+        from tools import desktop_tools as dt
+        cases = [
+            (dt.images_to_pdf, "images_to_pdf", ("a.png,b.png", "out.pdf")),
+            (dt.batch_convert_images, "batch_convert_images", ("in", "out", "webp", 77)),
+            (dt.batch_rename_files, "batch_rename_files", ("dir", "old", "new", False)),
+            (dt.organize_files_by_type, "organize_files_by_type", ("dir", "date")),
+            (dt.find_duplicate_files, "find_duplicate_files", ("dir", True)),
+            (dt.word_to_pdf, "word_to_pdf", ("in.docx", "out.pdf")),
+            (dt.extract_text_from_pdf, "extract_text_from_pdf", ("in.pdf", "out.txt")),
+            (dt.ocr_image, "ocr_image", ("in.png", "out.txt", "eng")),
+            (dt.video_to_audio, "video_to_audio", ("in.mp4", "out.mp3", "mp3")),
+            (dt.compress_video, "compress_video", ("in.mp4", "out.mp4", 20)),
+            (dt.get_media_info, "get_media_info", ("in.png",)),
+        ]
+        for tool_obj, core_name, args in cases:
+            with patch.object(dt._core, core_name, return_value=core_name) as mock_core:
+                assert tool_obj.func(*args) == core_name
+            mock_core.assert_called_once_with(*args)
+
     def test_list_directory_wrapper(self, tmp):
         from tools.desktop_tools import list_directory
         result = list_directory.func(str(tmp))
         assert isinstance(result, str)
+
+    def test_list_directory_resolves_alias_before_delegating(self):
+        from tools import desktop_tools as dt
+        with patch("tools.desktop_tools.resolve_path_alias", return_value=Path("C:/Downloads")), \
+             patch.object(dt._core, "list_directory", return_value="listed") as mock_core:
+            result = dt.list_directory.func("downloads", recursive=True, pattern="*.txt", show_hidden=True, max_items=5)
+        mock_core.assert_called_once_with(str(Path("C:/Downloads")), True, "*.txt", True, 5)
+        assert result == "listed"
 
     def test_get_directory_home(self):
         from tools.desktop_tools import get_directory
@@ -513,6 +711,19 @@ class TestDesktopToolWrappers:
         result = get_directory.func("unknown_xyz")
         assert "Unknown" in result
 
+    def test_get_directory_lists_configured_aliases(self):
+        from tools.desktop_tools import get_directory
+        with patch("utils.user_config.list_folder_aliases", return_value={"work": "C:/Work"}), \
+             patch("os.path.exists", return_value=True):
+            result = get_directory.func("all")
+        assert "Configured Aliases" in result
+        assert "work: C:/Work" in result
+
+    def test_get_directory_returns_user_defined_alias(self, tmp):
+        from tools.desktop_tools import get_directory
+        with patch("tools.desktop_tools.resolve_path_alias", return_value=tmp):
+            assert get_directory.func("work") == str(tmp)
+
     def test_resolve_path_known_alias(self):
         from tools.desktop_tools import resolve_path
         result = resolve_path.func("downloads")
@@ -524,10 +735,22 @@ class TestDesktopToolWrappers:
         result = resolve_path.func("not_an_alias_xyz")
         assert result == "not_an_alias_xyz"
 
+    def test_resolve_path_alias_prefix(self, tmp):
+        from tools.desktop_tools import resolve_path
+        with patch("tools.desktop_tools.resolve_path_alias", side_effect=[None, tmp]):
+            result = resolve_path.func("downloads/report.pdf")
+        assert result == str(tmp / "report.pdf")
+
     def test_get_user_preference_all(self):
         from tools.desktop_tools import get_user_preference
         result = get_user_preference.func("all")
         assert "Preferences" in result
+
+    def test_get_user_preference_existing_key(self):
+        from tools.desktop_tools import get_user_preference
+        with patch("utils.user_config.get_preference", return_value=300):
+            result = get_user_preference.func("pdf_dpi")
+        assert result == "pdf_dpi: 300"
 
     def test_get_user_preference_unknown_key(self):
         from tools.desktop_tools import get_user_preference

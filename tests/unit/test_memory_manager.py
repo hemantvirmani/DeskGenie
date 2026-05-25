@@ -62,6 +62,46 @@ class TestBuildContextDisabled:
 
 
 # ---------------------------------------------------------------------------
+# build_context â€” enabled memory
+# ---------------------------------------------------------------------------
+
+class TestBuildContextEnabled:
+    def test_formats_episodic_and_semantic_context(self):
+        cfg = {
+            "enabled": True,
+            "episodic": {"enabled": True, "topK": 2, "similarityThreshold": 0.7},
+            "semantic": {"enabled": True},
+        }
+        episodes = [
+            {"metadata": {"chat_name": "Trip Planning"}, "text": "Booked flights."},
+            {"metadata": {}, "text": "Prefers aisle seats."},
+        ]
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.episodic.retrieve_similar_episodes", return_value=episodes) as mock_retrieve, \
+             patch("utils.memory.semantic.read_semantic_memory", return_value="User likes short answers."):
+            episodic, semantic = MemoryManager().build_context("travel?", "chat-current")
+
+        mock_retrieve.assert_called_once_with(
+            question="travel?",
+            exclude_chat_id="chat-current",
+            top_k=2,
+            threshold=0.7,
+        )
+        assert "[Trip Planning]" in episodic
+        assert "[Past chat]" in episodic
+        assert "Booked flights." in episodic
+        assert semantic == "User likes short answers."
+
+    def test_empty_retrieval_returns_empty_episodic_context(self):
+        cfg = {"enabled": True, "episodic": {"enabled": True}, "semantic": {"enabled": False}}
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.episodic.retrieve_similar_episodes", return_value=[]):
+            episodic, semantic = MemoryManager().build_context("q", None)
+        assert episodic == ""
+        assert semantic == ""
+
+
+# ---------------------------------------------------------------------------
 # post_run_index — skip patterns
 # ---------------------------------------------------------------------------
 
@@ -131,6 +171,36 @@ class TestPostRunIndexSkipPatterns:
             )
         mock_idx.assert_called_once()
 
+    def test_memory_disabled_skips_indexing(self):
+        with patch("utils.memory.memory_manager.get_memory_config", return_value={"enabled": False}), \
+             patch("utils.memory.episodic.index_episode") as mock_idx:
+            MemoryManager().post_run_index("chat-1", "Chat", 0, "Q", "A")
+        mock_idx.assert_not_called()
+
+    def test_episodic_disabled_skips_indexing(self):
+        cfg = {"enabled": True, "episodic": {"enabled": False}}
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.episodic.index_episode") as mock_idx:
+            MemoryManager().post_run_index("chat-1", "Chat", 0, "Q", "A")
+        mock_idx.assert_not_called()
+
+    def test_has_file_is_passed_to_index_episode(self):
+        cfg = {"enabled": True, "episodic": {"enabled": True}, "semantic": {"enabled": False}}
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.episodic.index_episode") as mock_idx, \
+             patch("threading.Thread") as mock_thread:
+            MemoryManager().post_run_index("chat-1", "Chat", 2, "Q", "A", has_file=True)
+
+        mock_idx.assert_called_once_with(
+            chat_id="chat-1",
+            chat_name="Chat",
+            msg_index=2,
+            question="Q",
+            answer="A",
+            has_file=True,
+        )
+        mock_thread.assert_called_once()
+
 
 # ---------------------------------------------------------------------------
 # run_distillation — disabled branches
@@ -145,6 +215,29 @@ class TestRunDistillation:
         cfg = {"enabled": True, "semantic": {"enabled": False}}
         with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg):
             assert MemoryManager().run_distillation() is False
+
+    def test_success_updates_distillation_state(self, tmp_memory_dir):
+        cfg = {"enabled": True, "semantic": {"enabled": True}}
+        _save_distillation_state({"episodes_since_last_distillation": 4, "last_distilled_at": 12.0})
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.distiller.run_distillation", return_value=True) as mock_distill, \
+             patch("utils.memory.memory_manager.time.time", return_value=99.0):
+            assert MemoryManager().run_distillation() is True
+
+        mock_distill.assert_called_once_with(last_distilled_at=12.0)
+        state = _load_distillation_state()
+        assert state == {"episodes_since_last_distillation": 0, "last_distilled_at": 99.0}
+
+    def test_unsuccessful_distillation_keeps_existing_state(self, tmp_memory_dir):
+        cfg = {"enabled": True, "semantic": {"enabled": True}}
+        _save_distillation_state({"episodes_since_last_distillation": 4, "last_distilled_at": 12.0})
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.distiller.run_distillation", return_value=False):
+            assert MemoryManager().run_distillation() is False
+
+        state = _load_distillation_state()
+        assert state["episodes_since_last_distillation"] == 4
+        assert state["last_distilled_at"] == 12.0
 
 
 # ---------------------------------------------------------------------------
@@ -280,3 +373,14 @@ class TestRunPruning:
              patch("utils.memory.episodic.prune_episodes", return_value=0) as mock_prune:
             MemoryManager().run_pruning()
         assert mock_prune.call_args[0][0] == 120  # default
+
+    def test_prints_when_pruning_deletes_episodes(self, tmp_memory_dir, capsys):
+        cfg = {
+            "enabled": True,
+            "episodic": {"enabled": True, "maxEpisodes": 10},
+            "semantic": {"enabled": True},
+        }
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.episodic.prune_episodes", return_value=2):
+            assert MemoryManager().run_pruning() == 2
+        assert "2" in capsys.readouterr().out

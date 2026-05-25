@@ -2,13 +2,14 @@
 
 import time
 import pytest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from utils.log_streamer import (
     LogEntry,
     LogLevel,
     LogStreamer,
     ConsoleLogger,
     create_logger,
+    log_tool_call,
     set_global_logger,
     get_global_logger,
 )
@@ -137,6 +138,34 @@ class TestLogStreamerLogs:
             s.log(f"msg{i}")
         assert len(s.get_logs()) == 3
 
+    @pytest.mark.asyncio
+    async def test_subscriber_receives_log_entry(self):
+        s = LogStreamer("task-sub", console_output=False)
+        queue = await s.subscribe()
+        s.log("hello subscriber")
+        entry = queue.get_nowait()
+        assert entry.message == "hello subscriber"
+
+    @pytest.mark.asyncio
+    async def test_unsubscribe_removes_queue(self):
+        s = LogStreamer("task-unsub", console_output=False)
+        queue = await s.subscribe()
+        s.unsubscribe(queue)
+        s.log("not delivered")
+        assert queue.empty()
+
+    @pytest.mark.asyncio
+    async def test_close_notifies_subscribers_with_none(self):
+        s = LogStreamer("task-close-sub", console_output=False)
+        queue = await s.subscribe()
+        s.close()
+        assert queue.get_nowait() is None
+
+    def test_console_output_prints_level_prefix(self, capsys):
+        s = LogStreamer("task-console", console_output=True)
+        s.warning("careful")
+        assert "[WARNING] careful" in capsys.readouterr().out
+
 
 # ---------------------------------------------------------------------------
 # LogStreamer — shortcut methods
@@ -241,6 +270,17 @@ class TestConsoleLogger:
         c.tool_call("Calc")
         assert "* Calc" in capsys.readouterr().out
 
+    def test_question_warning_success_step_result_print(self, capsys):
+        c = ConsoleLogger("cli")
+        c.question("q")
+        c.warning("w")
+        c.success("s")
+        c.step("step")
+        c.result("done")
+        out = capsys.readouterr().out
+        for expected in ("[QUESTION] q", "[WARNING] w", "[SUCCESS] s", "[STEP] step", "[RESULT] done"):
+            assert expected in out
+
 
 # ---------------------------------------------------------------------------
 # create_logger factory
@@ -283,3 +323,86 @@ class TestGlobalLogger:
         s = LogStreamer("global-streamer", console_output=False)
         set_global_logger(s)
         assert get_global_logger() is s
+
+
+# ---------------------------------------------------------------------------
+# log_tool_call decorator
+# ---------------------------------------------------------------------------
+
+class TestLogToolCallDecorator:
+    def test_logs_all_bound_parameters_by_default(self):
+        logger = MagicMock()
+
+        @log_tool_call("Demo Tool")
+        def demo(alpha, beta="b"):
+            return "ok"
+
+        with patch("utils.log_streamer.get_global_logger", return_value=logger):
+            assert demo("a", beta="bee") == "ok"
+
+        logger.tool_call.assert_called_once_with("Demo Tool", "alpha=a, beta=bee")
+
+    def test_logs_selected_positional_detail(self):
+        logger = MagicMock()
+
+        @log_tool_call("Demo Tool", detail_param=1)
+        def demo(alpha, beta):
+            return "ok"
+
+        with patch("utils.log_streamer.get_global_logger", return_value=logger):
+            demo("a", "b")
+
+        logger.tool_call.assert_called_once_with("Demo Tool", "beta=b")
+
+    def test_logs_selected_keyword_detail(self):
+        logger = MagicMock()
+
+        @log_tool_call("Demo Tool", detail_param=1)
+        def demo(alpha, beta):
+            return "ok"
+
+        with patch("utils.log_streamer.get_global_logger", return_value=logger):
+            demo("a", beta="b")
+
+        logger.tool_call.assert_called_once_with("Demo Tool", "beta=b")
+
+    def test_missing_selected_detail_logs_empty_detail(self):
+        logger = MagicMock()
+
+        @log_tool_call("Demo Tool", detail_param=3)
+        def demo(alpha):
+            return "ok"
+
+        with patch("utils.log_streamer.get_global_logger", return_value=logger):
+            demo("a")
+
+        logger.tool_call.assert_called_once_with("Demo Tool", "")
+
+    def test_long_values_are_truncated(self):
+        logger = MagicMock()
+        long_value = "x" * 130
+
+        @log_tool_call("Demo Tool")
+        def demo(payload):
+            return "ok"
+
+        with patch("utils.log_streamer.get_global_logger", return_value=logger):
+            demo(long_value)
+
+        detail = logger.tool_call.call_args.args[1]
+        assert detail.startswith("payload=")
+        assert detail.endswith("...")
+        assert len(detail) < len("payload=" + long_value)
+
+    def test_decorated_exception_still_propagates(self):
+        logger = MagicMock()
+
+        @log_tool_call("Demo Tool")
+        def demo():
+            raise RuntimeError("boom")
+
+        with patch("utils.log_streamer.get_global_logger", return_value=logger):
+            with pytest.raises(RuntimeError):
+                demo()
+
+        logger.tool_call.assert_called_once_with("Demo Tool", "")
