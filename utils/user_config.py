@@ -147,7 +147,8 @@ DEFAULT_CONFIG: dict = {
         "episodic": {
             "enabled": True,
             "topK": 3,
-            "similarityThreshold": 0.40
+            "similarityThreshold": 0.40,
+            "maxEpisodes": 120
         },
         "semantic": {
             "enabled": True,
@@ -163,6 +164,14 @@ DEFAULT_CONFIG: dict = {
                 "trigger": "interval",
                 "minutes": 60,
                 "action": "distill_memory"
+            },
+            {
+                "id": "episodic_pruning",
+                "enabled": True,
+                "trigger": "cron",
+                "hour": 3,
+                "minute": 0,
+                "action": "prune_memory"
             }
         ]
     }

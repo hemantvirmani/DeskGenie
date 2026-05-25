@@ -172,7 +172,9 @@
       "topK": 3,
       "$comment_topK": "Maximum number of past episodes to inject per request.",
       "similarityThreshold": 0.40,
-      "$comment_similarityThreshold": "Minimum cosine similarity (0–1) for an episode to be included. 0.40 works well for all-MiniLM-L6-v2; raise to be stricter."
+      "$comment_similarityThreshold": "Minimum cosine similarity (0–1) for an episode to be included. 0.40 works well for all-MiniLM-L6-v2; raise to be stricter.",
+      "maxEpisodes": 120,
+      "$comment_maxEpisodes": "Maximum episodes to keep in the ChromaDB collection. Oldest distilled episodes are evicted daily at 3am by the episodic_pruning scheduler job. Raise or lower as needed."
     },
     "semantic": {
       "$comment": "Semantic memory: distilled user facts written to semantic_memory.md and injected into every prompt.",
@@ -192,7 +194,8 @@
       "  'cron'     — run on a cron schedule. Keys: year, month, day, week, day_of_week, hour, minute, second.",
       "",
       "Built-in actions:",
-      "  'distill_memory' — run semantic memory distillation (extract user facts from recent episodes)."
+      "  'distill_memory' — run semantic memory distillation (extract user facts from recent episodes).",
+      "  'prune_memory'   — evict oldest episodes from ChromaDB when over memory.episodic.maxEpisodes."
     ],
     "jobs": [
       {
@@ -202,6 +205,15 @@
         "minutes": 60,
         "$comment": "Run semantic distillation every hour. Increase minutes to reduce LLM calls.",
         "action": "distill_memory"
+      },
+      {
+        "id": "episodic_pruning",
+        "enabled": true,
+        "trigger": "cron",
+        "hour": 3,
+        "minute": 0,
+        "$comment": "Evict oldest episodes daily at 3am to keep the collection within maxEpisodes. Set enabled: false to disable.",
+        "action": "prune_memory"
       }
     ]
   }

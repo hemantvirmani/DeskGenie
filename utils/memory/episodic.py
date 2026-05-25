@@ -103,6 +103,53 @@ def retrieve_similar_episodes(
         return []
 
 
+def prune_episodes(max_count: int, protect_after_timestamp: float) -> int:
+    """Evict oldest episodes when the collection exceeds max_count.
+
+    Episodes with timestamp > protect_after_timestamp are never evicted — they
+    haven't been distilled yet and their information isn't in semantic_memory.md.
+    Prunes down to 90% of max_count to avoid pruning on every subsequent insert.
+
+    Args:
+        max_count: Maximum episodes to retain in the collection.
+        protect_after_timestamp: Unix timestamp; episodes newer than this are safe.
+
+    Returns:
+        Number of episodes deleted, or 0 if no pruning was needed.
+    """
+    from utils.memory.chroma_client import get_episodic_collection
+
+    try:
+        collection = get_episodic_collection()
+        total = collection.count()
+        if total <= max_count:
+            return 0
+
+        result = collection.get(include=["metadatas"])
+        ids = result.get("ids") or []
+        metas = result.get("metadatas") or []
+
+        safe = [
+            (doc_id, meta.get("timestamp", 0))
+            for doc_id, meta in zip(ids, metas)
+            if meta.get("timestamp", 0) <= protect_after_timestamp
+        ]
+        if not safe:
+            return 0
+
+        safe.sort(key=lambda x: x[1])  # oldest first
+        target = total - int(max_count * 0.9)
+        to_delete = [doc_id for doc_id, _ in safe[:target]]
+        if not to_delete:
+            return 0
+
+        collection.delete(ids=to_delete)
+        return len(to_delete)
+    except Exception as e:
+        print(MM.EPISODIC_QUERY_ERROR.format(error=e))
+        return 0
+
+
 def clear_episodic_collection() -> int:
     """Delete all episodes from the ChromaDB episodic collection.
 

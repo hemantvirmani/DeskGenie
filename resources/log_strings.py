@@ -365,6 +365,7 @@ class MemoryMessages:
     SEMANTIC_DISTILL_TIMER = "[MEMORY] Distillation triggered by interval timer ({elapsed:.0f}s elapsed)"
     SEMANTIC_DISTILL_NO_NEW = "[MEMORY] No new episodes since last distillation — skipping"
     SEMANTIC_SKIPPED_DISABLED = "[MEMORY] Semantic memory disabled — skipping"
+    EPISODIC_PRUNED = "[MEMORY] Pruned {count} old episode(s) — collection within limit"
     EPISODIC_CLEARED = "[MEMORY] Episodic collection cleared ({count} episode(s) deleted)"
     SEMANTIC_CLEARED = "[MEMORY] semantic_memory.md deleted"
     SEMANTIC_CLEAR_ALREADY_EMPTY = "[MEMORY] semantic_memory.md did not exist — nothing to clear"

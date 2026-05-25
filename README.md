@@ -178,6 +178,14 @@ Memory management commands (type in chat):
 | `/clear-semantic` | Delete the distilled facts file — episode store preserved |
 | `/clear-memory` | Full reset — both stores cleared |
 
+> **Distillation runs automatically** — no command needed. It fires when the episode counter hits `memory.semantic.distillationEveryN` (default: 20) and again on the hourly scheduler job. To force it immediately (e.g. after a batch of test queries):
+>
+> ```bash
+> python -c "from utils.memory import MemoryManager; print(MemoryManager().run_distillation())"
+> ```
+>
+> Returns `True` if `semantic_memory.md` was updated, `False` if there were no new episodes since the last run.
+
 ---
 
 ## Configuration
@@ -197,6 +205,7 @@ All settings live in `config.json` (see path above). The full schema with explan
 | `memory.enabled` | Master switch for all memory features |
 | `memory.currentChatMaxMessages` | Prior turns injected from current session (default: 6) |
 | `memory.episodic.similarityThreshold` | Cosine similarity cutoff for cross-session recall (default: 0.40) |
+| `memory.episodic.maxEpisodes` | Maximum episodes to keep in ChromaDB — oldest distilled ones pruned daily at 3am (default: 120) |
 
 ### Memory
 
@@ -280,8 +289,9 @@ Each job requires:
 | Action | What it does |
 | ------ | ------------ |
 | `distill_memory` | Run semantic memory distillation — extract durable user facts from recent episodes into `semantic_memory.md` |
+| `prune_memory` | Evict oldest distilled episodes from ChromaDB when over `memory.episodic.maxEpisodes` |
 
-The default config ships with one job:
+The default config ships with two jobs:
 
 ```json
 "scheduler": {
@@ -292,6 +302,14 @@ The default config ships with one job:
       "trigger": "interval",
       "minutes": 60,
       "action": "distill_memory"
+    },
+    {
+      "id": "episodic_pruning",
+      "enabled": true,
+      "trigger": "cron",
+      "hour": 3,
+      "minute": 0,
+      "action": "prune_memory"
     }
   ]
 }
@@ -421,17 +439,17 @@ DeskGenie/
 
 ## Roadmap
 
-- [ ] Memory — episodic pruning strategy (oldest/least-relevant episodes evicted as the ChromaDB collection grows)
-- [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
+- [x] Memory — episodic pruning strategy (oldest distilled episodes evicted daily at 3am; max 120 episodes, configurable via `memory.episodic.maxEpisodes`)
 - [ ] LiteLLM for enhanced routing to different providers
 - [ ] Add support for Multiple-Subagents
-- [ ] Better tracking via LengthFuse or whatever else
+- [ ] Better eval via LengthFuse or whatever else
 - [ ] Better icon for DeskGenie
-- [-] End-to-end tests for the desktop exe (CI)
-- [-] Comprehensive unit test suite
+- [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
 - [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
 - [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
+- [-] End-to-end tests for the desktop exe (CI)
+- [-] Comprehensive unit test suite
 - [x] Remove old CLI path and run everything via new desktop app path
 - [x] Scheduled tasks — APScheduler-backed job runner driven by `config.json` (interval + cron triggers, fixed action registry)
 - [x] Memory — semantic distillation at regular intervals instead of every N steps only. If its happening at regular intervals, we can increase N.

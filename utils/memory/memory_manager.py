@@ -210,6 +210,23 @@ class MemoryManager:
             })
         return ran
 
+    def run_pruning(self) -> int:
+        """Prune old episodes from the episodic collection if over the configured limit.
+
+        Protects episodes that haven't been distilled yet. Safe to call at any time.
+
+        Returns:
+            Number of episodes deleted, or 0 if pruning was not needed.
+        """
+        cfg = get_memory_config()
+        max_eps = cfg.get("episodic", {}).get("maxEpisodes", 120)
+        state = _load_distillation_state()
+        from utils.memory.episodic import prune_episodes
+        count = prune_episodes(max_eps, protect_after_timestamp=state["last_distilled_at"])
+        if count:
+            print(MM.EPISODIC_PRUNED.format(count=count))
+        return count
+
     def clear_episodic(self) -> str:
         """Wipe all episodes from the ChromaDB episodic collection.
 

@@ -228,3 +228,55 @@ class TestMaybeDistill:
         with patch("utils.memory.distiller.run_distillation") as mock_distill:
             MemoryManager()._maybe_distill(cfg)
         mock_distill.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# run_pruning
+# ---------------------------------------------------------------------------
+
+class TestRunPruning:
+    def test_calls_prune_episodes_with_config_values(self, tmp_memory_dir):
+        cfg = {
+            "enabled": True,
+            "episodic": {"enabled": True, "maxEpisodes": 50},
+            "semantic": {"enabled": True},
+        }
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.episodic.prune_episodes", return_value=5) as mock_prune:
+            result = MemoryManager().run_pruning()
+        mock_prune.assert_called_once()
+        assert mock_prune.call_args[0][0] == 50  # max_count
+        assert result == 5
+
+    def test_passes_last_distilled_at_as_protect_timestamp(self, tmp_memory_dir):
+        _save_distillation_state({"episodes_since_last_distillation": 0, "last_distilled_at": 12345.0})
+        cfg = {
+            "enabled": True,
+            "episodic": {"enabled": True, "maxEpisodes": 100},
+            "semantic": {"enabled": True},
+        }
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.episodic.prune_episodes", return_value=0) as mock_prune:
+            MemoryManager().run_pruning()
+        assert mock_prune.call_args[1]["protect_after_timestamp"] == 12345.0
+
+    def test_returns_zero_when_nothing_pruned(self, tmp_memory_dir):
+        cfg = {
+            "enabled": True,
+            "episodic": {"enabled": True, "maxEpisodes": 120},
+            "semantic": {"enabled": True},
+        }
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.episodic.prune_episodes", return_value=0):
+            assert MemoryManager().run_pruning() == 0
+
+    def test_uses_default_max_episodes_when_not_configured(self, tmp_memory_dir):
+        cfg = {
+            "enabled": True,
+            "episodic": {},  # no maxEpisodes key
+            "semantic": {"enabled": True},
+        }
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.episodic.prune_episodes", return_value=0) as mock_prune:
+            MemoryManager().run_pruning()
+        assert mock_prune.call_args[0][0] == 120  # default
