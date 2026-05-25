@@ -123,7 +123,7 @@ graph TB
 
 ### Storage
 - **Local File System**: Direct access to user's files and directories
-- **Output Directory**: Default location for generated files (~/Desktop_Agent_Output)
+- **Output Directory**: Default location for generated files
 - **Questions & Metadata**: Benchmark questions and execution metadata
 
 ## Data Flow
@@ -134,14 +134,6 @@ graph TB
 4. **Tool Execution**: Agent executes appropriate tools to perform the task
 5. **File Operations**: Tools interact with file system and external services
 6. **Result Return**: Formatted results are returned to user with logging
-
-## Key Capabilities
-
-- **Natural Language Interface**: Understand and execute natural language commands
-- **Multi-Format Support**: Handle PDFs, images, videos, documents, and more
-- **Desktop Integration**: Direct access to local file system
-- **Extensible Architecture**: Easy to add new tools and capabilities
-- **Real-Time Feedback**: Live log streaming for operation monitoring
 
 ## Technology Stack
 
