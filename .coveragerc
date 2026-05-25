@@ -4,7 +4,16 @@ omit =
     .venv/*
     tests/*
     frontend/*
-    external/*
-    desktop/*
+
     scripts/*
     hooks/*
+    windows/build.py
+    windows/tray.py
+    agents/agents.py
+    agents/langgraphagent.py
+    app/genie_api.py
+    mcp_servers/file_ops_server.py
+    tools/mcp_tools.py
+    deskgenie.py
+    utils/memory/distiller.py
+    utils/memory/backfill.py

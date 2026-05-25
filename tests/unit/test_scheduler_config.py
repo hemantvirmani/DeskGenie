@@ -89,7 +89,7 @@ class TestLoadJobs:
             load_jobs(sched)
         sched.add_job.assert_not_called()
 
-    def test_mixed_jobs(self):
+    def test_mixed_jobs(self):  # noqa: E303
         """One valid, one disabled, one unknown action — only one registered."""
         jobs = [
             {"id": "good", "enabled": True, "trigger": "interval", "minutes": 30, "action": "distill_memory"},
@@ -100,3 +100,33 @@ class TestLoadJobs:
         with patch("utils.user_config.get_scheduler_config", return_value={"jobs": jobs}):
             load_jobs(sched)
         assert sched.add_job.call_count == 1
+
+
+# ---------------------------------------------------------------------------
+# utils/scheduler/actions.py
+# ---------------------------------------------------------------------------
+
+class TestSchedulerActions:
+    def test_action_distill_calls_run_distillation(self):
+        from utils.scheduler.actions import _action_distill_memory
+        mock_mm = MagicMock()
+        with patch("utils.memory.MemoryManager", return_value=mock_mm):
+            _action_distill_memory()
+        mock_mm.run_distillation.assert_called_once()
+
+    def test_action_prune_calls_run_pruning(self):
+        from utils.scheduler.actions import _action_prune_memory
+        mock_mm = MagicMock()
+        with patch("utils.memory.MemoryManager", return_value=mock_mm):
+            _action_prune_memory()
+        mock_mm.run_pruning.assert_called_once()
+
+    def test_registry_contains_expected_keys(self):
+        from utils.scheduler.actions import ACTION_REGISTRY
+        assert "distill_memory" in ACTION_REGISTRY
+        assert "prune_memory" in ACTION_REGISTRY
+
+    def test_registry_values_are_callable(self):
+        from utils.scheduler.actions import ACTION_REGISTRY
+        for action in ACTION_REGISTRY.values():
+            assert callable(action)

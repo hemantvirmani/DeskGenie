@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 # Activate virtual environment (Windows)
-venv\Scripts\activate
+.venv\Scripts\activate
 
 # Run backend / web server (no window)
 python deskgenie.py --server

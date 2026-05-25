@@ -43,7 +43,8 @@ def main() -> None:
     print('Step 2/2: Building desktop exe with PyInstaller...')
     print('=' * 60)
     result = subprocess.run(
-        [sys.executable, '-m', 'PyInstaller', 'windows/desktop.spec', '--clean', '-y'],
+        [sys.executable, '-m', 'PyInstaller', 'windows/desktop.spec', '--clean', '-y',
+         '--distpath', 'dist/windows'],
         cwd=project_root,
     )
     if result.returncode != 0:

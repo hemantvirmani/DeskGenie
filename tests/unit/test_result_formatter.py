@@ -82,3 +82,33 @@ class TestFormatForVerification:
         assert "Task ID:" in text
         assert "Question:" in text
         assert "Answer:" in text
+
+
+class TestPrintDataframe:
+    def _df(self, value):
+        import pandas as pd
+        return pd.DataFrame({"col": [value]})
+
+    def test_correct_does_not_raise(self):
+        ResultFormatter.print_dataframe(self._df("✓ Correct"))
+
+    def test_incorrect_does_not_raise(self):
+        ResultFormatter.print_dataframe(self._df("✗ Incorrect"))
+
+    def test_header_line_does_not_raise(self):
+        ResultFormatter.print_dataframe(self._df("=== Summary ==="))
+
+    def test_summary_label_does_not_raise(self):
+        ResultFormatter.print_dataframe(self._df("SUMMARY of run"))
+
+    def test_error_line_does_not_raise(self):
+        ResultFormatter.print_dataframe(self._df("ERROR occurred"))
+
+    def test_expected_line_does_not_raise(self):
+        ResultFormatter.print_dataframe(self._df("Expected: 42"))
+
+    def test_got_line_does_not_raise(self):
+        ResultFormatter.print_dataframe(self._df("Got: 43"))
+
+    def test_plain_line_does_not_raise(self):
+        ResultFormatter.print_dataframe(self._df("plain text"))

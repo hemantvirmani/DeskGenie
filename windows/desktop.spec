@@ -135,5 +135,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='windows/DeskGenie',
+    name='DeskGenie',
 )
