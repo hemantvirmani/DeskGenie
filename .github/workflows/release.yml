@@ -36,7 +36,7 @@ jobs:
         run: npm ci
 
       - name: Build (frontend + PyInstaller)
-        run: python desktop/build.py
+        run: python windows/build.py
 
       - name: Smoke test
         run: |
