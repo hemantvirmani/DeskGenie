@@ -1,0 +1,43 @@
+<svg width="512" height="512" viewBox="0 0 680 680" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>DeskGenie icon</title>
+  <desc>Bold teal mouse cursor with a white sparkle at the tip, on a dark navy background</desc>
+
+  <!-- Background -->
+  <rect x="60" y="60" width="560" height="560" rx="112" fill="#0B0D1A"/>
+
+  <!-- Subtle radial dots suggesting orbit / agency -->
+  <circle cx="388" cy="148" r="5"   fill="#18D9CC" opacity="0.55"/>
+  <circle cx="424" cy="178" r="3.5" fill="#18D9CC" opacity="0.42"/>
+  <circle cx="408" cy="120" r="3"   fill="#18D9CC" opacity="0.35"/>
+  <circle cx="452" cy="155" r="2.5" fill="#18D9CC" opacity="0.28"/>
+  <circle cx="358" cy="118" r="2"   fill="#18D9CC" opacity="0.30"/>
+
+  <!-- Same dots mirrored loosely lower-left for balance -->
+  <circle cx="148" cy="408" r="4"   fill="#18D9CC" opacity="0.40"/>
+  <circle cx="172" cy="445" r="2.5" fill="#18D9CC" opacity="0.30"/>
+  <circle cx="120" cy="435" r="2"   fill="#18D9CC" opacity="0.22"/>
+
+  <!-- Main cursor — teal fill, white stroke -->
+  <path d="M 232 178
+           L 232 400
+           L 278 360
+           L 312 418
+           L 332 407
+           L 298 349
+           L 344 349
+           Z"
+        fill="#18D9CC" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- 4-pointed star at hotspot (cursor tip) -->
+  <!-- Vertical spine -->
+  <polygon points="232,150 238,172 232,194 226,172" fill="#FFFFFF"/>
+  <!-- Horizontal spine -->
+  <polygon points="204,178 226,172 248,178 226,184" fill="#FFFFFF"/>
+  <!-- Slight inner overlap to merge nicely -->
+  <circle cx="232" cy="178" r="8" fill="#FFFFFF"/>
+
+  <!-- Tiny secondary sparkle: upper right of star -->
+  <polygon points="262,148 265,156 262,164 259,156" fill="#FFFFFF" opacity="0.70"/>
+  <!-- Tiny tertiary dot -->
+  <circle cx="278" cy="144" r="3.5" fill="#FFFFFF" opacity="0.50"/>
+</svg>

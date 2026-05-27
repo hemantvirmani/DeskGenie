@@ -22,47 +22,38 @@ def _free_loopback_port() -> int:
 # windows/icon.py
 # ---------------------------------------------------------------------------
 
-class TestMakeIcon:
-    def test_returns_rgba_image(self):
-        from windows.icon import _make_icon
-        img = _make_icon(64)
-        assert isinstance(img, Image.Image)
-        assert img.mode == 'RGBA'
-
-    def test_correct_size(self):
-        from windows.icon import _make_icon
-        img = _make_icon(32)
-        assert img.size == (32, 32)
-
-    def test_non_transparent_center(self):
-        from windows.icon import _make_icon
-        img = _make_icon(64)
-        cx, cy = 32, 32
-        _, _, _, alpha = img.getpixel((cx, cy))
-        assert alpha > 0
-
-
 class TestGetTrayIcon:
     def test_returns_64x64(self):
         from windows.icon import get_tray_icon
         img = get_tray_icon()
         assert img.size == (64, 64)
 
+    def test_returns_rgba_image(self):
+        from windows.icon import get_tray_icon
+        img = get_tray_icon()
+        assert isinstance(img, Image.Image)
+        assert img.mode == 'RGBA'
+
+    def test_non_transparent_center(self):
+        from windows.icon import get_tray_icon
+        img = get_tray_icon()
+        cx, cy = 32, 32
+        _, _, _, alpha = img.getpixel((cx, cy))
+        assert alpha > 0
+
 
 class TestGetWindowIconPath:
-    def test_creates_ico_file(self):
+    def test_returns_existing_ico_file(self):
         from windows.icon import get_window_icon_path
-        with tempfile.TemporaryDirectory() as tmp:
-            path = get_window_icon_path(tmp)
-            assert os.path.isfile(path)
-            assert path.endswith('.ico')
+        path = get_window_icon_path()
+        assert os.path.isfile(path)
+        assert path.endswith('.ico')
 
     def test_ico_is_valid_image(self):
         from windows.icon import get_window_icon_path
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            path = get_window_icon_path(tmp)
-            with Image.open(path) as img:
-                assert img.format == 'ICO'
+        path = get_window_icon_path()
+        with Image.open(path) as img:
+            assert img.format == 'ICO'
 
 
 # ---------------------------------------------------------------------------

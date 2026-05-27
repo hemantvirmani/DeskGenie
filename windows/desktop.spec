@@ -124,7 +124,7 @@ exe = EXE(
     strip=False,
     upx=True,
     console=False,   # windowed — no console; CLI mode allocates one via AllocConsole()
-    icon=None,       # icon is generated at runtime; set a .ico path here if you have one
+    icon=os.path.join(project_root, 'windows', 'deskgenie.ico'),
 )
 
 coll = COLLECT(
