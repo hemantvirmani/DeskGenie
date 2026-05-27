@@ -93,6 +93,7 @@ class ToolStrings:
     CALCULATE_CALLED = "Calculate"
     READ_FILE_CALLED = "Read File"
     PARSE_AUDIO_CALLED = "Audio File"
+    DOWNLOAD_FILE_CALLED = "Download File"
 
     # Image Analysis
     ANALYZE_IMAGE_CALLED = "Image Analysis"

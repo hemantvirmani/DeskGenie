@@ -250,7 +250,7 @@ class LangGraphAgent:
 
         # Stop if we've exceeded maximum steps
         from utils.user_config import get_agent_config
-        if step_count >= get_agent_config().get("maxSteps", 25):
+        if step_count >= get_agent_config().get("maxSteps", 100):
             self.logger.warning(S.LANGGRAPH_MAX_STEPS)
             # Force a final answer if we don't have one
             if not state.get(SK.ANSWER):

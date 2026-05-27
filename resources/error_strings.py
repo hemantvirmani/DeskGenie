@@ -48,6 +48,10 @@ class ToolErrors:
     PYTHON_READ = "Error: Failed to read Python script. {data}"
     PYTHON_READ_REASON = "Error: Failed to read the Python script. Reason: {error}"
 
+    # Download File
+    DOWNLOAD_FILE_FAILED = "Error: Failed to download file from {url}: {error}"
+    DOWNLOAD_FILE_TRAVERSAL = "Error: path traversal not allowed in file_name"
+
     # Python execution
     EXECUTE_PYTHON_TIMEOUT = "execute_python: code timed out after {timeout}s"
     EXECUTE_PYTHON_FAILED = "execute_python error: {error}"

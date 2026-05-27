@@ -623,7 +623,7 @@ class TestReadFile:
 
     def test_unsupported_file_type(self):
         from tools.custom_tools import read_file
-        result = read_file.invoke({"file_name": "notes.txt"})
+        result = read_file.invoke({"file_name": "notes.docx"})
         assert "Unsupported file type" in result
 
 

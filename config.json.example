@@ -152,8 +152,8 @@
 
   "agent": {
     "$comment": "Agent behaviour tuning.",
-    "maxSteps": 25,
-    "$comment_maxSteps": "Maximum tool-call steps per question before the agent is forced to stop.",
+    "maxSteps": 100,
+    "$comment_maxSteps": "Maximum tool-call steps per question before the agent is forced to stop. Increase to 150+ for multi-question batch tasks (e.g. evaluation benchmarks).",
     "maxRetries": 3,
     "$comment_maxRetries": "Maximum LLM retry attempts on 504 / empty-response errors.",
     "search": {

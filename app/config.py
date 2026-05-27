@@ -43,6 +43,6 @@ EMPTY_RESPONSE_RETRY_DELAY = 15.0  # seconds (initial delay before first retry)
 EMPTY_RESPONSE_RETRY_BACKOFF = 2.0  # multiplier for subsequent retries
 
 # Agent Step / Recursion Limits
-AGENT_RECURSION_LIMIT = 100
+AGENT_RECURSION_LIMIT = 500
 # Langfuse observability keys have moved to config.json → observability.langfuse.*
 

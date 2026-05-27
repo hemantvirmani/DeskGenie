@@ -233,6 +233,7 @@ class ToolLogging:
     # Files
     READ_FILE_CALLED = "read_file called: with file {file_name}"
     PARSE_AUDIO_CALLED = "parse_audio_file called: with file {file_name}"
+    DOWNLOAD_FILE_CALLED = "download_file called: {url} -> {file_name}"
 
     # Image Analysis
     ANALYZE_IMAGE_CALLED = "analyze_image called: {file_name} with question: {question}"

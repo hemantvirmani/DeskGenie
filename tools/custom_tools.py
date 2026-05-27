@@ -358,7 +358,35 @@ def read_file(file_name: str) -> str:
         except Exception as e:
             return TE.PYTHON_READ_REASON.format(error=e)
 
-    return f"Unsupported file type: {ext}. Supported: .xlsx (Excel), .py (Python script)"
+    elif ext == '.csv':
+        try:
+            success, data = _get_file_content(file_name, mode='binary')
+            if not success:
+                return f"Error: Failed to read CSV file. {data}"
+            df = pd.read_csv(BytesIO(data))
+            return df.to_markdown(index=False)
+        except Exception as e:
+            return f"Error: Failed to read the CSV file. Reason: {e}"
+
+    elif ext in ('.txt', '.md'):
+        try:
+            success, data = _get_file_content(file_name, mode='text')
+            if not success:
+                return f"Error: Failed to read text file. {data}"
+            return data
+        except Exception as e:
+            return f"Error: Failed to read the text file. Reason: {e}"
+
+    elif ext in ('.json', '.jsonl'):
+        try:
+            success, data = _get_file_content(file_name, mode='text')
+            if not success:
+                return f"Error: Failed to read JSON file. {data}"
+            return data
+        except Exception as e:
+            return f"Error: Failed to read the JSON file. Reason: {e}"
+
+    return f"Unsupported file type: {ext}. Supported: .xlsx, .csv, .txt, .md, .json, .jsonl, .py"
 
 @tool
 @track_tool_call("parse_audio_file")
@@ -752,6 +780,43 @@ def read_write_home_file(action: str, filename: str, content: str = "") -> str:
         return f"Unknown action '{action}'. Use 'read' or 'write'."
 
 
+@tool
+@track_tool_call("download_file")
+@log_tool_call(S.DOWNLOAD_FILE_CALLED)
+def download_file(url: str, file_name: str) -> str:
+    """Download a binary file from a URL and save it to the files directory.
+
+    Use this before calling read_file, parse_audio_file, or analyze_image on files
+    fetched from an API (e.g. GET /files/{task_id} from a HuggingFace evaluation API).
+    After downloading, call the appropriate tool with the same file_name.
+
+    Args:
+        url (str): The full HTTPS URL of the file to download.
+        file_name (str): Local file name to save as (e.g. 'data.xlsx', 'audio.mp3').
+                         Must not contain path separators or '..'.
+
+    Returns:
+        str: Confirmation with the saved path, or an error string.
+    """
+    if "/" in file_name or "\\" in file_name or ".." in file_name:
+        return TE.DOWNLOAD_FILE_TRAVERSAL
+
+    try:
+        r = requests.get(url, timeout=60)
+        r.raise_for_status()
+    except Exception as e:
+        return TE.DOWNLOAD_FILE_FAILED.format(url=url, error=e)
+
+    os.makedirs(config.FILES_DIR, exist_ok=True)
+    dest = os.path.join(config.FILES_DIR, file_name)
+    try:
+        with open(dest, "wb") as f:
+            f.write(r.content)
+        return f"Downloaded {len(r.content)} bytes → {dest}"
+    except Exception as e:
+        return TE.DOWNLOAD_FILE_FAILED.format(url=url, error=e)
+
+
 # ============================================================================
 # Tools List
 # ============================================================================
@@ -780,6 +845,7 @@ def get_custom_tools_list() -> list:
         classical_cipher,
         ask_advisor,
         http_request,
+        download_file,
         read_write_home_file,
     ]
     return tools
