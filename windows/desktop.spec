@@ -44,6 +44,8 @@ a = Analysis(
         (os.path.join(project_root, 'files'), 'files'),
         # Sample config
         (os.path.join(project_root, 'config.json.example'), '.'),
+        # App icon (loaded at runtime by windows/icon.py)
+        (os.path.join(project_root, 'windows', 'deskgenie.ico'), 'windows'),
         # Package metadata needed by importlib.metadata.version() at runtime
         *_extra_datas,
     ],
