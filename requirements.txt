@@ -65,7 +65,7 @@ pytesseract
 # MCP (Model Context Protocol)
 # =============================================================================
 langchain-mcp-adapters>=0.3.2
-fastmcp[server]>=3.4.10,<4
+fastmcp>=3.4.10,<4
 
 # =============================================================================
 # Memory (episodic store — built-in ONNX embeddings, no API key required)
