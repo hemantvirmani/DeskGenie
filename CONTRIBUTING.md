@@ -72,7 +72,7 @@ We welcome pull requests! Here's how to contribute:
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.11+
 - Node.js 18+ (for frontend development)
 - [FFmpeg](https://ffmpeg.org/) (for audio/video processing)
 - [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) (optional)

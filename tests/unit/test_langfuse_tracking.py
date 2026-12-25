@@ -266,15 +266,15 @@ class TestEnabledContextManagers:
     def test_track_session_creates_span_and_flushes(self):
         client = MagicMock()
         span = MagicMock()
-        client.start_as_current_span.return_value.__enter__.return_value = span
+        client.start_as_current_observation.return_value.__enter__.return_value = span
         mock_tracker = _enabled_tracker(client)
 
         with patch("utils.langfuse_tracking.tracker", mock_tracker):
             with track_session("Nightly", {"kind": "unit"}) as yielded:
                 assert yielded is span
 
-        client.start_as_current_span.assert_called_once()
-        kwargs = client.start_as_current_span.call_args.kwargs
+        client.start_as_current_observation.assert_called_once()
+        kwargs = client.start_as_current_observation.call_args.kwargs
         assert kwargs["name"] == "UnitProject_Nightly"
         assert kwargs["metadata"]["project"] == "UnitProject"
         assert kwargs["metadata"]["tags"] == ["UnitProject"]
@@ -283,28 +283,28 @@ class TestEnabledContextManagers:
     def test_track_question_processing_creates_span(self):
         client = MagicMock()
         span = MagicMock()
-        client.start_as_current_span.return_value.__enter__.return_value = span
+        client.start_as_current_observation.return_value.__enter__.return_value = span
         mock_tracker = _enabled_tracker(client)
 
         with patch("utils.langfuse_tracking.tracker", mock_tracker):
             with track_question_processing("task-abcdef", "q" * 400) as yielded:
                 assert yielded is span
 
-        kwargs = client.start_as_current_span.call_args.kwargs
+        kwargs = client.start_as_current_observation.call_args.kwargs
         assert kwargs["name"] == "Question_task-abc"
         assert kwargs["input"]["task_id"] == "task-abcdef"
         assert len(kwargs["input"]["question"]) == 300
 
     def test_create_span_returns_client_span(self):
         client = MagicMock()
-        client.start_span.return_value = "span-context"
+        client.start_observation.return_value = "span-context"
         mock_tracker = _enabled_tracker(client)
 
         with patch("utils.langfuse_tracking.tracker", mock_tracker):
             result = create_span("manual", input_data={"a": 1}, metadata={"b": 2})
 
         assert result == "span-context"
-        client.start_span.assert_called_once_with(name="manual", input={"a": 1}, metadata={"b": 2})
+        client.start_observation.assert_called_once_with(name="manual", input={"a": 1}, metadata={"b": 2})
 
 
 # ---------------------------------------------------------------------------

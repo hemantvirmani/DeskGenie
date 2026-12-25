@@ -47,18 +47,18 @@ for cmd in python3 python; do
     version=$("$cmd" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>/dev/null)
     major=$(echo "$version" | cut -d. -f1)
     minor=$(echo "$version" | cut -d. -f2)
-    if [ "$major" -ge 3 ] && [ "$minor" -ge 10 ]; then
+    if [ "$major" -ge 3 ] && [ "$minor" -ge 11 ]; then
       PYTHON="$cmd"
       print_ok "Found Python $version ($cmd)"
       break
     else
-      print_warn "$cmd found but version $version < 3.10 — skipping"
+      print_warn "$cmd found but version $version < 3.11 — skipping"
     fi
   fi
 done
 
 if [ -z "$PYTHON" ]; then
-  print_error "Python 3.10+ not found. Install it from https://www.python.org/downloads/"
+  print_error "Python 3.11+ not found. Install it from https://www.python.org/downloads/"
   exit 1
 fi
 

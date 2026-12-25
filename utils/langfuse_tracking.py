@@ -276,10 +276,10 @@ def track_session(session_name: str, metadata: Optional[Dict[str, Any]] = None):
     session_metadata = metadata.copy() if metadata else {}
     session_metadata["project"] = tracker.project_name
 
-    # Use start_as_current_span to create a root span/trace for the session
-    # Note: tags must be added via metadata since start_as_current_span doesn't support tags parameter
+    # Use start_as_current_observation to create a root span/trace for the session
+    # Note: tags must be added via metadata since start_as_current_observation doesn't support tags parameter
     session_metadata["tags"] = [tracker.project_name]
-    with tracker.client.start_as_current_span(
+    with tracker.client.start_as_current_observation(
         name=f"{tracker.project_name}_{session_name}",
         metadata=session_metadata
     ) as span:
@@ -308,7 +308,7 @@ def track_question_processing(task_id: str, question: str):
         yield None
         return
 
-    with tracker.client.start_as_current_span(
+    with tracker.client.start_as_current_observation(
         name=f"Question_{task_id[:8]}",
         input={"task_id": task_id, "question": question[:300]},
         metadata={"task_id": task_id}
@@ -331,7 +331,7 @@ def create_span(name: str, input_data: Optional[Dict] = None, metadata: Optional
     if not tracker.enabled:
         return None
 
-    return tracker.client.start_span(
+    return tracker.client.start_observation(
         name=name,
         input=input_data,
         metadata=metadata

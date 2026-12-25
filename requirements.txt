@@ -1,10 +1,10 @@
 # =============================================================================
 # Core Dependencies
 # =============================================================================
-fastapi
-starlette<0.51.0
+fastapi>=0.168
+starlette>=1.3.1
 uvicorn[standard]
-requests
+requests>=2.33
 huggingface_hub
 pillow
 ddgs
@@ -16,15 +16,15 @@ colorama
 # =============================================================================
 # LLM Frameworks
 # =============================================================================
-langchain
-langgraph
-langchain-core
-langchain-google-genai
-langchain-huggingface
+langchain>=1.7
+langgraph>=1.3
+langchain-core>=1.9
+langchain-google-genai>=4.6
+langchain-huggingface>=1.3
 langchain-community
-langchain_ollama
-langchain-anthropic
-langchain-openai
+langchain_ollama>=1.2
+langchain-anthropic>=1.9
+langchain-openai>=1.8
 
 # =============================================================================
 # Web & Research Tools
@@ -39,7 +39,7 @@ beautifulsoup4
 # =============================================================================
 # Document Processing
 # =============================================================================
-pypdf
+pypdf>=7.2
 pymupdf
 python-docx
 docx2pdf
@@ -47,14 +47,14 @@ docx2pdf
 # =============================================================================
 # Image Processing
 # =============================================================================
-pillow-heif
+pillow-heif>=1.3
 
 # =============================================================================
 # Audio/Video Processing
 # =============================================================================
 speechrecognition
 pydub
-moviepy
+moviepy>=2.2
 
 # =============================================================================
 # OCR (Optional - requires Tesseract installed)
@@ -64,8 +64,8 @@ pytesseract
 # =============================================================================
 # MCP (Model Context Protocol)
 # =============================================================================
-langchain-mcp-adapters
-fastmcp[server]
+langchain-mcp-adapters>=0.3.2
+fastmcp[server]>=3.4.10,<4
 
 # =============================================================================
 # Memory (episodic store — built-in ONNX embeddings, no API key required)
@@ -80,7 +80,7 @@ apscheduler>=3.10,<4.0
 # =============================================================================
 # Observability
 # =============================================================================
-langfuse
+langfuse>=5.3,<6
 
 # =============================================================================
 # Desktop App (pywebview + pystray)

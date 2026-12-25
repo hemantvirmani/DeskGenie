@@ -138,7 +138,7 @@ graph TB
 ## Technology Stack
 
 - **Frontend**: React, Tailwind CSS, Vite
-- **Backend**: FastAPI, Python 3.10+
+- **Backend**: FastAPI, Python 3.11+
 - **AI**: LangGraph, Google Gemini API
 - **Media**: FFmpeg, Pillow, Tesseract OCR
 - **Development**: Python, Node.js
