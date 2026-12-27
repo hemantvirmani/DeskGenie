@@ -20,7 +20,7 @@ All settings live in `config.json`. The full schema with explanations is in `con
 | `inference.llms` | Provider (`openrouter` or `ollama`), API key and model for each LLM |
 | `agent.maxSteps` | Max tool calls per query (default: 25) |
 | `logging.level` | `DEBUG` / `INFO` / `WARNING` / `ERROR` |
-| `observability.phoenix.endpoint` | Address of a local Phoenix server for [tracing](#tracing); empty = off |
+| `observability.langfuse` | Langfuse keys for [tracing](#tracing); empty = off |
 | `folder_aliases` | Short names you can use in chat |
 | `preferences` | Default output dir, image quality, PDF DPI |
 | `memory.enabled` | Master switch for all memory features |
@@ -47,22 +47,7 @@ See [MEMORY_ARCHITECTURE.md](MEMORY_ARCHITECTURE.md) for the full design and gua
 
 Tracing records each step of the agent so you can see why it gave an answer. It is off by default.
 
-**Phoenix (on your PC).** Install and start it as shown in the [README](../README.md#see-what-the-agent-did-phoenix), then add its address:
-
-```json
-"observability": {
-  "phoenix": { "endpoint": "http://127.0.0.1:6006" }
-}
-```
-
-- Start Phoenix before DeskGenie. If it is not running, DeskGenie prints a notice and that session is not traced.
-- Chats appear in the `DeskGenie` project and benchmark runs in `DeskGenie benchmark`.
-- Traces hold full conversations, including text from your files. They are stored in the `.phoenix` folder in your user folder and kept until you delete them.
-- `PHOENIX_TELEMETRY_ENABLED=false` turns off Phoenix's own usage tracking, which is on by default.
-- Phoenix has no login by default. Keep it on `127.0.0.1`, which is its default address.
-- Press Ctrl+C in its terminal to stop it. It is not a Windows service, so it does not start with Windows.
-
-**Langfuse (cloud).** Set `publicKey` and `secretKey` under `observability.langfuse`. Chats are then sent to the Langfuse server in `host`. It does not record tool calls.
+Set `publicKey` and `secretKey` under `observability.langfuse`. Chats are then sent to the Langfuse server in `host`. It does not record tool calls.
 
 ---
 

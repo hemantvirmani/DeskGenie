@@ -207,12 +207,7 @@ if __name__ == '__main__':
             sys.stderr.write(f"Smoke test failed: {exc}\n") if sys.stderr else None
             sys.exit(1)
         sys.exit(0)
-
-    from resources.log_strings import PhoenixMessages as _PX
-    from utils.phoenix_tracking import start_phoenix_tracing
-    start_phoenix_tracing(_PX.PROJECT)
-
-    if _is_cli:
+    elif _is_cli:
         _run_cli()
     elif _is_server:
         _run_server()

@@ -138,15 +138,6 @@ class LangfuseMessages:
     TRACKING_DISABLED = "[LANGFUSE] Tracking disabled. Set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY to enable."
 
 
-class PhoenixMessages:
-    """Messages for local Phoenix tracing."""
-
-    PROJECT = "DeskGenie"
-    BENCHMARK_PROJECT = "DeskGenie benchmark"
-    ENABLED = "[PHOENIX] Tracing to {endpoint} (project: {project_name})"
-    NOT_RUNNING = "[PHOENIX] Nothing is running at {endpoint}, so this session is not traced. Start Phoenix, then restart."
-
-
 class ResultFormatterMessages:
     """Messages for result formatter operations."""
     

@@ -100,10 +100,6 @@ DEFAULT_CONFIG: dict = {
             "secretKey": "",
             "host": "https://us.cloud.langfuse.com",
             "projectName": "Desktop-Agent"
-        },
-        "phoenix": {
-            # Local Phoenix server, e.g. http://127.0.0.1:6006. Empty = off.
-            "endpoint": ""
         }
     },
 
@@ -388,8 +384,7 @@ def get_observability_config() -> dict:
 
     Returns:
         Dict with a ``langfuse`` sub-dict containing ``publicKey``,
-        ``secretKey``, ``host``, and ``projectName``, and a ``phoenix``
-        sub-dict containing ``endpoint``.
+        ``secretKey``, ``host``, and ``projectName``.
     """
     return _deep_merge(
         DEFAULT_CONFIG["observability"],
