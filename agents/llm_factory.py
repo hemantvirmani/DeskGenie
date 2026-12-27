@@ -16,6 +16,7 @@ from langchain_openrouter import ChatOpenRouter
 from resources.state_strings import ModelProviders as MP
 from resources.log_strings import LLMFactoryMessages as FM
 from utils.user_config import get_inference_config, get_role_config, get_model_config, get_fallback_providers
+from utils.langfuse_tracking import get_llm_callbacks
 from utils.log_streamer import Logger
 
 
@@ -55,6 +56,7 @@ def build_chat_model(
             max_retries=0,
             model_kwargs={"retries": None},
             max_tokens=max_tokens,
+            callbacks=get_llm_callbacks(),
         )
 
     if ptype == MP.OLLAMA:
@@ -64,6 +66,7 @@ def build_chat_model(
             temperature=temperature,
             num_ctx=4096,
             num_predict=max_tokens,
+            callbacks=get_llm_callbacks(),
         )
 
     raise ValueError(FM.UNKNOWN_PROVIDER_TYPE.format(ptype=ptype, name=llm_name))

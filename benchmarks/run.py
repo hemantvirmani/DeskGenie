@@ -66,14 +66,13 @@ def benchmark_config(config: dict, llm_name: str) -> dict:
         llm_name: Entry in ``inference.llms`` that drives the agent.
 
     Returns:
-        Config with that model as the agent, and no fallbacks, MCP servers, memory or tracing.
+        Config with that model as the agent, and no fallbacks, MCP servers or memory.
     """
     config = copy.deepcopy(config)
     config["inference"]["roles"]["agent"].update(primary=llm_name, fallbacks=[])
     config["agent"]["maxSteps"] = MAX_STEPS
     config["mcpServers"] = {}
     config["memory"]["enabled"] = False
-    config["observability"]["langfuse"].update(publicKey="", secretKey="")
     return config
 
 
@@ -133,14 +132,15 @@ def run_task(task: Task, folder: Path, prices: Dict[str, Dict[str, float]], mode
     """
     from agents.langgraphagent import LangGraphAgent
     from langchain_core.callbacks import get_usage_metadata_callback
+    from utils.langfuse_tracking import track_session
 
     question, check = task.setup(folder)
     agent = LangGraphAgent(logger=_QuietLogger())
     agent.graph = _RecordingGraph(agent.graph)
-    start = time.time()
-    with get_usage_metadata_callback() as usage:
+    with track_session(f"Benchmark_{task.name}", {"model": model_id}), get_usage_metadata_callback() as usage:
+        start = time.time()
         answer = agent(question)
-    seconds = time.time() - start
+        seconds = time.time() - start
     try:
         correct = bool(check(answer))
     except Exception:  # an expected output file is missing or unreadable

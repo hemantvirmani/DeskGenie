@@ -47,7 +47,9 @@ See [MEMORY_ARCHITECTURE.md](MEMORY_ARCHITECTURE.md) for the full design and gua
 
 Tracing records each step of the agent so you can see why it gave an answer. It is off by default.
 
-Set `publicKey` and `secretKey` under `observability.langfuse`. Chats are then sent to the Langfuse server in `host`. It does not record tool calls.
+Set `publicKey` and `secretKey` under `observability.langfuse`. Chats are then sent to the Langfuse server in `host`. Each trace shows every tool call, including MCP tools, and every model call with its messages and tokens. Chats, single queries, memory distillation and benchmark runs are all traced.
+
+Traces include text from your files and the images you ask about, so leave the keys empty if those must not be stored in the cloud.
 
 ---
 

@@ -20,7 +20,7 @@ from langgraph.prebuilt import tools_condition
 from langgraph.prebuilt import ToolNode
 from tools.custom_tools import get_custom_tools_list
 from resources.system_prompt import get_system_prompt
-from utils.utils import cleanup_answer, extract_text_from_content, get_default_model_name
+from utils.utils import cleanup_answer, extract_text_from_content
 from app import config
 from utils.user_config import get_role_config, get_inference_config
 from agents.llm_factory import LLMClientFactory
@@ -28,7 +28,7 @@ from resources.log_strings import LLMFactoryMessages as FM
 
 from tools.desktop_tools import get_desktop_tools_list
 from tools.mcp_tools import get_mcp_tools_list
-from utils.langfuse_tracking import track_agent_execution, track_llm_call
+from utils.langfuse_tracking import track_agent_execution
 from utils.log_streamer import ConsoleLogger, Logger
 from resources.ui_strings import AgentStrings as S
 from resources.state_strings import StateKeys as SK, AgentReturns as AR
@@ -130,7 +130,6 @@ class LangGraphAgent:
 
         return {SK.MESSAGES: messages, SK.STEP_COUNT: 0}
 
-    @track_llm_call(get_default_model_name())
     def _assistant(self, state: AgentState):
         """Assistant node which calls the LLM with tools"""
 

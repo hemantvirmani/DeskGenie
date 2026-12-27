@@ -1,6 +1,7 @@
 """Unit tests for agents/llm_factory.py — no real LLM calls made."""
 
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
 from unittest.mock import MagicMock, patch
 
 
@@ -130,6 +131,13 @@ class TestOpenRouter:
         with _patch_model_config({**self.CFG, "apiKey": ""}), _patch_inference_config():
             with pytest.raises(ValueError, match=r"inference\.llms\.gemini-flash\.apiKey"):
                 build_chat_model("gemini-flash")
+
+    def test_calls_are_traced(self):
+        from agents.llm_factory import build_chat_model
+        handler = BaseCallbackHandler()
+        with _patch_model_config(self.CFG), _patch_inference_config(), \
+             patch("agents.llm_factory.get_llm_callbacks", return_value=[handler]):
+            assert build_chat_model("gemini-flash").callbacks == [handler]
 
     def test_sdk_does_not_retry_on_its_own(self):
         import httpx

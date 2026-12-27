@@ -70,13 +70,11 @@ class TestRunner:
     def test_config_is_isolated_and_original_untouched(self):
         config = _config()
         config["mcpServers"] = {"home": {}}
-        config["observability"]["langfuse"]["publicKey"] = "pk"
         result = bench.benchmark_config(config, "paid")
         assert result["inference"]["roles"]["agent"]["primary"] == "paid"
         assert result["inference"]["roles"]["agent"]["fallbacks"] == []
         assert result["mcpServers"] == {} and result["memory"]["enabled"] is False
-        assert result["observability"]["langfuse"]["publicKey"] == ""
-        assert config["mcpServers"] and config["observability"]["langfuse"]["publicKey"] == "pk"
+        assert config["mcpServers"]
 
     def test_cached_tokens_use_the_cached_price(self):
         usage = {"m/paid": {"input_tokens": 1000, "output_tokens": 100, "input_token_details": {"cache_read": 400}}}

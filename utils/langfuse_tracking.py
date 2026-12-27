@@ -10,7 +10,7 @@ This module provides decorators and context managers for tracking:
 import os
 import functools
 import time
-from typing import Any, Optional, Dict
+from typing import Any, Dict, List, Optional
 from contextlib import contextmanager
 
 from utils.user_config import get_observability_config
@@ -141,54 +141,16 @@ def track_agent_execution(agent_type: str):
     return decorator
 
 
-def track_llm_call(model_name: str):
-    """Decorator to track LLM invocations.
+def get_llm_callbacks() -> List[Any]:
+    """Return the LangChain callbacks that record a model's calls in Langfuse.
 
-    Args:
-        model_name: Name of the LLM model being called
-
-    Usage:
-        @track_llm_call("gemini-1.5-flash")
-        def _assistant(self, state):
-            response = self.llm_client_with_tools.invoke(state["messages"])
-            ...
+    Returns:
+        One new handler, which records messages, tokens and errors, or an empty list if tracking is off.
     """
-    def decorator(func):
-        if not tracker.enabled:
-            return func
-
-        @observe(as_type="generation", name=f"LLM_Call_{model_name}")
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            start_time = time.time()
-
-            try:
-                result = func(*args, **kwargs)
-
-                # Update generation with model info
-                if tracker.client:
-                    tracker.client.update_current_generation(
-                        model=model_name,
-                        metadata={
-                            "latency_seconds": time.time() - start_time,
-                        }
-                    )
-
-                return result
-            except Exception as e:
-                if tracker.client:
-                    tracker.client.update_current_generation(
-                        level="ERROR",
-                        status_message=str(e),
-                        metadata={
-                            "latency_seconds": time.time() - start_time,
-                            "error": str(e)
-                        }
-                    )
-                raise
-
-        return wrapper
-    return decorator
+    if not tracker.enabled:
+        return []
+    from langfuse.langchain import CallbackHandler
+    return [CallbackHandler()]
 
 
 def track_tool_call(tool_name: str):

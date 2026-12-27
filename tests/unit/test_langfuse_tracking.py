@@ -6,7 +6,7 @@ from utils.langfuse_tracking import (
     track_session,
     track_question_processing,
     track_agent_execution,
-    track_llm_call,
+    get_llm_callbacks,
     track_tool_call,
     create_span,
 )
@@ -110,14 +110,9 @@ class TestDecoratorsDisabled:
 
         assert run(None, "hi") == "answer: hi"
 
-    def test_track_llm_call_passthrough(self):
-        mock_tracker = _disabled_tracker()
-        with patch("utils.langfuse_tracking.tracker", mock_tracker):
-            @track_llm_call("test-model")
-            def call_llm(prompt):
-                return prompt.upper()
-
-        assert call_llm("hello") == "HELLO"
+    def test_no_llm_callbacks(self):
+        with patch("utils.langfuse_tracking.tracker", _disabled_tracker()):
+            assert get_llm_callbacks() == []
 
     def test_track_tool_call_passthrough(self):
         mock_tracker = _disabled_tracker()
@@ -171,39 +166,11 @@ class TestDecoratorsEnabled:
         assert error_call["level"] == "ERROR"
         assert error_call["metadata"]["error"] == "boom"
 
-    def test_track_llm_call_records_success(self):
-        client = MagicMock()
-        mock_tracker = _enabled_tracker(client)
-        with patch("utils.langfuse_tracking.tracker", mock_tracker), \
-             patch("utils.langfuse_tracking.observe", _identity_observe), \
-             patch("utils.langfuse_tracking.time.time", side_effect=[3.0, 5.0]):
-            @track_llm_call("model-a")
-            def call_llm():
-                return "ok"
-
-            assert call_llm() == "ok"
-
-        client.update_current_generation.assert_called_once()
-        kwargs = client.update_current_generation.call_args.kwargs
-        assert kwargs["model"] == "model-a"
-        assert kwargs["metadata"]["latency_seconds"] == 2.0
-
-    def test_track_llm_call_records_error_and_reraises(self):
-        client = MagicMock()
-        mock_tracker = _enabled_tracker(client)
-        with patch("utils.langfuse_tracking.tracker", mock_tracker), \
-             patch("utils.langfuse_tracking.observe", _identity_observe), \
-             patch("utils.langfuse_tracking.time.time", side_effect=[3.0, 5.0]):
-            @track_llm_call("model-a")
-            def call_llm():
-                raise RuntimeError("bad model")
-
-            with pytest.raises(RuntimeError):
-                call_llm()
-
-        kwargs = client.update_current_generation.call_args.kwargs
-        assert kwargs["level"] == "ERROR"
-        assert kwargs["metadata"]["error"] == "bad model"
+    def test_llm_callbacks_hold_one_langfuse_handler(self):
+        from langfuse.langchain import CallbackHandler
+        with patch("utils.langfuse_tracking.tracker", _enabled_tracker(MagicMock())):
+            callbacks = get_llm_callbacks()
+        assert [type(c) for c in callbacks] == [CallbackHandler]
 
     def test_track_tool_call_records_success(self):
         client = MagicMock()

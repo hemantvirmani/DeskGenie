@@ -18,6 +18,7 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 import langchain_mcp_adapters.sessions as _mcp_sessions
 from mcp.client.stdio import stdio_client as _orig_stdio_client
 
+from utils.langfuse_tracking import track_tool_call
 from utils.user_config import get_mcp_servers
 from resources.ui_strings import AgentStrings as S
 
@@ -81,6 +82,7 @@ def _add_sync_wrapper(async_tool: BaseTool, server_key: str) -> StructuredTool:
     async def arun(**kwargs):
         return await async_tool.ainvoke(kwargs)
 
+    @track_tool_call(async_tool.name)
     def run(**kwargs):
         get_global_logger().tool_call(display)
         return asyncio.run(arun(**kwargs))

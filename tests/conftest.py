@@ -15,6 +15,10 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 
+# Tests read the real config.json, so keep them from sending traces to Langfuse.
+os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
+
+
 # ---------------------------------------------------------------------------
 # File-system fixtures
 # ---------------------------------------------------------------------------

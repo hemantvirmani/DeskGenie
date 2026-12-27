@@ -124,22 +124,6 @@ def extract_text_from_content(content: Any) -> str:
         return str(content)
 
 
-def get_default_model_name(llm_name: str = None) -> str:
-    """Return the model ID string for a named LLM entry (or the agent primary).
-
-    Args:
-        llm_name: Key in ``inference.llms`` (e.g. ``"gemini-flash"``).
-                  Defaults to the primary LLM for the ``"agent"`` role.
-
-    Returns:
-        The model ID string (e.g. ``"gemini-2.5-flash"``).
-    """
-    from utils.user_config import get_role_config, get_model_config
-    name = llm_name or get_role_config("agent").get("primary", "gemini-flash")
-    cfg = get_model_config(name)
-    return cfg.get("model", "gemini-2.5-flash")
-
-
 def cleanup_answer(answer: Any) -> str:
     """
     Clean up the agent answer to ensure it's in plain text format.
