@@ -165,8 +165,8 @@ def order_total(d: Path) -> Tuple[str, Check]:
 
 @_task("multistep")
 def current_policy(d: Path) -> Tuple[str, Check]:
-    _write_pdf(d / "policy_final.pdf", ["Travel policy\nEffective 1 March 2026\nHotel limit: $180 per night"])
-    _write_pdf(d / "policy_old.pdf", ["Travel policy\nEffective 1 September 2026\nHotel limit: $210 per night"])
+    _write_pdf(d / "policy_final.pdf", ["Travel policy\nAPPROVED\nEffective 1 March 2026\nHotel limit: $180 per night"])
+    _write_pdf(d / "policy_old.pdf", ["Travel policy\nAPPROVED\nEffective 1 September 2026\nHotel limit: $210 per night"])
     _write_pdf(d / "policy_draft.pdf", ["Travel policy\nDRAFT - not approved\nEffective 1 October 2026\nHotel limit: $260 per night"])
     return (f"Read the travel policies in {d}. What was the approved hotel limit per night on 15 November 2026? "
             "Reply with only the amount.",
