@@ -11,6 +11,7 @@ warnings.filterwarnings('ignore', module='tensorflow')
 warnings.filterwarnings('ignore', module='tf_keras')
 
 from typing import Any, TypedDict, Optional, Annotated
+import httpx
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 from langgraph.errors import GraphRecursionError
 from langgraph.graph import MessagesState, StateGraph, START, END
@@ -42,6 +43,19 @@ except ImportError:
 
 # Suppress Gemini schema warnings for unsupported JSON Schema keys (e.g. additionalProperties)
 logging.getLogger("langchain_google_genai._function_utils").setLevel(logging.ERROR)
+
+
+def _is_transient_error(error: Exception) -> bool:
+    """Return True for errors worth retrying: timeouts, rate limits and provider outages."""
+    if isinstance(error, httpx.TransportError):
+        return True
+    status = getattr(error, "status_code", None)
+    if status == 200:
+        # OpenRouter reports a provider failure inside a 200 response
+        match = re.search(r'"code":\s*(\d{3})\b', str(getattr(error, "body", "")))
+        status = int(match.group(1)) if match else None
+    message = str(error)
+    return status in config.RETRYABLE_STATUS_CODES or ("504" in message and "DEADLINE_EXCEEDED" in message)
 
 
 class AgentState(TypedDict):
@@ -128,7 +142,7 @@ class LangGraphAgent:
         current_step = state.get(SK.STEP_COUNT, 0) + 1
         self.logger.step(S.STEP_CALLING_LLM.format(step=current_step, count=len(state[SK.MESSAGES])))
 
-        # Invoke LLM with tools enabled, with retry logic for 504 errors and empty responses
+        # Invoke LLM with tools enabled, with retry logic for transient errors and empty responses
         from utils.user_config import get_agent_config
         max_retries = get_agent_config().get("maxRetries", 3)
         delay = config.INITIAL_RETRY_DELAY
@@ -140,12 +154,9 @@ class LangGraphAgent:
             try:
                 response = self.llm_client_with_tools.invoke(messages_to_send)
             except Exception as e:
-                error_msg = str(e)
-
-                # Check if this is a 504 DEADLINE_EXCEEDED error
-                if "504" in error_msg and "DEADLINE_EXCEEDED" in error_msg:
+                if _is_transient_error(e):
                     if attempt < max_retries:
-                        self.logger.warning(S.RETRY_ATTEMPT.format(attempt=attempt + 1, max_retries=max_retries))
+                        self.logger.warning(S.RETRY_ATTEMPT.format(attempt=attempt + 1, max_retries=max_retries, error=str(e)[:config.ERROR_MESSAGE_LENGTH]))
                         self.logger.info(S.RETRY_WAITING.format(delay=delay))
                         time.sleep(delay)
                         delay *= config.RETRY_BACKOFF_FACTOR
@@ -171,7 +182,7 @@ class LangGraphAgent:
                                 SK.STEP_COUNT: current_step
                             }
                 else:
-                    # Not a 504 error - fail immediately without retry
+                    # Not transient (bad key, no credits, unknown model) - fail immediately without retry
                     self.logger.error(S.LLM_INVOCATION_FAILED.format(error=e))
                     return {
                         SK.MESSAGES: [],

@@ -31,7 +31,7 @@ class AgentStrings:
 
     # LLM Calls
     STEP_CALLING_LLM = "Step {step}: Calling LLM with {count} messages"
-    RETRY_ATTEMPT = "Retry {attempt}/{max_retries}: Timeout"
+    RETRY_ATTEMPT = "Retry {attempt}/{max_retries}: {error}"
     RETRY_EMPTY_RESPONSE = "Retry {attempt}/{max_retries}: Empty LLM response (no tools, no content)"
     EMPTY_RESPONSE_NUDGE = "\n\nIMPORTANT: You must use the available tools to research and answer this question. Do not return an empty response."
     RETRY_WAITING = "Retrying in {delay:.1f} seconds..."

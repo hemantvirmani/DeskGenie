@@ -36,7 +36,8 @@ ARXIV_TIMEOUT_SECONDS = 30  # Max wait for ArXiv loader before giving up
 WIKI_QUERY_MAX_CHARS = 300  # Wikipedia rejects longer search queries
 WIKI_PAGE_MAX_CHARS = 4000  # Max characters returned per Wikipedia page
 
-# Retry Configuration for 504 DEADLINE_EXCEEDED errors
+# Retry Configuration for transient LLM errors (timeouts, rate limits, provider outages)
+RETRYABLE_STATUS_CODES = (408, 429, 500, 502, 503, 504, 524, 529)
 INITIAL_RETRY_DELAY = 2.0  # seconds
 RETRY_BACKOFF_FACTOR = 2.0
 
