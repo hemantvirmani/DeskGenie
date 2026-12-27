@@ -37,6 +37,8 @@ from io import BytesIO
 from markdownify import markdownify as md
 from typing import Optional, Tuple, Union
 
+wikipedia.set_user_agent(config.WEB_USER_AGENT)
+
 # ============================================================================
 # Helper Functions (must be defined before tools that use them)
 # ============================================================================
@@ -334,7 +336,7 @@ def youtube_tool(youtube_url: str, question: str = "") -> str:
 @track_tool_call("get_webpage_content")
 @log_tool_call(S.WEBPAGE_CONTENT_CALLED)
 def get_webpage_content(page_url: str) -> str:
-    """Load a web page and return it as markdown if possible
+    """Load a web page and return it as markdown if possible.
 
     Args:
         page_url (str): the URL of web page to get
@@ -344,7 +346,7 @@ def get_webpage_content(page_url: str) -> str:
    """
 
     try:
-        r = requests.get(page_url, timeout=30)  # Add 30s timeout
+        r = requests.get(page_url, headers={"User-Agent": config.WEB_USER_AGENT}, timeout=30)  # Add 30s timeout
         r.raise_for_status()
         text = ""
         # special case if page is a PDF file
@@ -734,6 +736,8 @@ def http_request(method: str, url: str, headers_json: str = "{}", body_json: str
                 _logger.info(f"  {field}: {body[field]}")
 
     try:
+        # The caller's headers win, whatever the case of their names
+        headers = requests.structures.CaseInsensitiveDict({"User-Agent": config.WEB_USER_AGENT, **headers})
         if method == "GET":
             r = requests.get(url, headers=headers, timeout=30)
         elif method == "POST":
@@ -846,7 +850,7 @@ def download_file(url: str, file_name: str) -> str:
         return TE.DOWNLOAD_FILE_TRAVERSAL
 
     try:
-        r = requests.get(url, timeout=60)
+        r = requests.get(url, headers={"User-Agent": config.WEB_USER_AGENT}, timeout=60)
         r.raise_for_status()
     except Exception as e:
         return TE.DOWNLOAD_FILE_FAILED.format(url=url, error=e)

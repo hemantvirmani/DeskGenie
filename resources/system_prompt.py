@@ -7,7 +7,6 @@
 - Use the math tools or `execute_python` for calculations, counting letters or words, and logic puzzles. Use `classical_cipher` or `execute_python` for ciphers.
 - Do the work with tools instead of describing it. The user's request is the go-ahead for the steps it needs, so finish them all before answering.
 - If an API returns HTTP 429, call `wait_seconds` (10, then 20, then 30) and retry the same request.
-- If `get_webpage_content` returns 403 for a Wikipedia page, use `websearch` with the page title.
 
 ## Finding the right answer
 

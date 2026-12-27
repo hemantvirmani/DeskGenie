@@ -26,6 +26,8 @@ from unittest.mock import patch, MagicMock
 
 import pytest
 
+from app import config
+
 # Patch get_global_logger before importing so log_tool_call doesn't call ConsoleLogger.
 _mock_logger = MagicMock()
 
@@ -566,6 +568,25 @@ class TestHttpRequest:
             })
         assert "network blocked" in result
 
+    def _get(self, text="ok", headers_json="{}"):
+        response = MagicMock(status_code=200, text=text)
+        response.json.side_effect = ValueError("not json")
+        with patch("tools.custom_tools.requests.get", return_value=response) as get:
+            result = http_request.invoke({"method": "GET", "url": "https://example.test", "headers_json": headers_json})
+        return result, get.call_args.kwargs["headers"]
+
+    def test_sends_user_agent_and_keeps_other_headers(self):
+        _, headers = self._get(headers_json='{"Authorization": "Bearer x"}')
+        assert dict(headers) == {"User-Agent": config.WEB_USER_AGENT, "Authorization": "Bearer x"}
+
+    def test_wikipedia_library_uses_our_user_agent(self):
+        import wikipedia
+        assert wikipedia.wikipedia.USER_AGENT == config.WEB_USER_AGENT
+
+    def test_callers_user_agent_wins(self):
+        _, headers = self._get(headers_json='{"user-agent": "mine"}')
+        assert dict(headers) == {"user-agent": "mine"}
+
 
 # ---------------------------------------------------------------------------
 # read_write_home_file — traversal guard and unknown action
@@ -670,6 +691,13 @@ class TestWebpageContent:
         with patch("tools.custom_tools.requests.get", side_effect=RuntimeError("offline")):
             result = get_webpage_content.invoke({"page_url": "https://example.test"})
         assert "offline" in result
+
+    def test_sends_user_agent(self):
+        from tools.custom_tools import get_webpage_content
+        response = MagicMock(headers={}, text="page")
+        with patch("tools.custom_tools.requests.get", return_value=response) as get:
+            get_webpage_content.invoke({"page_url": "https://example.test"})
+        assert get.call_args.kwargs["headers"]["User-Agent"] == config.WEB_USER_AGENT
 
 
 class TestReadFile:
