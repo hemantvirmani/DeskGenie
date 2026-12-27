@@ -13,6 +13,9 @@ import time
 from typing import Any, Dict, List, Optional
 from contextlib import contextmanager
 
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.outputs import LLMResult
+
 from utils.user_config import get_observability_config
 from resources.log_strings import LangfuseMessages as LF
 
@@ -141,16 +144,27 @@ def track_agent_execution(agent_type: str):
     return decorator
 
 
+class _CostRecorder(BaseCallbackHandler):
+    """Adds the cost OpenRouter charged to the model call being traced."""
+
+    def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
+        """Record the cost, if the provider reported one."""
+        cost = response.generations[-1][-1].message.response_metadata.get("cost")
+        if cost is not None:
+            tracker.client.update_current_generation(cost_details={"total": cost})
+
+
 def get_llm_callbacks() -> List[Any]:
     """Return the LangChain callbacks that record a model's calls in Langfuse.
 
     Returns:
-        One new handler, which records messages, tokens and errors, or an empty list if tracking is off.
+        Handlers that record messages, tokens, cost and errors, or an empty list if tracking is off.
     """
     if not tracker.enabled:
         return []
     from langfuse.langchain import CallbackHandler
-    return [CallbackHandler()]
+    # The cost goes first: CallbackHandler closes the trace entry when the call ends.
+    return [_CostRecorder(), CallbackHandler()]
 
 
 def track_tool_call(tool_name: str):

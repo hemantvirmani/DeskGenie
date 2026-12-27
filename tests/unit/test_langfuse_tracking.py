@@ -1,7 +1,11 @@
 """Unit tests for utils/langfuse_tracking.py — disabled-path only (no Langfuse server)."""
 
+import json
+
 import pytest
 from unittest.mock import MagicMock, patch
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
 from utils.langfuse_tracking import (
     track_session,
     track_question_processing,
@@ -166,11 +170,22 @@ class TestDecoratorsEnabled:
         assert error_call["level"] == "ERROR"
         assert error_call["metadata"]["error"] == "boom"
 
-    def test_llm_callbacks_hold_one_langfuse_handler(self):
-        from langfuse.langchain import CallbackHandler
-        with patch("utils.langfuse_tracking.tracker", _enabled_tracker(MagicMock())):
-            callbacks = get_llm_callbacks()
-        assert [type(c) for c in callbacks] == [CallbackHandler]
+    @pytest.mark.parametrize("metadata, recorded", [({"cost": 0.002}, 0.002), ({}, None)])
+    def test_model_call_records_reported_cost(self, metadata, recorded, monkeypatch):
+        from langfuse import Langfuse
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+        monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "true")  # nothing leaves this in-memory exporter
+        exporter = InMemorySpanExporter()
+        client = Langfuse(public_key=f"pk-test-{recorded}", secret_key="sk-test", span_exporter=exporter,
+                          tracer_provider=TracerProvider())
+        reply = AIMessage(content="hi", response_metadata=metadata)
+        with patch("utils.langfuse_tracking.tracker", _enabled_tracker(client)), \
+             patch("langfuse.langchain.CallbackHandler.get_client", return_value=client):
+            GenericFakeChatModel(messages=iter([reply]), callbacks=get_llm_callbacks()).invoke("hello")
+        client.flush()
+        cost = exporter.get_finished_spans()[0].attributes.get("langfuse.observation.cost_details")
+        assert (json.loads(cost)["total"] if cost else None) == recorded
 
     def test_track_tool_call_records_success(self):
         client = MagicMock()
