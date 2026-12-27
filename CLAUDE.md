@@ -55,7 +55,7 @@ Build frontend first (`npm run build`), then `python deskgenie.py --server` serv
 
 ## Architecture
 
-DeskGenie is a desktop AI assistant. The user sends natural language commands via a React UI or CLI. A LangGraph agent backed by Google Gemini processes the request using 25+ tools (file ops, PDF, images, media, web search, HTTP requests, Python execution, classical ciphers), streaming logs back to the UI in real time.
+DeskGenie is a desktop AI assistant. The user sends natural language commands via a React UI or CLI. A LangGraph agent, using Gemini through OpenRouter by default, processes the request using 25+ tools (file ops, PDF, images, media, web search, HTTP requests, Python execution, classical ciphers), streaming logs back to the UI in real time.
 
 ```
 React UI / CLI
@@ -64,7 +64,7 @@ FastAPI (app/genie_api.py)  ←→  SSE log streaming
     ↓
 DeskGenieAgent (agents/agents.py)
     ↓
-LangGraphAgent (agents/langgraphagent.py)  ←  Google Gemini
+LangGraphAgent (agents/langgraphagent.py)  ←  OpenRouter (Gemini, Claude, ...)
     ↓
 Tools (tools/desktop_tools.py, tools/custom_tools.py)
 ```
@@ -80,7 +80,8 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 |------|---------|
 | `app/genie_api.py` | All REST endpoints, task store, SSE streaming |
 | `app/config.py` | Internal engine constants (timeouts, retry, limits, ports) |
-| `agents/langgraphagent.py` | Core LangGraph agent with Gemini |
+| `agents/langgraphagent.py` | Core LangGraph agent |
+| `agents/llm_factory.py` | Builds every LLM client from `config.json` (`build_chat_model`) |
 | `agents/agents.py` | `DeskGenieAgent` wrapper — the single public interface |
 | `tools/desktop_tools.py` | PDF, image, file, document, media tools |
 | `tools/custom_tools.py` | Web search, Wikipedia, ArXiv, YouTube, HTTP requests, Python execution, classical ciphers, rate-limit wait, advisor |
@@ -110,7 +111,7 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 
 All user-facing settings live in `config.json` (platform config dir — Windows: `%LOCALAPPDATA%\DeskGenie\config.json`). See `config.json.example` at the repo root for the full schema. Key sections:
 
-- `llm` — active provider, API keys, model names, temperature, timeout
+- `inference` — `roles` (which LLM each job uses, with temperature and fallbacks) and `llms` (type, API key, model)
 - `mcpServers` — MCP server definitions (same schema as Claude Code `settings.json`)
 - `agent` — maxSteps, maxRetries, search result limits
 - `observability.langfuse` — Langfuse tracing keys
@@ -120,16 +121,19 @@ All user-facing settings live in `config.json` (platform config dir — Windows:
 
 ## Multi-Model Architecture
 
-DeskGenie deliberately routes different workloads to different models:
+Each kind of work has a role in `config.json` → `inference.roles`, and each role names an entry in `inference.llms`:
 
-- **Agent reasoning / orchestration** — controlled by `llm.activeProvider` in `config.json`. Supports `google`, `anthropic`, `ollama`, `huggingface`.
-- **Vision workloads** (image analysis, video understanding, YouTube Q&A) — always Google Gemini (`genai.Client` in `tools/custom_tools.py`), regardless of active provider.
+- **`agent`** — reasoning and tool use. Memory distillation uses its primary model too.
+- **`vision`** — image analysis and questions about YouTube videos. Must accept images; YouTube needs a Gemini model.
+- **`advisor`** — escalation for hard problems.
 
-The two layers are independent: switching the primary LLM has no effect on vision tool behaviour.
+Roles are independent, so changing one does not affect the others. Build every LLM client with `build_chat_model()` in `agents/llm_factory.py`; never create a provider client elsewhere.
 
 ## LLM Configuration
 
-Set via `config.json` → `llm`. Google provider has three model slots: `agentModel` (main loop), `visionModel` (image/video tools), `advisorModel` (hard-problem escalation). Temperature defaults to `0` (deterministic). LLM call timeout: 300s. Retry logic: 3 retries, 2s initial delay, 2× backoff (handles `504 DEADLINE_EXCEEDED`).
+An `llms` entry has a `type`, `apiKey` and `model`. Types: `openrouter` (default), `google`, `anthropic`, `ollama`, `openai-compatible`, `huggingface`. For `openrouter`, the `OPENROUTER_API_KEY` environment variable is used when `apiKey` is empty. `maxOutputTokens` applies to the vision and advisor roles and includes the model's hidden reasoning.
+
+Temperature defaults to `0` (deterministic). LLM call timeout: 300s. The agent loop retries transient errors (timeouts, rate limits, provider outages) 3 times with a 2s initial delay and 2× backoff, then tries the role's `fallbacks`. Other errors, such as a bad key or no credits, fail immediately.
 
 ## CLI Tool Usage — Always Verify Before Suggesting
 

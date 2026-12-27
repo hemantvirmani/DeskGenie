@@ -21,7 +21,7 @@ graph TB
     end
     
     subgraph "AI Agent Layer"
-        Agent[AI Agent<br/>LangGraph + Gemini LLM]
+        Agent[AI Agent<br/>LangGraph]
         ToolRegistry[Tool Registry]
     end
     
@@ -34,7 +34,7 @@ graph TB
     end
     
     subgraph "External Services"
-        Gemini[Google Gemini API]
+        OpenRouter[OpenRouter API<br/>Gemini, Claude, etc.]
         FFmpeg[FFmpeg Media Engine]
         Tesseract[Tesseract OCR]
         WebAPIs[Web APIs<br/>Wikipedia, ArXiv, etc.]
@@ -58,7 +58,7 @@ graph TB
     ToolRegistry --> FileTools
     ToolRegistry --> MediaTools
     ToolRegistry --> WebTools
-    Agent --> Gemini
+    Agent --> OpenRouter
     PDFTools --> FFmpeg
     MediaTools --> FFmpeg
     PDFTools --> Tesseract
@@ -85,7 +85,7 @@ graph TB
     style FileTools fill:#fce4ec,stroke:#880e4f
     style MediaTools fill:#fce4ec,stroke:#880e4f
     style WebTools fill:#fce4ec,stroke:#880e4f
-    style Gemini fill:#fff8e1,stroke:#f57f17
+    style OpenRouter fill:#fff8e1,stroke:#f57f17
     style FFmpeg fill:#fff8e1,stroke:#f57f17
     style Tesseract fill:#fff8e1,stroke:#f57f17
     style WebAPIs fill:#fff8e1,stroke:#f57f17
@@ -105,7 +105,7 @@ graph TB
 - **Main Application**: Orchestrates the overall application flow and configuration
 
 ### AI Agent Layer
-- **AI Agent**: LangGraph-based agent powered by Google Gemini LLM for natural language understanding and reasoning
+- **AI Agent**: LangGraph-based agent using Gemini models through OpenRouter by default for natural language understanding and reasoning
 - **Tool Registry**: Manages and provides access to all available tools
 
 ### Tools Layer
@@ -116,7 +116,7 @@ graph TB
 - **Web Search & Research**: Web search, Wikipedia, ArXiv, YouTube analysis
 
 ### External Services
-- **Google Gemini API**: Primary LLM provider for natural language processing
+- **OpenRouter API**: Default LLM provider, giving access to Gemini, Claude and other models with one key
 - **FFmpeg Media Engine**: Handles video and audio processing
 - **Tesseract OCR**: Optical character recognition for text extraction from images
 - **Web APIs**: External APIs for web search and knowledge retrieval
@@ -139,6 +139,6 @@ graph TB
 
 - **Frontend**: React, Tailwind CSS, Vite
 - **Backend**: FastAPI, Python 3.11+
-- **AI**: LangGraph, Google Gemini API
+- **AI**: LangGraph, OpenRouter
 - **Media**: FFmpeg, Pillow, Tesseract OCR
 - **Development**: Python, Node.js
