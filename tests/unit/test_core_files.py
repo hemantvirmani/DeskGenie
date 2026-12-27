@@ -563,10 +563,12 @@ class TestMediaTools:
 # ---------------------------------------------------------------------------
 
 class TestPdfToImages:
-    def test_converts_to_png(self, tmp):
+    @pytest.mark.parametrize("pages, names", [(1, ": src_page1.png"), (3, ": src_page1.png to src_page3.png")])
+    def test_converts_to_png_and_names_the_files(self, tmp, pages, names):
         import pymupdf
         doc = pymupdf.open()
-        doc.new_page(width=72, height=72)
+        for _ in range(pages):
+            doc.new_page(width=72, height=72)
         pdf_path = tmp / "src.pdf"
         doc.save(str(pdf_path))
         doc.close()
@@ -574,7 +576,8 @@ class TestPdfToImages:
         from tools.core.files import pdf_to_images
         result = pdf_to_images(str(pdf_path), str(out_dir))
         assert "Successfully" in result
-        assert len(list(out_dir.glob("*.png"))) == 1
+        assert result.endswith(names)
+        assert len(list(out_dir.glob("*.png"))) == pages
 
     def test_invalid_path_returns_error(self, tmp):
         from tools.core.files import pdf_to_images

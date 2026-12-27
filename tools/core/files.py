@@ -184,7 +184,9 @@ def pdf_to_images(input_pdf: str, output_dir: str, image_format: str = "png", dp
             pix.save(output_path)
             created_files.append(output_path)
         doc.close()
-        return f"Successfully converted {len(created_files)} pages to {image_format.upper()} images in '{output_dir}'"
+        names = [os.path.basename(path) for path in created_files]
+        files = names[0] if len(names) == 1 else f"{names[0]} to {names[-1]}"
+        return f"Successfully converted {len(created_files)} pages to {image_format.upper()} images in '{output_dir}': {files}"
     except Exception as e:
         return f"Error converting PDF to images: {e}"
 
