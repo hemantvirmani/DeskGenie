@@ -1,3 +1,4 @@
+import base64
 import concurrent.futures
 import pytz
 import datetime
@@ -8,17 +9,17 @@ import re
 import io
 import os
 import time
-from google import genai
-from google.genai import types
 from app import config
 
 import arxiv
 import wikipedia
 from youtube_transcript_api import YouTubeTranscriptApi
 from pytube import extract
+from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import log_tool_call, get_global_logger
+from utils.utils import extract_text_from_content
 from resources.ui_strings import ToolStrings as S
 from resources.log_strings import ToolLogging as L
 from resources.state_strings import ToolReturns as TR
@@ -33,6 +34,7 @@ from pydub import AudioSegment
 from pypdf import PdfReader
 from io import BytesIO
 from markdownify import markdownify as md
+from typing import Optional, Union
 
 # ============================================================================
 # Helper Functions (must be defined before tools that use them)
@@ -95,6 +97,25 @@ def _get_file_content(file_name: str, mode: str = 'binary'):
             return False, f"Error reading local file: {e}"
     else:
         return False, f"File not found: {file_path}"
+
+def _ask_role_llm(role: str, content: Union[str, list], system: Optional[str] = None) -> str:
+    """Send one message to a role's primary LLM, without tools, and return its text."""
+    from agents.llm_factory import build_chat_model
+    from utils.user_config import get_model_config, get_role_config
+
+    role_cfg = get_role_config(role)
+    llm_name = role_cfg["primary"]
+    llm = build_chat_model(
+        llm_name,
+        temperature=role_cfg.get("temperature", 0.0),
+        max_tokens=get_model_config(llm_name).get("maxOutputTokens"),
+    )
+    messages = [SystemMessage(content=system)] if system else []
+    messages.append(HumanMessage(content=content))
+    text = extract_text_from_content(llm.invoke(messages).content)
+    if not text.strip():
+        raise ValueError(TE.LLM_EMPTY_RESPONSE)
+    return text
 
 def _get_mime_type(file_name: str) -> str:
     """Helper function to determine MIME type from file extension."""
@@ -279,26 +300,10 @@ def youtube_tool(youtube_url: str, question: str = "") -> str:
             return S.YOUTUBE_TRANSCRIPT_ERROR.format(url=youtube_url, error=e)
     else:
         try:
-            from utils.user_config import get_provider_config
-            google_cfg = get_provider_config("google")
-            api_key = google_cfg.get("apiKey", "")
-            if not api_key:
-                return TE.API_KEY_NOT_SET
-            client = genai.Client(api_key=api_key)
-            response = client.models.generate_content(
-                model=google_cfg.get("visionModel", "gemini-2.5-flash"),
-                contents=[types.Content(
-                    parts=[
-                        types.Part(file_data=types.FileData(file_uri=youtube_url)),
-                        types.Part(text=question)
-                    ]
-                )],
-                config=types.GenerateContentConfig(
-                    temperature=google_cfg.get("visionTemperature", 0),
-                    max_output_tokens=google_cfg.get("maxOutputTokens", 1024),
-                )
-            )
-            return response.text
+            return _ask_role_llm("vision", [
+                {"type": "video", "url": youtube_url},
+                {"type": "text", "text": question},
+            ])
         except Exception as e:
             return S.ANALYZE_YOUTUBE_ERROR.format(url=youtube_url, error=str(e)[:config.QUESTION_PREVIEW_LENGTH])
 
@@ -462,37 +467,15 @@ def analyze_image(question: str, file_name: str) -> str:
     """
 
     try:
-        from utils.user_config import get_provider_config
-        google_cfg = get_provider_config("google")
-        api_key = google_cfg.get("apiKey", "")
-        if not api_key:
-            return TE.API_KEY_NOT_SET
-
         # Get file content using helper function
         success, image_data = _get_file_content(file_name, mode='binary')
         if not success:
             return TE.IMAGE_READ.format(image_data=image_data)
 
-        client = genai.Client(api_key=api_key)
-
-        # Use Gemini vision model with image data
-        response = client.models.generate_content(
-            model=google_cfg.get("visionModel", "gemini-2.5-flash"),
-            contents=[types.Content(
-                parts=[
-                    types.Part(inline_data=types.Blob(
-                        mime_type=_get_mime_type(file_name),
-                        data=image_data
-                    )),
-                    types.Part(text=question)
-                ]
-            )],
-            config=types.GenerateContentConfig(
-                temperature=google_cfg.get("visionTemperature", 0),
-                max_output_tokens=google_cfg.get("maxOutputTokens", 1024),
-            )
-        )
-        return response.text
+        return _ask_role_llm("vision", [
+            {"type": "image", "base64": base64.b64encode(image_data).decode(), "mime_type": _get_mime_type(file_name)},
+            {"type": "text", "text": question},
+        ])
 
     except Exception as e:
         error_msg = S.ANALYZE_IMAGE_ERROR.format(file_name=file_name, error=str(e)[:config.QUESTION_PREVIEW_LENGTH])
@@ -673,27 +656,12 @@ def ask_advisor(question: str) -> str:
         str: A concise recommendation from the advisor model.
     """
     try:
-        from utils.user_config import get_provider_config
-        google_cfg = get_provider_config("google")
-        api_key = google_cfg.get("apiKey", "")
-        if not api_key:
-            return TE.API_KEY_NOT_SET
-
-        client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(
-            model=google_cfg.get("advisorModel", "gemini-2.5-flash"),
-            contents=question,
-            config=types.GenerateContentConfig(
-                system_instruction=(
-                    "You are an expert advisor for an AI agent. "
-                    "The agent is stuck on a sub-problem and needs guidance. "
-                    "Give a concise, actionable recommendation in 2-3 sentences. "
-                    "Do not solve the full problem — guide the next step only."
-                ),
-                temperature=google_cfg.get("visionTemperature", 0),
-            )
-        )
-        return response.text
+        return _ask_role_llm("advisor", question, system=(
+            "You are an expert advisor for an AI agent. "
+            "The agent is stuck on a sub-problem and needs guidance. "
+            "Give a concise, actionable recommendation in 2-3 sentences. "
+            "Do not solve the full problem — guide the next step only."
+        ))
     except Exception as e:
         return f"Advisor unavailable: {e}"
 

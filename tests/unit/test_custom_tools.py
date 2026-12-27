@@ -17,7 +17,9 @@ Not covered here (require real LLM / network):
   analyze_image, ask_advisor, read_file, parse_audio_file.
 """
 
+import base64
 import concurrent.futures
+from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import patch, MagicMock
 
@@ -32,6 +34,18 @@ def _mock_global_logger():
     """Redirect all get_global_logger() calls to a silent mock."""
     with patch("tools.custom_tools.get_global_logger", return_value=_mock_logger):
         yield
+
+
+@contextmanager
+def _fake_llm(answer="", error=None):
+    """Replace the chat model; roles resolve to '<role>-llm'. Yields (build mock, llm mock)."""
+    llm = MagicMock()
+    llm.invoke.side_effect = error
+    llm.invoke.return_value.content = answer
+    with patch("utils.user_config.get_role_config", side_effect=lambda r: {"primary": f"{r}-llm", "temperature": 0}), \
+         patch("utils.user_config.get_model_config", return_value={"maxOutputTokens": 10}), \
+         patch("agents.llm_factory.build_chat_model", return_value=llm) as build:
+        yield build, llm
 
 
 # ---------------------------------------------------------------------------
@@ -324,28 +338,22 @@ class TestSearchTools:
             result = youtube_tool.invoke({"youtube_url": "https://youtube.test/watch?v=abc", "question": ""})
         assert result == "hello\nworld"
 
-    def test_youtube_visual_without_api_key_returns_error(self):
+    def test_youtube_question_goes_to_vision_role(self):
         from tools.custom_tools import youtube_tool
-        with patch("utils.user_config.get_provider_config", return_value={"apiKey": ""}):
-            result = youtube_tool.invoke({"youtube_url": "https://youtube.test/watch?v=abc", "question": "What is shown?"})
-        assert "API" in result or "key" in result.lower()
-
-    def test_youtube_visual_success_uses_gemini_client(self):
-        from tools.custom_tools import youtube_tool
-        fake_client = MagicMock()
-        fake_client.models.generate_content.return_value.text = "visual answer"
-        fake_types = SimpleNamespace(
-            Content=lambda **kwargs: kwargs,
-            Part=lambda **kwargs: kwargs,
-            FileData=lambda **kwargs: kwargs,
-            GenerateContentConfig=lambda **kwargs: kwargs,
-        )
-        cfg = {"apiKey": "key", "visionModel": "vision", "visionTemperature": 0, "maxOutputTokens": 10}
-        with patch("utils.user_config.get_provider_config", return_value=cfg), \
-             patch("tools.custom_tools.genai.Client", return_value=fake_client), \
-             patch("tools.custom_tools.types", fake_types):
-            result = youtube_tool.invoke({"youtube_url": "https://youtube.test/watch?v=abc", "question": "What is shown?"})
+        url = "https://youtube.test/watch?v=abc"
+        with _fake_llm("visual answer") as (build, llm):
+            result = youtube_tool.invoke({"youtube_url": url, "question": "What is shown?"})
         assert result == "visual answer"
+        assert build.call_args.args[0] == "vision-llm"
+        assert build.call_args.kwargs["max_tokens"] == 10
+        assert llm.invoke.call_args.args[0][0].content == [
+            {"type": "video", "url": url}, {"type": "text", "text": "What is shown?"}]
+
+    def test_youtube_question_llm_error_is_returned(self):
+        from tools.custom_tools import youtube_tool
+        with _fake_llm(error=RuntimeError("no credits")):
+            result = youtube_tool.invoke({"youtube_url": "https://youtube.test/watch?v=abc", "question": "What?"})
+        assert "Error" in result
 
 
 from tools.custom_tools import classical_cipher
@@ -701,62 +709,62 @@ class TestParseAudioFile:
 
 
 class TestAnalyzeImage:
-    def test_no_api_key_returns_error(self):
-        from tools.custom_tools import analyze_image
-        with patch("utils.user_config.get_provider_config", return_value={"apiKey": ""}):
-            result = analyze_image.invoke({"question": "what?", "file_name": "image.png"})
-        assert "API" in result or "key" in result.lower()
-
     def test_image_read_error_returns_message(self):
         from tools.custom_tools import analyze_image
-        with patch("utils.user_config.get_provider_config", return_value={"apiKey": "key"}), \
-             patch("tools.custom_tools._get_file_content", return_value=(False, "missing")):
+        with patch("tools.custom_tools._get_file_content", return_value=(False, "missing")):
             result = analyze_image.invoke({"question": "what?", "file_name": "image.png"})
         assert "missing" in result
 
-    def test_successful_image_analysis(self):
+    def test_image_goes_to_vision_role(self):
         from tools.custom_tools import analyze_image
-        fake_client = MagicMock()
-        fake_client.models.generate_content.return_value.text = "image answer"
-        fake_types = SimpleNamespace(
-            Content=lambda **kwargs: kwargs,
-            Part=lambda **kwargs: kwargs,
-            Blob=lambda **kwargs: kwargs,
-            GenerateContentConfig=lambda **kwargs: kwargs,
-        )
-        cfg = {"apiKey": "key", "visionModel": "vision", "visionTemperature": 0, "maxOutputTokens": 10}
-        with patch("utils.user_config.get_provider_config", return_value=cfg), \
-             patch("tools.custom_tools._get_file_content", return_value=(True, b"image-bytes")), \
-             patch("tools.custom_tools.genai.Client", return_value=fake_client), \
-             patch("tools.custom_tools.types", fake_types):
+        with _fake_llm("image answer") as (build, llm), \
+             patch("tools.custom_tools._get_file_content", return_value=(True, b"image-bytes")):
             result = analyze_image.invoke({"question": "what?", "file_name": "image.png"})
         assert result == "image answer"
+        assert build.call_args.args[0] == "vision-llm"
+        image, text = llm.invoke.call_args.args[0][0].content
+        assert base64.b64decode(image["base64"]) == b"image-bytes"
+        assert image["mime_type"] == "image/png"
+        assert text == {"type": "text", "text": "what?"}
+
+    def test_empty_answer_is_an_error(self):
+        from tools.custom_tools import analyze_image
+        with _fake_llm(""), patch("tools.custom_tools._get_file_content", return_value=(True, b"x")):
+            result = analyze_image.invoke({"question": "what?", "file_name": "image.png"})
+        assert "Error" in result
 
 
 class TestAskAdvisor:
-    def test_no_api_key_returns_error(self):
+    def test_advisor_role_gets_system_prompt_and_question(self):
         from tools.custom_tools import ask_advisor
-        with patch("utils.user_config.get_provider_config", return_value={"apiKey": ""}):
-            result = ask_advisor.invoke({"question": "help"})
-        assert "API" in result or "key" in result.lower()
-
-    def test_successful_advisor_call(self):
-        from tools.custom_tools import ask_advisor
-        fake_client = MagicMock()
-        fake_client.models.generate_content.return_value.text = "try the next step"
-        fake_types = SimpleNamespace(GenerateContentConfig=lambda **kwargs: kwargs)
-        with patch("utils.user_config.get_provider_config", return_value={"apiKey": "key", "advisorModel": "advisor"}), \
-             patch("tools.custom_tools.genai.Client", return_value=fake_client), \
-             patch("tools.custom_tools.types", fake_types):
+        with _fake_llm("try the next step") as (build, llm):
             result = ask_advisor.invoke({"question": "help"})
         assert result == "try the next step"
+        assert build.call_args.args[0] == "advisor-llm"
+        system, human = llm.invoke.call_args.args[0]
+        assert "expert advisor" in system.content
+        assert human.content == "help"
 
     def test_advisor_exception_returns_unavailable(self):
         from tools.custom_tools import ask_advisor
-        with patch("utils.user_config.get_provider_config", return_value={"apiKey": "key"}), \
-             patch("tools.custom_tools.genai.Client", side_effect=RuntimeError("offline")):
+        with _fake_llm(error=RuntimeError("offline")):
             result = ask_advisor.invoke({"question": "help"})
-        assert "Advisor unavailable" in result
+        assert "Advisor unavailable: offline" in result
+
+
+class TestRoleLookupUsesRealConfig:
+    """Config lookup is deliberately not mocked: mocking it once hid a broken lookup."""
+
+    @pytest.mark.parametrize("role", ["vision", "advisor"])
+    def test_role_resolves_to_a_defined_llm(self, role):
+        from tools.custom_tools import _ask_role_llm
+        from utils.user_config import DEFAULT_CONFIG, get_model_config
+        llm = MagicMock()
+        llm.invoke.return_value.content = "ok"
+        with patch("utils.user_config._load_config", return_value=DEFAULT_CONFIG), \
+             patch("agents.llm_factory.build_chat_model", return_value=llm) as build:
+            assert _ask_role_llm(role, "hi") == "ok"
+            assert get_model_config(build.call_args.args[0]).get("model")
 
 
 class TestGetCustomToolsList:

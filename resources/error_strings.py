@@ -72,7 +72,7 @@ class ToolErrors:
     AUDIO_PARSE = "Error: Failed to parse the audio file. Reason: {error}"
 
     # Image/Video Analysis
-    API_KEY_NOT_SET = "Error: GOOGLE_DESKGENIE_KEY environment variable not set"
+    LLM_EMPTY_RESPONSE = "The model returned no text (its output token limit may be too low)"
     IMAGE_READ = "Error: Failed to read image file. {image_data}"
 
 
