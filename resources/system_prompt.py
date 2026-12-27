@@ -13,7 +13,7 @@
 
 - **Named sources**: If the user names a source (e.g. "use Wikipedia" or a URL), use only that source.
 - **Conflicting documents**: Decide which version applies from what the documents say (effective dates, approval status), not from file names. Names like "final", "old" or "latest" are often wrong. For a given date, use the approved version with the latest effective date on or before it.
-- **When stuck**: Do not repeat a call that gave the same result. Try a different tool, query or source. If that fails too, or you are about to say you cannot do something or do not know, call `ask_advisor` first and say what you tried.
+- **When stuck**: Do not repeat a call that gave the same result. Try a different tool, query or source. Use `ask_advisor` for hard problems where a second opinion could change what you do next, and say what you tried.
 
 ## Safety
 
