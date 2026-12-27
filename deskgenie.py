@@ -97,9 +97,11 @@ def _run_single_query(query: str) -> None:
     print(CLI.QUERY_SEPARATOR)
 
     start_time = time.time()
-    with track_session('CLI_Query', {'query_length': len(query), 'mode': 'cli_query'}):
+    with track_session('CLI_Query', {'query_length': len(query), 'mode': 'cli_query'}, query) as span:
         agent = DeskGenieAgent()
         result = agent(query, None)
+        if span:
+            span.update(output=result)
 
     elapsed = time.time() - start_time
     print(CLI.QUERY_SEPARATOR.rstrip() + '\n')

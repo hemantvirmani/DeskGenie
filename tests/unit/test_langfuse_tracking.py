@@ -252,12 +252,13 @@ class TestEnabledContextManagers:
         mock_tracker = _enabled_tracker(client)
 
         with patch("utils.langfuse_tracking.tracker", mock_tracker):
-            with track_session("Nightly", {"kind": "unit"}) as yielded:
+            with track_session("Nightly", {"kind": "unit"}, "why?") as yielded:
                 assert yielded is span
 
         client.start_as_current_observation.assert_called_once()
         kwargs = client.start_as_current_observation.call_args.kwargs
         assert kwargs["name"] == "UnitProject_Nightly"
+        assert kwargs["input"] == "why?"
         assert kwargs["metadata"]["project"] == "UnitProject"
         assert kwargs["metadata"]["tags"] == ["UnitProject"]
         client.flush.assert_called_once()

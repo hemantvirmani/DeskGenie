@@ -235,12 +235,14 @@ async def run_agent_task(task_id: str, message: str, file_name: str = None, chat
                 "has_file": file_name is not None,
                 "message_length": len(message),
                 "mode": "chat"
-            }):
+            }, message) as span:
                 # Phase 2+3: retrieve episodic and semantic context
                 episodic_context, semantic_context = memory.build_context(message, chat_id)
 
                 agent = DeskGenieAgent(logger=logger)
                 result = agent(message, file_name, chat_history=chat_history, episodic_context=episodic_context, semantic_context=semantic_context)
+                if span:
+                    span.update(output=result)
 
                 # Phase 2: index this episode after a successful run
                 if chat_id:

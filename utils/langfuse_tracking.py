@@ -232,17 +232,22 @@ def track_tool_call(tool_name: str):
 
 
 @contextmanager
-def track_session(session_name: str, metadata: Optional[Dict[str, Any]] = None):
+def track_session(session_name: str, metadata: Optional[Dict[str, Any]] = None, question: Optional[str] = None):
     """Context manager to track a complete session (batch processing).
 
     Args:
         session_name: Name of the session (e.g., "Test_Run", "Full_Submission")
         metadata: Optional metadata dict
+        question: Shown as the trace's input in Langfuse
+
+    Yields:
+        The trace's top span, or None if tracking is off. Set the trace's output on it.
 
     Usage:
-        with track_session("Test_Run", {"agent": "LangGraph", "questions": 20}):
-            # Run agent on questions
-            ...
+        with track_session("Chat_Request", {"mode": "chat"}, question) as span:
+            answer = agent(question)
+            if span:
+                span.update(output=answer)
     """
     if not tracker.enabled:
         yield
@@ -257,6 +262,7 @@ def track_session(session_name: str, metadata: Optional[Dict[str, Any]] = None):
     session_metadata["tags"] = [tracker.project_name]
     with tracker.client.start_as_current_observation(
         name=f"{tracker.project_name}_{session_name}",
+        input=question,
         metadata=session_metadata
     ) as span:
         try:
