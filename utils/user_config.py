@@ -53,7 +53,7 @@ DEFAULT_CONFIG: dict = {
 
         # Named LLM instances. Keys are arbitrary user-chosen names.
         # Each entry must have a "type" and a "model".
-        # Types: "openrouter" | "google" | "anthropic" | "ollama" | "openai-compatible" | "huggingface"
+        # Types: "openrouter" | "ollama"
         "llms": {
             "gemini-flash": {
                 "type": "openrouter",

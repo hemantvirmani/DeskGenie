@@ -27,7 +27,7 @@
       "'llms' is a dictionary of named LLM instances.",
       "  Keys are arbitrary names you choose (e.g. 'gemini-flash', 'my-local-llm').",
       "  Each entry must have 'type' and 'model'.",
-      "  Supported types: 'openrouter' | 'google' | 'anthropic' | 'ollama' | 'openai-compatible' | 'huggingface'",
+      "  Supported types: 'openrouter' | 'ollama'",
       "  'openrouter' reaches Gemini, Claude and others with one key. Model IDs: https://openrouter.ai/models",
       "",
       "Built-in roles: 'agent' (main loop), 'vision' (image/video tools), 'advisor' (hard reasoning)."
@@ -88,18 +88,6 @@
         "type": "ollama",
         "baseUrl": "http://127.0.0.1:11434",
         "model": "qwen3.5:2b"
-      },
-
-      "kimi": {
-        "$comment": [
-          "Example of an OpenAI-compatible endpoint (Moonshot Kimi).",
-          "Any provider with an OpenAI-compatible API can be added this way.",
-          "Get key at https://platform.moonshot.cn"
-        ],
-        "type": "openai-compatible",
-        "baseUrl": "https://api.moonshot.cn/v1",
-        "apiKey": "YOUR_KIMI_API_KEY_HERE",
-        "model": "moonshot-v1-8k"
       }
 
     }

@@ -41,9 +41,6 @@ try:
 except ImportError:
     pass
 
-# Suppress Gemini schema warnings for unsupported JSON Schema keys (e.g. additionalProperties)
-logging.getLogger("langchain_google_genai._function_utils").setLevel(logging.ERROR)
-
 
 def _is_transient_error(error: Exception) -> bool:
     """Return True for errors worth retrying: timeouts, rate limits and provider outages."""
@@ -54,8 +51,7 @@ def _is_transient_error(error: Exception) -> bool:
         # OpenRouter reports a provider failure inside a 200 response
         match = re.search(r'"code":\s*(\d{3})\b', str(getattr(error, "body", "")))
         status = int(match.group(1)) if match else None
-    message = str(error)
-    return status in config.RETRYABLE_STATUS_CODES or ("504" in message and "DEADLINE_EXCEEDED" in message)
+    return status in config.RETRYABLE_STATUS_CODES
 
 
 class AgentState(TypedDict):

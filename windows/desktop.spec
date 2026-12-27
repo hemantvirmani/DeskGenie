@@ -14,10 +14,7 @@ _metadata_packages = [
     'moviepy',
     'langchain',
     'langchain_core',
-    'langchain_google_genai',
-    'langchain_anthropic',
     'langchain_ollama',
-    'langchain_huggingface',
     'langchain_openrouter',
     'openrouter',
     'fastapi',
@@ -76,15 +73,9 @@ a = Analysis(
         'starlette.middleware',
         'starlette.responses',
         # LangChain providers
-        'langchain_google_genai',
-        'langchain_anthropic',
         'langchain_ollama',
-        'langchain_huggingface',
         'langchain_openrouter',
         *collect_submodules('openrouter'),  # the SDK imports its modules lazily
-        # Google GenAI
-        'google.genai',
-        'google.genai.types',
         # ChromaDB — uses dynamic imports for segment implementations
         'chromadb',
         'chromadb.api',

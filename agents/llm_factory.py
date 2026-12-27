@@ -8,12 +8,9 @@ type declared in that LLM's config block.
 """
 
 import os
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_anthropic import ChatAnthropic
 from langchain_ollama import ChatOllama
-from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
 from langchain_openrouter import ChatOpenRouter
 
 from resources.state_strings import ModelProviders as MP
@@ -26,7 +23,6 @@ def build_chat_model(
     llm_name: str,
     temperature: float = 0.0,
     max_tokens: Optional[int] = None,
-    disable_thinking: bool = False,
 ) -> Any:
     """Build a plain chat model (no tools bound) for a named LLM entry.
 
@@ -34,7 +30,6 @@ def build_chat_model(
         llm_name: Key in ``inference.llms`` (e.g. ``"gemini-flash"``).
         temperature: Sampling temperature (0 = deterministic).
         max_tokens: Cap on output tokens; None uses the provider's default.
-        disable_thinking: Turn off thinking on Google models. Pro models reject this.
 
     Returns:
         LangChain chat model.
@@ -45,7 +40,6 @@ def build_chat_model(
     cfg = get_model_config(llm_name)
     timeout: int = get_inference_config().get("callTimeout", 300)
     ptype: str = cfg.get("type", "")
-    limit: Dict[str, int] = {"max_tokens": max_tokens} if max_tokens else {}
 
     if ptype == MP.OPENROUTER:
         api_key = cfg.get("apiKey") or os.environ.get("OPENROUTER_API_KEY")
@@ -55,31 +49,12 @@ def build_chat_model(
             model=cfg["model"],
             api_key=api_key,
             temperature=temperature,
-            timeout=timeout * 1000,  # milliseconds, unlike the other clients
+            timeout=timeout * 1000,  # milliseconds
             # The agent loop does the retrying. max_retries=0 alone would leave the
             # SDK on its own default, which retries 5xx errors for up to an hour.
             max_retries=0,
             model_kwargs={"retries": None},
-            **limit,
-        )
-
-    if ptype == MP.GOOGLE:
-        thinking: Dict[str, int] = {"thinking_budget": 0} if disable_thinking else {}
-        return ChatGoogleGenerativeAI(
-            model=cfg["model"],
-            temperature=temperature,
-            api_key=cfg.get("apiKey", ""),
-            timeout=timeout,
-            **thinking,
-            **limit,
-        )
-
-    if ptype == MP.ANTHROPIC:
-        return ChatAnthropic(  # type: ignore[call-arg]
-            model=cfg["model"],
-            api_key=cfg.get("apiKey", ""),  # type: ignore[call-arg]
-            temperature=temperature,  # type: ignore[call-arg]
-            **limit,
+            max_tokens=max_tokens,
         )
 
     if ptype == MP.OLLAMA:
@@ -90,29 +65,6 @@ def build_chat_model(
             num_ctx=4096,
             num_predict=max_tokens,
         )
-
-    if ptype == MP.OPENAI_COMPATIBLE:
-        from langchain_openai import ChatOpenAI
-        return ChatOpenAI(
-            model=cfg["model"],
-            api_key=cfg.get("apiKey", ""),
-            base_url=cfg.get("baseUrl"),
-            temperature=temperature,
-            timeout=timeout,
-            **limit,
-        )
-
-    if ptype == MP.HUGGINGFACE:
-        endpoint = HuggingFaceEndpoint(  # type: ignore[call-arg]
-            repo_id=cfg.get("model", "meta-llama/Llama-3.1-8B-Instruct"),
-            task="text-generation",
-            max_new_tokens=max_tokens or 512,
-            temperature=0.7,
-            do_sample=False,
-            repetition_penalty=1.03,
-            huggingfacehub_api_token=cfg.get("apiKey", ""),
-        )
-        return ChatHuggingFace(llm=endpoint)
 
     raise ValueError(FM.UNKNOWN_PROVIDER_TYPE.format(ptype=ptype, name=llm_name))
 
@@ -143,7 +95,7 @@ class LLMClientFactory:
         Raises:
             ValueError: If the provider type is unknown or required config is missing.
         """
-        return build_chat_model(llm_name, temperature, disable_thinking=True).bind_tools(self.tools)
+        return build_chat_model(llm_name, temperature).bind_tools(self.tools)
 
     def build_for_role(self, role: str) -> Any:
         """Build a client for the primary LLM of a role.

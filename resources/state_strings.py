@@ -22,11 +22,7 @@ class StateKeys:
 
 class ModelProviders:
     """Model provider identifiers for LLM client creation."""
-    GOOGLE = "google"
-    HUGGINGFACE = "huggingface"
     OLLAMA = "ollama"
-    ANTHROPIC = "anthropic"
-    OPENAI_COMPATIBLE = "openai-compatible"
     OPENROUTER = "openrouter"
 
 class AgentReturns:

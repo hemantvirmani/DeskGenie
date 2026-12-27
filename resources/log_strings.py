@@ -58,9 +58,6 @@ class APIMessages:
 class LangGraphMessages:
     """Messages for LangGraph agent operations."""
     
-    # API configuration
-    GOOGLE_API_KEY_NOT_FOUND = "GOOGLE_DESKGENIE_KEY environment variable not set"
-    
     # Retry logic
     RETRY_ATTEMPT = "Retry attempt {attempt}/{max_retries}..."
     RETRY_WAITING = "Waiting {delay} seconds before retry..."
@@ -101,7 +98,7 @@ class LLMFactoryMessages:
     FALLBACK_SUCCESS      = "Fallback '{fallback}' responded successfully"
     FALLBACK_EXHAUSTED    = "All providers exhausted for role '{role}' — returning error"
     PROVIDER_BUILD_FAILED = "Failed to build LLM client for '{name}' (type='{ptype}'): {error}"
-    UNKNOWN_PROVIDER_TYPE = "Unknown provider type '{ptype}' for '{name}'"
+    UNKNOWN_PROVIDER_TYPE = "Unknown provider type '{ptype}' for '{name}'. Set inference.llms.{name}.type in config.json to 'openrouter' or 'ollama'."
     OPENROUTER_KEY_MISSING = "No OpenRouter API key for '{name}'. Set inference.llms.{name}.apiKey in config.json or the OPENROUTER_API_KEY environment variable"
 
 
@@ -125,13 +122,6 @@ class ConfigMessages:
         "         Using built-in defaults. Create config.json to customise settings.\n"
         "         Example file: config.json.example in the DeskGenie folder."
     )
-
-    # LLM config warnings
-    LLM_API_KEY_MISSING = (
-        "[CONFIG] Warning: API key for provider '{provider}' is empty in config.json.\n"
-        "         LLM calls will fail. Set llm.providers.{provider}.apiKey in config.json."
-    )
-    LLM_UNKNOWN_PROVIDER = "[CONFIG] Unknown LLM provider '{provider}'. Falling back to 'google'."
 
     # Log level
     LOG_LEVEL_INVALID = "[CONFIG] Invalid log level '{level}' in config.json. Using INFO."
@@ -175,7 +165,6 @@ class AgentLogging:
 
     # Initialization
     ERROR_INSTANTIATING_AGENT = "Error instantiating agent: {error}"
-    GOOGLE_API_KEY_NOT_FOUND = "GOOGLE_API_KEY not found - analyze_youtube_video will fail"
 
     # LangGraph Agent
     LANGGRAPH_STARTING = "LangGraph Agent starting - Question: {question}"

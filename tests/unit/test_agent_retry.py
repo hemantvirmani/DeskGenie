@@ -22,7 +22,6 @@ class _HTTPError(Exception):
     (_HTTPError(503), True),
     (_HTTPError(200, '{"error": {"code": 502, "message": "upstream"}}'), True),
     (httpx.ReadTimeout("timed out"), True),
-    (RuntimeError("504 DEADLINE_EXCEEDED"), True),
     (_HTTPError(401), False),
     (_HTTPError(402), False),
     (_HTTPError(404), False),
