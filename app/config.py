@@ -33,6 +33,8 @@ ERROR_MESSAGE_LENGTH = 100  # Characters to show in error messages
 SEPARATOR_WIDTH = 60  # Width of separator lines
 
 ARXIV_TIMEOUT_SECONDS = 30  # Max wait for ArXiv loader before giving up
+WIKI_QUERY_MAX_CHARS = 300  # Wikipedia rejects longer search queries
+WIKI_PAGE_MAX_CHARS = 4000  # Max characters returned per Wikipedia page
 
 # Retry Configuration for 504 DEADLINE_EXCEEDED errors
 INITIAL_RETRY_DELAY = 2.0  # seconds

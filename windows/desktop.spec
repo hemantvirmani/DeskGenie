@@ -16,7 +16,6 @@ _metadata_packages = [
     'langchain_core',
     'langchain_google_genai',
     'langchain_anthropic',
-    'langchain_community',
     'langchain_ollama',
     'langchain_huggingface',
     'fastapi',
@@ -77,7 +76,6 @@ a = Analysis(
         # LangChain providers
         'langchain_google_genai',
         'langchain_anthropic',
-        'langchain_community',
         'langchain_ollama',
         'langchain_huggingface',
         # Google GenAI

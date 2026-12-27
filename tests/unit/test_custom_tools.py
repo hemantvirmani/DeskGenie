@@ -237,31 +237,58 @@ class TestSearchTools:
 
     def test_wiki_search_formats_documents(self):
         from tools.custom_tools import wiki_search
-        fake_doc = SimpleNamespace(metadata={"source": "wiki", "page": "1"}, page_content="Python content")
-        fake_loader = MagicMock()
-        fake_loader.load.return_value = [fake_doc]
-        with patch("tools.custom_tools.WikipediaLoader", return_value=fake_loader), \
+        page = SimpleNamespace(url="https://en.wikipedia.org/wiki/Python", content="Python content")
+        with patch("tools.custom_tools.wikipedia.search", return_value=["Python"]) as search, \
+             patch("tools.custom_tools.wikipedia.page", return_value=page), \
              patch("utils.user_config.get_search_config", return_value={"wikiMaxDocs": 1}):
             result = wiki_search.invoke({"query": "Python"})
-        assert "Python content" in str(result)
-        assert "wiki" in str(result)
+        search.assert_called_once_with("Python", results=1)
+        assert "Python content" in result["wiki_results"]
+        assert "https://en.wikipedia.org/wiki/Python" in result["wiki_results"]
+
+    def test_wiki_search_skips_missing_page(self):
+        from tools.custom_tools import wiki_search, wikipedia
+        page = SimpleNamespace(url="https://en.wikipedia.org/wiki/Good", content="Good content")
+        with patch("tools.custom_tools.wikipedia.search", return_value=["Bad", "Good"]), \
+             patch("tools.custom_tools.wikipedia.page",
+                   side_effect=[wikipedia.exceptions.PageError("Bad"), page]):
+            result = wiki_search.invoke({"query": "x"})
+        assert result["wiki_results"].count("<Document") == 1
+        assert "Good content" in result["wiki_results"]
 
     def test_wiki_search_exception_returns_error(self):
         from tools.custom_tools import wiki_search
-        with patch("tools.custom_tools.WikipediaLoader", side_effect=RuntimeError("wiki down")):
+        with patch("tools.custom_tools.wikipedia.search", side_effect=RuntimeError("wiki down")):
             result = wiki_search.invoke({"query": "Python"})
         assert "wiki down" in result
 
     def test_arxiv_search_formats_documents(self):
-        from tools.custom_tools import arvix_search
-        fake_doc = SimpleNamespace(metadata={"source": "arxiv", "page": "2"}, page_content="A" * 1200)
-        fake_loader = MagicMock()
-        fake_loader.load.return_value = [fake_doc]
-        with patch("tools.custom_tools.ArxivLoader", return_value=fake_loader), \
+        from tools.custom_tools import arvix_search, arxiv
+        # Real arxiv classes, network patched below them: a removed arxiv method fails this test.
+        paper = arxiv.Result(
+            entry_id="http://arxiv.org/abs/1234.56789v1", title="Agents", summary="An abstract",
+            authors=[arxiv.Result.Author("Ada"), arxiv.Result.Author("Bob")],
+        )
+        with patch.object(arxiv.Client, "_results", return_value=iter([paper])), \
              patch("utils.user_config.get_search_config", return_value={"arxivMaxDocs": 1}):
             result = arvix_search.invoke({"query": "agents"})
-        assert "arxiv" in str(result)
-        assert "A" * 100 in str(result)
+        text = result["arvix_results"]
+        for expected in ("http://arxiv.org/abs/1234.56789v1", "Agents", "Ada, Bob", "An abstract"):
+            assert expected in text
+
+    @pytest.mark.parametrize("query", ["1706.03762", "1706.03762v5", "hep-th/9901001", "1706.03762 1810.04805"])
+    def test_arxiv_ids_are_looked_up_directly(self, query):
+        from tools.custom_tools import _build_arxiv_search
+        search = _build_arxiv_search(query, 3)
+        assert search.id_list == query.split()
+        assert search.query == ""
+
+    @pytest.mark.parametrize("query, expected", [("multi-agent: planning", "multiagent planning"), ("", "")])
+    def test_arxiv_text_query_strips_operators(self, query, expected):
+        from tools.custom_tools import _build_arxiv_search
+        search = _build_arxiv_search(query, 3)
+        assert search.id_list == []
+        assert search.query == expected
 
     def test_arxiv_timeout_returns_error(self):
         from tools.custom_tools import arvix_search

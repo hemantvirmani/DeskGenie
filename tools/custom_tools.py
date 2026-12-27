@@ -12,8 +12,8 @@ from google import genai
 from google.genai import types
 from app import config
 
-from langchain_community.document_loaders import WikipediaLoader
-from langchain_community.document_loaders import ArxivLoader
+import arxiv
+import wikipedia
 from youtube_transcript_api import YouTubeTranscriptApi
 from pytube import extract
 from langchain_core.tools import tool
@@ -205,15 +205,29 @@ def wiki_search(query: str) -> str:
         query: The search query."""
     try:
         from utils.user_config import get_search_config
-        search_docs = WikipediaLoader(query=query, load_max_docs=get_search_config().get("wikiMaxDocs", 5)).load()
+        titles = wikipedia.search(query[:config.WIKI_QUERY_MAX_CHARS], results=get_search_config().get("wikiMaxDocs", 5))
+        pages = []
+        for title in titles:
+            try:
+                pages.append(wikipedia.page(title=title, auto_suggest=False))
+            except (wikipedia.exceptions.PageError, wikipedia.exceptions.DisambiguationError):
+                continue
         formatted_search_docs = "\n\n---\n\n".join(
             [
-                f'<Document source="{doc.metadata["source"]}" page="{doc.metadata.get("page", "")}"/>\n{doc.page_content}\n</Document>'
-                for doc in search_docs
+                f'<Document source="{page.url}" page=""/>\n{page.content[:config.WIKI_PAGE_MAX_CHARS]}\n</Document>'
+                for page in pages
             ])
         return {TR.WIKI_RESULTS: formatted_search_docs}
     except Exception as e:
         return TE.WIKI_SEARCH.format(error=e)
+
+def _build_arxiv_search(query: str, max_docs: int) -> arxiv.Search:
+    """Look papers up by ID when the query is only arXiv IDs, otherwise search by text."""
+    terms = query.split()
+    if terms and all(re.fullmatch(r"(\d{4}\.\d{4,5}|[a-z-]+/\d{7})(v\d+)?", term) for term in terms):
+        return arxiv.Search(id_list=terms, max_results=max_docs)
+    # ":" and "-" are operators in arXiv query syntax
+    return arxiv.Search(query=query.replace(":", "").replace("-", ""), max_results=max_docs)
 
 @tool
 @track_tool_call("arvix_search")
@@ -225,15 +239,16 @@ def arvix_search(query: str) -> str:
         query: The search query."""
     try:
         from utils.user_config import get_search_config
+        max_docs = get_search_config().get("arxivMaxDocs", 3)
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
             future = executor.submit(
-                lambda: ArxivLoader(query=query, load_max_docs=get_search_config().get("arxivMaxDocs", 3)).load()
+                lambda: list(arxiv.Client(page_size=max_docs).results(_build_arxiv_search(query, max_docs)))
             )
-            search_docs = future.result(timeout=config.ARXIV_TIMEOUT_SECONDS)
+            papers = future.result(timeout=config.ARXIV_TIMEOUT_SECONDS)
         formatted_search_docs = "\n\n---\n\n".join(
             [
-                f'<Document source="{doc.metadata["source"]}" page="{doc.metadata.get("page", "")}"/>\n{doc.page_content[:1000]}\n</Document>'
-                for doc in search_docs
+                f'<Document source="{paper.entry_id}" page=""/>\n{paper.title}\n{", ".join(a.name for a in paper.authors)}\n{paper.published.date()}\n\n{paper.summary}\n</Document>'
+                for paper in papers
             ])
         return {TR.ARVIX_RESULTS: formatted_search_docs}
     except concurrent.futures.TimeoutError:
