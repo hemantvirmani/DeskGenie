@@ -59,3 +59,23 @@ class TestClearSemanticMemory:
         write_semantic_memory("data")
         clear_semantic_memory()
         assert read_semantic_memory() == ""
+
+
+class TestDistillerLLMCall:
+    def test_uses_the_agent_roles_primary_llm(self):
+        """Config lookup is not mocked: a mismatch with the config schema once disabled distillation."""
+        from unittest.mock import MagicMock, patch
+        from utils.memory.distiller import _call_llm
+        from utils.user_config import DEFAULT_CONFIG
+        llm = MagicMock()
+        llm.invoke.return_value.content = [{"type": "text", "text": "- fact"}]
+        with patch("utils.user_config._load_config", return_value=DEFAULT_CONFIG), \
+             patch("agents.llm_factory.build_chat_model", return_value=llm) as build:
+            assert _call_llm("prompt") == "- fact"
+        assert build.call_args.args[0] == DEFAULT_CONFIG["inference"]["roles"]["agent"]["primary"]
+
+    def test_llm_error_returns_empty(self):
+        from unittest.mock import patch
+        from utils.memory.distiller import _call_llm
+        with patch("agents.llm_factory.build_chat_model", side_effect=ValueError("no key")):
+            assert _call_llm("prompt") == ""

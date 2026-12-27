@@ -63,7 +63,7 @@ def run_distillation(last_distilled_at: float = 0.0) -> bool:
 
 
 def _call_llm(prompt: str) -> str:
-    """Invoke the active LLM provider with a plain text prompt (no tools).
+    """Invoke the agent role's primary LLM with a plain text prompt (no tools).
 
     Args:
         prompt: Full prompt string to send.
@@ -71,58 +71,14 @@ def _call_llm(prompt: str) -> str:
     Returns:
         LLM response text, or empty string on failure.
     """
-    from utils.user_config import get_active_provider, get_provider_config, get_llm_config
-    from resources.state_strings import ModelProviders as MP
+    from agents.llm_factory import build_chat_model
     from langchain_core.messages import HumanMessage
-
-    provider = get_active_provider()
-    llm_cfg = get_llm_config()
-    timeout = llm_cfg.get("callTimeout", 300)
+    from utils.user_config import get_role_config
+    from utils.utils import extract_text_from_content
 
     try:
-        if provider == MP.GOOGLE:
-            from langchain_google_genai import ChatGoogleGenerativeAI
-            cfg = get_provider_config(MP.GOOGLE)
-            llm = ChatGoogleGenerativeAI(
-                model=cfg.get("agentModel", "gemini-2.5-flash"),
-                temperature=0.3,
-                api_key=cfg.get("apiKey", ""),
-                timeout=timeout,
-            )
-        elif provider == MP.ANTHROPIC:
-            from langchain_anthropic import ChatAnthropic
-            cfg = get_provider_config(MP.ANTHROPIC)
-            llm = ChatAnthropic(  # type: ignore[call-arg]
-                model=cfg.get("model", "claude-sonnet-4-5-20250929"),
-                api_key=cfg.get("apiKey", ""),  # type: ignore[call-arg]
-                temperature=0.3,
-            )
-        elif provider == MP.OLLAMA:
-            from langchain_ollama import ChatOllama
-            cfg = get_provider_config(MP.OLLAMA)
-            llm = ChatOllama(  # type: ignore[call-arg]
-                model=cfg.get("model", "qwen3.5:2b"),
-                base_url=cfg.get("baseUrl", "http://127.0.0.1:11434"),
-                temperature=0.3,
-            )
-        elif provider == MP.HUGGINGFACE:
-            from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
-            cfg = get_provider_config(MP.HUGGINGFACE)
-            endpoint = HuggingFaceEndpoint(  # type: ignore[call-arg]
-                repo_id=cfg.get("model", "meta-llama/Llama-3.1-8B-Instruct"),
-                task="text-generation",
-                max_new_tokens=1024,
-                temperature=0.3,
-                huggingfacehub_api_token=cfg.get("apiKey", ""),
-            )
-            llm = ChatHuggingFace(llm=endpoint)
-        else:
-            print(MM.SEMANTIC_DISTILL_ERROR.format(error=f"Unknown provider: {provider}"))
-            return ""
-
-        response = llm.invoke([HumanMessage(content=prompt)])
-        return response.content if hasattr(response, "content") else str(response)
-
+        llm = build_chat_model(get_role_config("agent")["primary"], temperature=0.3)
+        return extract_text_from_content(llm.invoke([HumanMessage(content=prompt)]).content)
     except Exception as e:
         print(MM.SEMANTIC_DISTILL_ERROR.format(error=e))
         return ""

@@ -321,25 +321,6 @@ def get_fallback_providers(role: str) -> List[str]:
     return get_role_config(role).get("fallbacks", [])
 
 
-# ---------------------------------------------------------------------------
-# Compatibility shims (used by legacy call sites during transition)
-# ---------------------------------------------------------------------------
-
-def get_llm_config() -> dict:
-    """Shim — returns inference config. Use get_inference_config() for new code."""
-    return get_inference_config()
-
-
-def get_active_provider() -> str:
-    """Shim — returns the primary LLM name for the 'agent' role."""
-    return get_role_config("agent").get("primary", "gemini-flash")
-
-
-def get_provider_config(name: str) -> dict:
-    """Shim — calls get_model_config(). Use get_model_config() for new code."""
-    return get_model_config(name)
-
-
 def get_mcp_servers() -> dict:
     """Return the ``mcpServers`` section of config.json.
 
