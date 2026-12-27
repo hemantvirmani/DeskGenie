@@ -114,6 +114,26 @@ class TestBuildProviderTypes:
                 _make_factory().build("mystery", temperature=0.0)
 
 
+class TestBuildChatModel:
+    """Plain models: no tools bound, optional output cap, thinking left on."""
+
+    def test_no_tools_bound_and_thinking_untouched(self):
+        from agents.llm_factory import build_chat_model
+        with _patch_model_config(_google_cfg()), _patch_inference_config(), \
+             patch("agents.llm_factory.ChatGoogleGenerativeAI") as MockGoogle:
+            llm = build_chat_model("gemini-pro")
+        llm.bind_tools.assert_not_called()
+        assert "thinking_budget" not in MockGoogle.call_args.kwargs
+        assert "max_tokens" not in MockGoogle.call_args.kwargs
+
+    def test_max_tokens_passed_through(self):
+        from agents.llm_factory import build_chat_model
+        with _patch_model_config(_google_cfg()), _patch_inference_config(), \
+             patch("agents.llm_factory.ChatGoogleGenerativeAI") as MockGoogle:
+            build_chat_model("gemini-flash", max_tokens=99)
+        assert MockGoogle.call_args.kwargs["max_tokens"] == 99
+
+
 # ---------------------------------------------------------------------------
 # build_for_role() — reads temperature from role config
 # ---------------------------------------------------------------------------
