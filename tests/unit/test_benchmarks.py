@@ -89,11 +89,18 @@ class TestRunner:
         advisor = _replies(AIMessage(content="advice"))
         free = AIMessage(content="2027-11-21")
         with patch("agents.llm_factory.build_chat_model", side_effect=lambda name, *a, **k: agent if name == "paid" else advisor):
-            paid = bench.run_model("paid", [TASKS["first_sunday_run"]], _config(), 1.0, tmp_path / "a")
+            paid = bench.run_model("paid", [TASKS["first_sunday_run"]], _config(), 1.0, tmp_path)
         with patch("agents.llm_factory.build_chat_model", return_value=_FakeModel(messages=iter([free]))):
-            local = bench.run_model("paid", [TASKS["first_sunday_run"]], _config(), 1.0, tmp_path / "b")
+            local = bench.run_model("paid", [TASKS["first_sunday_run"]], _config(), 1.0, tmp_path)
         assert paid[0]["cost"] == pytest.approx(3 * 0.002)
         assert local[0]["cost"] == 0
+
+    def test_folder_does_not_reveal_the_task_or_model(self, tmp_path):
+        with patch.object(bench, "run_task", return_value={"correct": True, "seconds": 1.0, "cost": 0.0}) as run_task:
+            bench.run_model("paid", [TASKS["missing_file"]], _config(), 1.0, tmp_path)
+        folder = run_task.call_args.args[1]
+        assert folder.is_dir()
+        assert "missing" not in folder.name and folder.parent == tmp_path
 
     def test_no_task_starts_once_budget_is_spent(self, tmp_path):
         with patch.object(bench, "run_task") as run_task:

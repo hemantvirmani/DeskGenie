@@ -138,10 +138,12 @@ def run_task(task: Task, folder: Path, model_id: str) -> dict:
     counter = _CostCounter()
     token = _cost_counter.set(counter)
     try:
-        with track_session(f"Benchmark_{task.name}", {"model": model_id}):
+        with track_session(f"Benchmark_{task.name}", {"model": model_id}, question) as span:
             start = time.time()
             answer = agent(question)
             seconds = time.time() - start
+            if span:
+                span.update(output=answer)
     finally:
         _cost_counter.reset(token)
     try:
@@ -177,8 +179,7 @@ def run_model(llm_name: str, tasks: List[Task], config: dict, budget: float,
             if sum(r["cost"] for r in results) >= budget:
                 print(S.SKIPPED_BUDGET.format(model=llm_name, task=task.name))
                 return
-        folder = workdir / llm_name / task.name
-        folder.mkdir(parents=True)
+        folder = Path(tempfile.mkdtemp(prefix="files_", dir=workdir))  # models read paths, so give nothing away
         result = {"model": llm_name, **run_task(task, folder, model_id)}
         with lock:
             results.append(result)
@@ -239,7 +240,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     results: List[dict] = []
     start_dir = os.getcwd()
-    with tempfile.TemporaryDirectory(prefix="deskgenie_bench_", ignore_cleanup_errors=True) as tmp:
+    with tempfile.TemporaryDirectory(prefix="deskgenie_", ignore_cleanup_errors=True) as tmp:
         os.chdir(tmp)  # the agent's own files folder is created here, not in the project
         try:
             for name in args.models:
