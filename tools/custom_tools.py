@@ -796,6 +796,35 @@ def read_write_home_file(action: str, filename: str, content: str = "") -> str:
 
 
 @tool
+@track_tool_call("write_text_file")
+@log_tool_call(S.WRITE_TEXT_FILE_CALLED)
+def write_text_file(file_path: str, content: str, overwrite: bool = False) -> str:
+    """Write text to a file, such as .txt, .md, .csv or .json. Creates missing folders.
+
+    Args:
+        file_path (str): Full path to the file (e.g., 'C:/Users/me/Documents/notes.txt').
+        content (str): The exact text the file should contain.
+        overwrite (bool): Replace the file if it already exists. Set to True only if the user wants that.
+
+    Returns:
+        str: Confirmation with the path, or an error message.
+    """
+    path = os.path.expanduser(file_path)
+    if not os.path.isabs(path):
+        return TE.WRITE_FILE_FULL_PATH.format(path=file_path)
+    try:
+        if os.path.exists(path) and os.path.exists(get_config_path()) and os.path.samefile(path, get_config_path()):
+            return TE.WRITE_FILE_CONFIG
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w' if overwrite else 'x', encoding='utf-8') as f:
+            f.write(content)
+    except FileExistsError:
+        return TE.WRITE_FILE_EXISTS.format(path=path)
+    except Exception as e:
+        return TE.WRITE_FILE_FAILED.format(path=path, error=e)
+    return TR.FILE_WRITTEN.format(count=len(content), path=path)
+
+@tool
 @track_tool_call("download_file")
 @log_tool_call(S.DOWNLOAD_FILE_CALLED)
 def download_file(url: str, file_name: str) -> str:
@@ -853,6 +882,7 @@ def get_custom_tools_list() -> list:
         youtube_tool,
         get_webpage_content,
         read_file,
+        write_text_file,
         parse_audio_file,
         analyze_image,
         execute_python,

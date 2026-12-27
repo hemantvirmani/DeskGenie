@@ -91,6 +91,7 @@ class ToolStrings:
     # Files
     CALCULATE_CALLED = "Calculate"
     READ_FILE_CALLED = "Read File"
+    WRITE_TEXT_FILE_CALLED = "Write File"
     PARSE_AUDIO_CALLED = "Audio File"
     DOWNLOAD_FILE_CALLED = "Download File"
 

@@ -65,6 +65,12 @@ class ToolErrors:
     HOME_FILE_READ = "Error reading home file '{filename}': {error}"
     HOME_FILE_WRITE = "Error writing home file '{filename}': {error}"
 
+    # Write Text File
+    WRITE_FILE_FULL_PATH = "Error: file_path must be a full path, not '{path}'. Use get_directory or resolve_path to find the folder."
+    WRITE_FILE_EXISTS = "Error: {path} already exists and was not changed. Set overwrite=True only if the user wants it replaced."
+    WRITE_FILE_CONFIG = "Error: DeskGenie's own config.json cannot be changed."
+    WRITE_FILE_FAILED = "Error: Failed to write {path}. Reason: {error}"
+
     # Audio
     AUDIO_READ = "Error: Failed to read audio file. {data}"
     AUDIO_API = "Error: Could not request results from Google Web Speech API; {error}"

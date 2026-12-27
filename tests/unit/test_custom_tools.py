@@ -11,6 +11,7 @@ Covered:
   - wait_seconds               (clamping logic, valid value)
   - http_request               (bad JSON, unsupported method — no network)
   - read_write_home_file       (traversal guard, unknown action — no filesystem)
+  - write_text_file            (new file, overwrite, guards)
 
 Not covered here (require real LLM / network):
   websearch, wiki_search, arvix_search, youtube_tool, get_webpage_content,
@@ -602,6 +603,44 @@ class TestReadWriteHomeFile:
             read_back = read_write_home_file.invoke({"action": "read", "filename": ".deskgenie-unit"})
         assert "Written" in written
         assert read_back == "secret"
+
+
+class TestWriteTextFile:
+    def _write(self, path, content="text", **kwargs):
+        from tools.custom_tools import write_text_file
+        return write_text_file.invoke({"file_path": str(path), "content": content, **kwargs})
+
+    def test_creates_file_and_missing_folders(self, tmp_path):
+        path = tmp_path / "new" / "notes.txt"
+        assert str(path) in self._write(path, "café\nline 2")
+        assert path.read_text(encoding="utf-8") == "café\nline 2"
+
+    def test_existing_file_is_kept_unless_overwrite_is_set(self, tmp_path):
+        path = tmp_path / "notes.txt"
+        path.write_text("old")
+        assert self._write(path, "new").startswith("Error")
+        assert path.read_text() == "old"
+        assert not self._write(path, "new", overwrite=True).startswith("Error")
+        assert path.read_text() == "new"
+
+    def test_name_without_folder_is_rejected(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        assert "full path" in self._write("notes.txt")
+        assert list(tmp_path.iterdir()) == []
+
+    def test_own_config_is_never_changed(self, tmp_path):
+        path = tmp_path / "config.json"
+        path.write_text("{}")
+        with patch("tools.custom_tools.get_config_path", return_value=path):
+            assert self._write(path, "x", overwrite=True).startswith("Error")
+        assert path.read_text() == "{}"
+
+    def test_folder_as_path_is_an_error(self, tmp_path):
+        assert self._write(tmp_path, overwrite=True).startswith("Error")
+
+    def test_agent_has_the_tool(self):
+        from tools.custom_tools import get_custom_tools_list
+        assert "write_text_file" in [t.name for t in get_custom_tools_list()]
 
 
 class TestWebpageContent:

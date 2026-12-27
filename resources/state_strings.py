@@ -40,6 +40,9 @@ class ToolReturns:
     WIKI_RESULTS = "wiki_results"
     ARVIX_RESULTS = "arvix_results"
 
+    # Files
+    FILE_WRITTEN = "Wrote {count} characters to {path}"
+
 
 class DesktopToolReturns:
     """Success return strings for desktop tool operations."""
