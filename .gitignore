@@ -39,6 +39,7 @@ secrets.yaml
 secrets.yml
 
 # Output files
+benchmarks/results/
 Desktop_Agent_Output/
 output/
 temp/

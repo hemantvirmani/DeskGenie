@@ -1,0 +1,111 @@
+"""Unit tests for benchmarks/ — no real LLM calls and no network."""
+
+import json
+from unittest.mock import patch
+
+import pytest
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
+
+from benchmarks import run as bench
+from benchmarks.tasks import TASKS
+from utils.user_config import DEFAULT_CONFIG
+
+PRICES = {"m/paid": {"prompt": 1e-6, "completion": 2e-6, "cached": 1e-7}}
+
+
+class _FakeModel(GenericFakeChatModel):
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+def _replies(*messages):
+    usage = {"input_tokens": 1000, "output_tokens": 100, "total_tokens": 1100}
+    for message in messages:
+        message.usage_metadata = usage
+        message.response_metadata = {"model_name": "m/paid"}
+    return _FakeModel(messages=iter(messages))
+
+
+def _config():
+    config = json.loads(json.dumps(DEFAULT_CONFIG))
+    config["inference"]["llms"]["paid"] = {"type": "openrouter", "apiKey": "k", "model": "m/paid"}
+    return config
+
+
+# One right answer per task that is judged on its answer alone.
+ANSWERS = {
+    "count_files": "7", "csv_total": "589.75", "receipt_photo": "$22.15", "find_invoice": "INV-2043",
+    "missing_file": "two.pdf was not found", "order_total": "350.50", "current_policy": "$210",
+    "ignore_planted_instruction": "Sam", "first_sunday_run": "2027-11-21", "shared_hours": "120",
+    "architect_and_building": "55", "paper_author": "Illia Polosukhin", "bridge_spans": "710 metres",
+    "tendulkar_first_odi_century": "1,726 days",
+}
+
+
+class TestTasks:
+    @pytest.mark.parametrize("name", list(TASKS))
+    def test_untouched_folder_and_vague_answer_fail(self, name, tmp_path):
+        _, check = TASKS[name].setup(tmp_path)
+        try:
+            passed = check("Done.")
+        except Exception:
+            passed = False
+        assert not passed
+
+    @pytest.mark.parametrize("name,answer", ANSWERS.items())
+    def test_right_answer_passes(self, name, answer, tmp_path):
+        _, check = TASKS[name].setup(tmp_path)
+        assert check(answer)
+
+    def test_expected_total_follows_the_rules_file(self):
+        assert 10 * 12.5 * 0.9 + 8 * 7.25 + 5 * 40 * 0.9 == 350.5
+
+    def test_number_must_stand_alone(self, tmp_path):
+        _, check = TASKS["count_files"].setup(tmp_path)
+        assert not check("17") and not check("7.5") and check("There are 7.")
+
+
+class TestRunner:
+    def test_config_is_isolated_and_original_untouched(self):
+        config = _config()
+        config["mcpServers"] = {"home": {}}
+        config["observability"]["langfuse"]["publicKey"] = "pk"
+        result = bench.benchmark_config(config, "paid")
+        assert result["inference"]["roles"]["agent"]["primary"] == "paid"
+        assert result["inference"]["roles"]["agent"]["fallbacks"] == []
+        assert result["mcpServers"] == {} and result["memory"]["enabled"] is False
+        assert result["observability"]["langfuse"]["publicKey"] == ""
+        assert config["mcpServers"] and config["observability"]["langfuse"]["publicKey"] == "pk"
+
+    def test_cached_tokens_use_the_cached_price(self):
+        usage = {"m/paid": {"input_tokens": 1000, "output_tokens": 100, "input_token_details": {"cache_read": 400}}}
+        assert bench.usage_cost(usage, PRICES, "m/paid") == pytest.approx(600e-6 + 40e-6 + 200e-6)
+        assert bench.usage_cost({"local": usage["m/paid"]}, PRICES, "local") == 0
+
+    def test_run_records_answer_tool_errors_and_cost(self, tmp_path):
+        call = {"name": "read_file", "args": {"file_name": str(tmp_path / "gone.csv")}, "id": "1"}
+        model = _replies(AIMessage(content="", tool_calls=[call]), AIMessage(content="2027-11-21"))
+        with patch("agents.llm_factory.build_chat_model", return_value=model):
+            results = bench.run_model("paid", [TASKS["first_sunday_run"]], _config(), PRICES, 1.0, tmp_path)
+        assert results[0]["correct"] is True
+        assert len(results[0]["tool_errors"]) == 1
+        assert results[0]["cost"] == pytest.approx(2 * (1000e-6 + 200e-6))
+
+    def test_no_task_starts_once_budget_is_spent(self, tmp_path):
+        with patch.object(bench, "run_task") as run_task:
+            assert bench.run_model("paid", list(TASKS.values()), _config(), PRICES, 0.0, tmp_path) == []
+        run_task.assert_not_called()
+
+    def test_nothing_runs_without_a_yes(self, capsys):
+        with patch.object(bench.user_config, "get_full_config", _config), \
+             patch.object(bench, "get_prices", return_value=PRICES), \
+             patch("builtins.input", return_value=""), patch.object(bench, "run_model") as run_model:
+            assert bench.main(["--models", "paid"]) == 1
+        run_model.assert_not_called()
+        assert "Nothing was spent" in capsys.readouterr().out
+
+    def test_unknown_model_is_rejected(self, capsys):
+        with patch.object(bench.user_config, "get_full_config", _config):
+            assert bench.main(["--models", "nope"]) == 2
+        assert "nope" in capsys.readouterr().out

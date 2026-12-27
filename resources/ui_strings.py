@@ -167,3 +167,26 @@ class APIStrings:
     CHAT_COMPLETED_WITH_TIME = "Chat completed in {minutes}m {seconds}s"
     CHAT_FAILED = "Chat task failed: {error}"
 
+
+class BenchmarkStrings:
+    """Strings for the model benchmark (benchmarks/run.py)."""
+
+    DESCRIPTION = "Compare models from config.json on DeskGenie tasks. Spends OpenRouter credits."
+    HELP_MODELS = "Entries from inference.llms in config.json"
+    HELP_GROUP = "Run only this group of tasks"
+    HELP_TASKS = "Run only these tasks"
+    HELP_BUDGET = "Start no new tasks once this many dollars are spent (default: 1)"
+    HELP_LIST = "List the tasks and exit"
+    LIST_LINE = "{group:<10} {task}"
+    BAD_SELECTION = "Nothing to run. Unknown models: {unknown}. Pass --models with any of: {available}"
+    NO_PRICE = "OpenRouter lists no price for '{model}', so its cost cannot be capped. Check its model ID in config.json."
+    ESTIMATE = "{tasks} tasks on each of: {models}\nEstimated cost: about ${estimate:.2f} (stops starting tasks at ${budget:.2f})"
+    CONFIRM = "Spend this from your OpenRouter credits? [y/N] "
+    CANCELLED = "Cancelled. Nothing was spent."
+    PASS = "PASS"
+    FAIL = "FAIL"
+    TASK_DONE = "{mark}  {model:<14} {task:<28} {seconds:>5.1f}s"
+    SKIPPED_BUDGET = "SKIP  {model:<14} {task} (budget reached)"
+    TABLE_HEADER = "\nModel          Correct  Median time  Tool errors  Cost"
+    TABLE_ROW = "{model:<14} {score:>7}  {seconds:>10.1f}s  {errors:>11}  ${cost:.4f}"
+    SAVED = "\nAnswers saved to {path}"

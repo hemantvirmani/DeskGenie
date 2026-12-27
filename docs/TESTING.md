@@ -52,6 +52,23 @@ python -m pytest tests/unit tests/integration --cov=. --cov-report=html -q
 
 ---
 
+## Comparing models
+
+`benchmarks/` runs everyday, multi-step and web tasks through the real agent and tools, and reports correct answers, time, tool errors and cost per model. It calls real models and **spends OpenRouter credits**, so nothing runs it automatically.
+
+```bash
+# Compare entries from inference.llms in your config.json
+python -m benchmarks.run --models deepseek gemini-flash
+
+# One group, or named tasks (use --list to see them)
+python -m benchmarks.run --models deepseek --group everyday
+python -m benchmarks.run --models deepseek --tasks csv_total merge_pdfs
+```
+
+It shows an estimated cost and asks before starting. `--budget` (default $1) stops new tasks once that much is spent; tasks already running still finish. Memory, tracing, MCP servers and fallbacks are off during a run. Answers are saved in `benchmarks/results/`.
+
+Each task in `benchmarks/tasks.py` creates its own files and checks the result. Do not add questions from published benchmarks such as GAIA, whose terms forbid resharing them.
+
 ## Coverage omit list
 
 These files are excluded from coverage measurement in `.coveragerc`:
