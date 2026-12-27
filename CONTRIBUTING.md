@@ -106,10 +106,8 @@ We welcome pull requests! Here's how to contribute:
 5. **Set up environment variables**:
    ```bash
    export OPENROUTER_API_KEY="your_openrouter_api_key"
-   # Optional: Langfuse observability
-   export LANGFUSE_PUBLIC_KEY="pk-lf-..."
-   export LANGFUSE_SECRET_KEY="sk-lf-..."
    ```
+   Optional: to trace the agent's steps, see [Tracing](docs/CONFIGURATION.md#tracing).
 
 6. **Run the development servers**:
    

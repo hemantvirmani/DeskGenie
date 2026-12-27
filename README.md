@@ -70,6 +70,20 @@ cd frontend && npm run dev
 
 Both read from the same `%LOCALAPPDATA%\DeskGenie\config.json` — API keys, aliases, memory, and chat history are shared.
 
+### See what the agent did (Phoenix)
+
+[Phoenix](https://arize.com/phoenix/) is a free viewer that runs on your own PC and shows every model and tool call, with timings and tokens.
+
+```powershell
+# Install once (needs uv)
+uv tool install --python 3.12 arize-phoenix
+
+# Start before DeskGenie and keep the terminal open
+$env:PHOENIX_TELEMETRY_ENABLED="false"; phoenix serve
+```
+
+Set `observability.phoenix.endpoint` to `http://127.0.0.1:6006` in `config.json`, start DeskGenie, then open that address in a browser. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md#tracing) for details.
+
 ### Build the Windows exe
 
 ```bash
@@ -132,7 +146,7 @@ DeskGenie/
 | Doc | Contents |
 | --- | -------- |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Windows exe download, running modes, what you can ask, system dependencies, FAQ |
-| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | All `config.json` settings, memory config, folder aliases, MCP servers, scheduled tasks |
+| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | All `config.json` settings, memory config, tracing, folder aliases, MCP servers, scheduled tasks |
 | [docs/TESTING.md](docs/TESTING.md) | Test commands, coverage omit list, when tests run automatically |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | High-level architecture diagram and component descriptions |
 | [docs/MEMORY_ARCHITECTURE.md](docs/MEMORY_ARCHITECTURE.md) | Memory system design, data flow, guardrails |

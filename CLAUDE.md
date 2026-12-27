@@ -114,6 +114,7 @@ All user-facing settings live in `config.json` (platform config dir — Windows:
 - `inference` — `roles` (which LLM each job uses, with temperature and fallbacks) and `llms` (type, API key, model)
 - `mcpServers` — MCP server definitions (same schema as Claude Code `settings.json`)
 - `agent` — maxSteps, maxRetries, search result limits
+- `observability.phoenix` — address of a local Phoenix server for tracing (`utils/phoenix_tracking.py`)
 - `observability.langfuse` — Langfuse tracing keys
 - `logging.level` — Python log level (DEBUG/INFO/WARNING/ERROR)
 - `folder_aliases` — short names resolved in natural language commands
