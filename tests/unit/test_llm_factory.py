@@ -134,6 +134,60 @@ class TestBuildChatModel:
         assert MockGoogle.call_args.kwargs["max_tokens"] == 99
 
 
+class TestOpenRouter:
+    CFG = {"type": "openrouter", "apiKey": "or-key", "model": "google/gemini-3.8-flash"}
+
+    def test_builds_client(self):
+        from agents.llm_factory import build_chat_model
+        with _patch_model_config(self.CFG), _patch_inference_config(timeout=300):
+            llm = build_chat_model("gemini-flash", temperature=0.2, max_tokens=50)
+        assert llm.model_name == "google/gemini-3.8-flash"
+        assert llm.openrouter_api_key.get_secret_value() == "or-key"
+        assert llm.request_timeout == 300_000  # milliseconds
+        assert llm.temperature == 0.2
+        assert llm.max_tokens == 50
+
+    def test_key_falls_back_to_environment(self, monkeypatch):
+        from agents.llm_factory import build_chat_model
+        monkeypatch.setenv("OPENROUTER_API_KEY", "env-key")
+        with _patch_model_config({**self.CFG, "apiKey": ""}), _patch_inference_config():
+            llm = build_chat_model("gemini-flash")
+        assert llm.openrouter_api_key.get_secret_value() == "env-key"
+
+    def test_missing_key_says_where_to_set_it(self, monkeypatch):
+        from agents.llm_factory import build_chat_model
+        monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+        with _patch_model_config({**self.CFG, "apiKey": ""}), _patch_inference_config():
+            with pytest.raises(ValueError, match=r"inference\.llms\.gemini-flash\.apiKey"):
+                build_chat_model("gemini-flash")
+
+    def test_sdk_does_not_retry_on_its_own(self):
+        import httpx
+        from agents.llm_factory import build_chat_model
+        requests = []
+
+        def respond(request):
+            requests.append(request)
+            return httpx.Response(503, json={"error": {"code": 503, "message": "down"}})
+
+        real_client = httpx.Client
+        with _patch_model_config(self.CFG), _patch_inference_config(), \
+             patch("httpx.Client", lambda **kw: real_client(transport=httpx.MockTransport(respond), **kw)):
+            llm = build_chat_model("gemini-flash")
+        with pytest.raises(Exception, match="down"):
+            llm.invoke("hi")
+        assert len(requests) == 1
+
+    def test_reasoning_is_sent_back_after_a_tool_call(self):
+        """Gemini 3+ can reject the next turn if its reasoning_details are dropped."""
+        from langchain_core.messages import AIMessage
+        from langchain_openrouter.chat_models import _convert_message_to_dict
+        details = [{"type": "reasoning.encrypted", "data": "sig"}]
+        message = AIMessage(content="", additional_kwargs={"reasoning_details": details},
+                            tool_calls=[{"name": "t", "args": {}, "id": "1"}])
+        assert _convert_message_to_dict(message)["reasoning_details"] == details
+
+
 # ---------------------------------------------------------------------------
 # build_for_role() — reads temperature from role config
 # ---------------------------------------------------------------------------

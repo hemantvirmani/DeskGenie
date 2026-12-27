@@ -27,6 +27,7 @@ class ModelProviders:
     OLLAMA = "ollama"
     ANTHROPIC = "anthropic"
     OPENAI_COMPATIBLE = "openai-compatible"
+    OPENROUTER = "openrouter"
 
 class AgentReturns:
     """Non-error return strings for agent operations."""

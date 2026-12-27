@@ -2,7 +2,7 @@
 # Run from the project root:  pyinstaller windows/desktop.spec --clean
 
 import os
-from PyInstaller.utils.hooks import copy_metadata
+from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 block_cipher = None
 project_root = os.path.abspath(os.path.join(SPECPATH, '..'))
@@ -18,6 +18,8 @@ _metadata_packages = [
     'langchain_anthropic',
     'langchain_ollama',
     'langchain_huggingface',
+    'langchain_openrouter',
+    'openrouter',
     'fastapi',
     'uvicorn',
     'pywebview',
@@ -78,6 +80,8 @@ a = Analysis(
         'langchain_anthropic',
         'langchain_ollama',
         'langchain_huggingface',
+        'langchain_openrouter',
+        *collect_submodules('openrouter'),  # the SDK imports its modules lazily
         # Google GenAI
         'google.genai',
         'google.genai.types',

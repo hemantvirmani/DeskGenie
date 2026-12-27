@@ -7,12 +7,14 @@ config and instantiates the correct LangChain class based on the provider
 type declared in that LLM's config block.
 """
 
+import os
 from typing import Any, Dict, List, Optional, Tuple
 
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_anthropic import ChatAnthropic
 from langchain_ollama import ChatOllama
 from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
+from langchain_openrouter import ChatOpenRouter
 
 from resources.state_strings import ModelProviders as MP
 from resources.log_strings import LLMFactoryMessages as FM
@@ -44,6 +46,22 @@ def build_chat_model(
     timeout: int = get_inference_config().get("callTimeout", 300)
     ptype: str = cfg.get("type", "")
     limit: Dict[str, int] = {"max_tokens": max_tokens} if max_tokens else {}
+
+    if ptype == MP.OPENROUTER:
+        api_key = cfg.get("apiKey") or os.environ.get("OPENROUTER_API_KEY")
+        if not api_key:
+            raise ValueError(FM.OPENROUTER_KEY_MISSING.format(name=llm_name))
+        return ChatOpenRouter(
+            model=cfg["model"],
+            api_key=api_key,
+            temperature=temperature,
+            timeout=timeout * 1000,  # milliseconds, unlike the other clients
+            # The agent loop does the retrying. max_retries=0 alone would leave the
+            # SDK on its own default, which retries 5xx errors for up to an hour.
+            max_retries=0,
+            model_kwargs={"retries": None},
+            **limit,
+        )
 
     if ptype == MP.GOOGLE:
         thinking: Dict[str, int] = {"thinking_budget": 0} if disable_thinking else {}
