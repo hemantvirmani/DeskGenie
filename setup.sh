@@ -136,25 +136,25 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Google API key
+# 6. OpenRouter API key
 # ---------------------------------------------------------------------------
-print_step "Google API Key"
+print_step "OpenRouter API Key"
 
 ENV_FILE=".env"
 
-if [ -f "$ENV_FILE" ] && grep -q "GOOGLE_API_KEY" "$ENV_FILE" 2>/dev/null; then
-  print_warn ".env already contains GOOGLE_API_KEY — skipping."
+if [ -f "$ENV_FILE" ] && grep -q "OPENROUTER_API_KEY" "$ENV_FILE" 2>/dev/null; then
+  print_warn ".env already contains OPENROUTER_API_KEY — skipping."
 else
   echo ""
-  echo "  DeskGenie requires a Google API key (Gemini) to function."
-  echo "  Get one free at: https://aistudio.google.com/app/apikey"
+  echo "  DeskGenie requires an OpenRouter API key to function."
+  echo "  Get one at: https://openrouter.ai/keys"
   echo ""
-  read -r -p "  Enter your Google API key (or press Enter to skip): " API_KEY
+  read -r -p "  Enter your OpenRouter API key (or press Enter to skip): " API_KEY
   if [ -n "$API_KEY" ]; then
-    echo "GOOGLE_API_KEY=$API_KEY" >> "$ENV_FILE"
+    echo "OPENROUTER_API_KEY=$API_KEY" >> "$ENV_FILE"
     print_ok "Key saved to .env"
   else
-    print_warn "Skipped. Remember to set GOOGLE_API_KEY before running the app."
+    print_warn "Skipped. Remember to set OPENROUTER_API_KEY before running the app."
   fi
 fi
 

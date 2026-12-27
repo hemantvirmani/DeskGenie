@@ -61,9 +61,9 @@
     "llms": {
 
       "gemini-flash": {
-        "$comment": "Gemini 3.8 Flash — fast, cost-efficient. Get key at https://openrouter.ai/keys",
+        "$comment": "Gemini 3.8 Flash — fast, cost-efficient. Get key at https://openrouter.ai/keys, or leave apiKey empty to use OPENROUTER_API_KEY.",
         "type": "openrouter",
-        "apiKey": "YOUR_OPENROUTER_API_KEY_HERE",
+        "apiKey": "",
         "model": "google/gemini-3.8-flash",
         "maxOutputTokens": 8192,
         "$comment_maxOutputTokens": "Max tokens for vision and advisor calls, including the model's hidden reasoning. Too low gives empty answers."
@@ -72,14 +72,14 @@
       "gemini-pro": {
         "$comment": "Gemini 3.1 Pro — more capable, used for advisor role.",
         "type": "openrouter",
-        "apiKey": "YOUR_OPENROUTER_API_KEY_HERE",
+        "apiKey": "",
         "model": "google/gemini-3.1-pro-preview"
       },
 
       "claude": {
         "$comment": "Claude Sonnet, through the same OpenRouter key.",
         "type": "openrouter",
-        "apiKey": "YOUR_OPENROUTER_API_KEY_HERE",
+        "apiKey": "",
         "model": "anthropic/claude-sonnet-4.6"
       },
 
