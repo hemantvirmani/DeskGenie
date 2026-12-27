@@ -27,7 +27,8 @@
       "'llms' is a dictionary of named LLM instances.",
       "  Keys are arbitrary names you choose (e.g. 'gemini-flash', 'my-local-llm').",
       "  Each entry must have 'type' and 'model'.",
-      "  Supported types: 'google' | 'anthropic' | 'ollama' | 'openai-compatible'",
+      "  Supported types: 'openrouter' | 'google' | 'anthropic' | 'ollama' | 'openai-compatible' | 'huggingface'",
+      "  'openrouter' reaches Gemini, Claude and others with one key. Model IDs: https://openrouter.ai/models",
       "",
       "Built-in roles: 'agent' (main loop), 'vision' (image/video tools), 'advisor' (hard reasoning)."
     ],
@@ -44,7 +45,7 @@
         "fallbacks": []
       },
       "vision": {
-        "$comment": "Used by image/video analysis tools. Must be a Google LLM.",
+        "$comment": "Used by image/video analysis tools. Must accept images. Questions about YouTube videos need a Gemini model.",
         "primary": "gemini-flash",
         "temperature": 0.0,
         "fallbacks": []
@@ -60,28 +61,26 @@
     "llms": {
 
       "gemini-flash": {
-        "$comment": "Google Gemini 2.5 Flash — fast, cost-efficient. Get key at https://aistudio.google.com",
-        "type": "google",
-        "apiKey": "YOUR_GOOGLE_API_KEY_HERE",
-        "model": "gemini-2.5-flash",
-        "visionTemperature": 0,
-        "$comment_visionTemperature": "Temperature used when this LLM is called by vision tools.",
-        "maxOutputTokens": 1024,
-        "$comment_maxOutputTokens": "Max tokens for vision/analysis calls."
+        "$comment": "Gemini 3.8 Flash — fast, cost-efficient. Get key at https://openrouter.ai/keys",
+        "type": "openrouter",
+        "apiKey": "YOUR_OPENROUTER_API_KEY_HERE",
+        "model": "google/gemini-3.8-flash",
+        "maxOutputTokens": 8192,
+        "$comment_maxOutputTokens": "Max tokens for vision and advisor calls, including the model's hidden reasoning. Too low gives empty answers."
       },
 
       "gemini-pro": {
-        "$comment": "Google Gemini 2.5 Pro — more capable, used for advisor role.",
-        "type": "google",
-        "apiKey": "YOUR_GOOGLE_API_KEY_HERE",
-        "model": "gemini-2.5-pro"
+        "$comment": "Gemini 3.1 Pro — more capable, used for advisor role.",
+        "type": "openrouter",
+        "apiKey": "YOUR_OPENROUTER_API_KEY_HERE",
+        "model": "google/gemini-3.1-pro-preview"
       },
 
       "claude": {
-        "$comment": "Anthropic Claude — get key at https://console.anthropic.com",
-        "type": "anthropic",
-        "apiKey": "YOUR_ANTHROPIC_API_KEY_HERE",
-        "model": "claude-sonnet-4-6"
+        "$comment": "Claude Sonnet, through the same OpenRouter key.",
+        "type": "openrouter",
+        "apiKey": "YOUR_OPENROUTER_API_KEY_HERE",
+        "model": "anthropic/claude-sonnet-4.6"
       },
 
       "local": {

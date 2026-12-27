@@ -53,19 +53,18 @@ DEFAULT_CONFIG: dict = {
 
         # Named LLM instances. Keys are arbitrary user-chosen names.
         # Each entry must have a "type" and a "model".
-        # Types: "google" | "anthropic" | "ollama" | "openai-compatible" | "huggingface"
+        # Types: "openrouter" | "google" | "anthropic" | "ollama" | "openai-compatible" | "huggingface"
         "llms": {
             "gemini-flash": {
-                "type": "google",
+                "type": "openrouter",
                 "apiKey": "",
-                "model": "gemini-2.5-flash",
-                "visionTemperature": 0,
-                "maxOutputTokens": 1024
+                "model": "google/gemini-3.8-flash",
+                "maxOutputTokens": 8192
             },
             "gemini-pro": {
-                "type": "google",
+                "type": "openrouter",
                 "apiKey": "",
-                "model": "gemini-2.5-pro"
+                "model": "google/gemini-3.1-pro-preview"
             }
         }
     },
