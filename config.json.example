@@ -39,10 +39,10 @@
     "roles": {
       "agent": {
         "$comment": "Drives the main reasoning loop.",
-        "primary": "gemini-flash",
+        "primary": "deepseek",
         "temperature": 0.0,
         "$comment_temperature": "0 = deterministic. Raise slightly (e.g. 0.2) only if you see repetitive reasoning loops.",
-        "fallbacks": []
+        "fallbacks": ["gemini-flash"]
       },
       "vision": {
         "$comment": "Used by image/video analysis tools. Must accept images. Questions about YouTube videos need a Gemini model.",
@@ -70,17 +70,17 @@
       },
 
       "gemini-pro": {
-        "$comment": "Gemini 3.1 Pro — more capable, used for advisor role.",
+        "$comment": "Gemini 4 Neon — more capable, used for advisor role.",
         "type": "openrouter",
         "apiKey": "",
-        "model": "google/gemini-3.1-pro-preview"
+        "model": "google/gemini-4-neon"
       },
 
-      "claude": {
-        "$comment": "Claude Sonnet, through the same OpenRouter key.",
+      "deepseek": {
+        "$comment": "DeepSeek V4.1 Flash — low cost, used for agent role.",
         "type": "openrouter",
         "apiKey": "",
-        "model": "anthropic/claude-sonnet-4.6"
+        "model": "deepseek/deepseek-v4.1-flash-1214"
       },
 
       "local": {
@@ -139,8 +139,8 @@
 
   "agent": {
     "$comment": "Agent behaviour tuning.",
-    "maxSteps": 100,
-    "$comment_maxSteps": "Maximum tool-call steps per question before the agent is forced to stop. Increase to 150+ for multi-question batch tasks (e.g. evaluation benchmarks).",
+    "maxSteps": 200,
+    "$comment_maxSteps": "Maximum tool-call steps per question before the agent is forced to stop. High enough for multi-question batch tasks (e.g. evaluation benchmarks).",
     "maxRetries": 3,
     "$comment_maxRetries": "Maximum LLM retry attempts on 504 / empty-response errors.",
     "search": {
@@ -189,7 +189,7 @@
     "$comment": "Memory configuration — short-term context + episodic store (ChromaDB).",
     "enabled": true,
     "$comment_enabled": "Master switch. Set false to disable all memory features instantly.",
-    "currentChatMaxMessages": 6,
+    "currentChatMaxMessages": 10,
     "$comment_currentChatMaxMessages": "Number of prior messages (user + assistant) from the current chat to inject as context. Must be even (pairs). Default 6 = last 3 Q&A pairs.",
     "episodic": {
       "$comment": "Episodic memory via ChromaDB (built-in ONNX embeddings — no API key, ~22 MB cached on first use).",
@@ -204,7 +204,7 @@
     "semantic": {
       "$comment": "Semantic memory: distilled user facts written to semantic_memory.md and injected into every prompt.",
       "enabled": true,
-      "distillationEveryN": 20,
+      "distillationEveryN": 5,
       "$comment_distillationEveryN": "Run distillation after every N indexed episodes. Interval-based distillation is configured in the scheduler section below."
     }
   },
