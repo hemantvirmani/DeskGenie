@@ -97,13 +97,15 @@ class TestRunner:
             assert bench.run_model("paid", list(TASKS.values()), _config(), PRICES, 0.0, tmp_path) == []
         run_task.assert_not_called()
 
-    def test_nothing_runs_without_a_yes(self, capsys):
+    def test_shows_estimate_and_starts_without_asking(self, capsys, tmp_path):
         with patch.object(bench.user_config, "get_full_config", _config), \
              patch.object(bench, "get_prices", return_value=PRICES), \
-             patch("builtins.input", return_value=""), patch.object(bench, "run_model") as run_model:
-            assert bench.main(["--models", "paid"]) == 1
-        run_model.assert_not_called()
-        assert "Nothing was spent" in capsys.readouterr().out
+             patch.object(bench, "RESULTS_DIR", tmp_path), \
+             patch("builtins.input", side_effect=AssertionError("asked for input")), \
+             patch.object(bench, "run_model", return_value=[]) as run_model:
+            assert bench.main(["--models", "paid"]) == 0
+        run_model.assert_called_once()
+        assert "Estimated cost" in capsys.readouterr().out
 
     def test_unknown_model_is_rejected(self, capsys):
         with patch.object(bench.user_config, "get_full_config", _config):

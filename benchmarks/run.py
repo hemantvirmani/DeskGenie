@@ -234,9 +234,6 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(S.NO_PRICE.format(model=name))
             return 2
     print(S.ESTIMATE.format(tasks=len(tasks), models=", ".join(args.models), estimate=estimate, budget=args.budget))
-    if input(S.CONFIRM).strip().lower() not in ("y", "yes"):
-        print(S.CANCELLED)
-        return 1
 
     results: List[dict] = []
     start_dir = os.getcwd()

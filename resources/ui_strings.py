@@ -181,8 +181,6 @@ class BenchmarkStrings:
     BAD_SELECTION = "Nothing to run. Unknown models: {unknown}. Pass --models with any of: {available}"
     NO_PRICE = "OpenRouter lists no price for '{model}', so its cost cannot be capped. Check its model ID in config.json."
     ESTIMATE = "{tasks} tasks on each of: {models}\nEstimated cost: about ${estimate:.2f} (stops starting tasks at ${budget:.2f})"
-    CONFIRM = "Spend this from your OpenRouter credits? [y/N] "
-    CANCELLED = "Cancelled. Nothing was spent."
     PASS = "PASS"
     FAIL = "FAIL"
     TASK_DONE = "{mark}  {model:<14} {task:<28} {seconds:>5.1f}s"
