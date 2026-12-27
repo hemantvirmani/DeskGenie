@@ -587,6 +587,16 @@ class TestHttpRequest:
         _, headers = self._get(headers_json='{"user-agent": "mine"}')
         assert dict(headers) == {"user-agent": "mine"}
 
+    def test_long_response_is_cut_with_a_note(self):
+        limit = config.MAX_WEB_RESPONSE_CHARS
+        result, _ = self._get("x" * limit + "END")
+        assert "END" not in result
+        assert str(limit + 3) in result
+
+    def test_response_at_the_limit_is_unchanged(self):
+        text = "x" * config.MAX_WEB_RESPONSE_CHARS
+        assert self._get(text)[0] == f"HTTP 200\n{text}"
+
 
 # ---------------------------------------------------------------------------
 # read_write_home_file — traversal guard and unknown action
@@ -692,11 +702,16 @@ class TestWebpageContent:
             result = get_webpage_content.invoke({"page_url": "https://example.test"})
         assert "offline" in result
 
-    def test_sends_user_agent(self):
+    def test_long_page_can_be_read_in_parts(self):
         from tools.custom_tools import get_webpage_content
-        response = MagicMock(headers={}, text="page")
+        limit = config.MAX_WEB_RESPONSE_CHARS
+        response = MagicMock(headers={}, text="a" * limit + "THE END")
         with patch("tools.custom_tools.requests.get", return_value=response) as get:
-            get_webpage_content.invoke({"page_url": "https://example.test"})
+            first = get_webpage_content.invoke({"page_url": "https://example.test"})
+            rest = get_webpage_content.invoke({"page_url": "https://example.test", "start": limit})
+        assert "THE END" not in first
+        assert f"start={limit}" in first
+        assert rest == "THE END"
         assert get.call_args.kwargs["headers"]["User-Agent"] == config.WEB_USER_AGENT
 
 

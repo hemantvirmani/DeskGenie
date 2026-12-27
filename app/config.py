@@ -29,6 +29,7 @@ SUBMIT_TIMEOUT = 60
 WEBPAGE_TIMEOUT = 30
 
 WEB_USER_AGENT = "DeskGenie/1.0"  # Some sites, such as Wikipedia, refuse requests without one
+MAX_WEB_RESPONSE_CHARS = 50_000  # Longer pages and API responses are cut to protect the prompt
 
 # Display Configuration
 QUESTION_PREVIEW_LENGTH = 200  # Characters to show in question preview

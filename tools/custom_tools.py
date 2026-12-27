@@ -335,11 +335,12 @@ def youtube_tool(youtube_url: str, question: str = "") -> str:
 @tool
 @track_tool_call("get_webpage_content")
 @log_tool_call(S.WEBPAGE_CONTENT_CALLED)
-def get_webpage_content(page_url: str) -> str:
-    """Load a web page and return it as markdown if possible.
+def get_webpage_content(page_url: str, start: int = 0) -> str:
+    """Load a web page and return it as markdown if possible. Long pages come in parts.
 
     Args:
         page_url (str): the URL of web page to get
+        start (int): character position to start from, to read the next part of a long page
 
     Returns:
         str: The content of the page(s).
@@ -363,7 +364,11 @@ def get_webpage_content(page_url: str) -> str:
             else:
                 # return the raw content
                 text = r.text
-        return text
+        start = max(start, 0)
+        end = start + config.MAX_WEB_RESPONSE_CHARS
+        if end < len(text):
+            return text[start:end] + TR.WEBPAGE_PART.format(start=start, end=end, total=len(text))
+        return text[start:]
     except Exception as e:
         return TE.WEBPAGE_FETCH.format(error=e)
 
@@ -751,6 +756,9 @@ def http_request(method: str, url: str, headers_json: str = "{}", body_json: str
             content = json.dumps(r.json(), ensure_ascii=False)
         except ValueError:
             content = r.text
+        if len(content) > config.MAX_WEB_RESPONSE_CHARS:
+            content = content[:config.MAX_WEB_RESPONSE_CHARS] + TR.HTTP_RESPONSE_CUT.format(
+                limit=config.MAX_WEB_RESPONSE_CHARS, total=len(content))
         return f"HTTP {r.status_code}\n{content}"
     except Exception as e:
         return TE.HTTP_REQUEST_FAILED.format(method=method, url=url, error=e)
