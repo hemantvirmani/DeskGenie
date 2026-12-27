@@ -74,6 +74,8 @@ class ToolErrors:
     # Image/Video Analysis
     LLM_EMPTY_RESPONSE = "The model returned no text (its output token limit may be too low)"
     IMAGE_READ = "Error: Failed to read image file. {image_data}"
+    IMAGE_NOT_FOUND = "File not found: {path}"
+    IMAGE_TYPE_UNSUPPORTED = "Only these image types are supported: {types}. Convert other image formats first."
 
 
 class DesktopToolErrors:

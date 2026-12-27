@@ -34,7 +34,7 @@ from pydub import AudioSegment
 from pypdf import PdfReader
 from io import BytesIO
 from markdownify import markdownify as md
-from typing import Optional, Union
+from typing import Optional, Tuple, Union
 
 # ============================================================================
 # Helper Functions (must be defined before tools that use them)
@@ -117,18 +117,28 @@ def _ask_role_llm(role: str, content: Union[str, list], system: Optional[str] = 
         raise ValueError(TE.LLM_EMPTY_RESPONSE)
     return text
 
+_IMAGE_MIME_TYPES = {
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'gif': 'image/gif',
+    'webp': 'image/webp',
+    'bmp': 'image/bmp'
+}
+
 def _get_mime_type(file_name: str) -> str:
     """Helper function to determine MIME type from file extension."""
     ext = file_name.lower().split('.')[-1]
-    mime_types = {
-        'png': 'image/png',
-        'jpg': 'image/jpeg',
-        'jpeg': 'image/jpeg',
-        'gif': 'image/gif',
-        'webp': 'image/webp',
-        'bmp': 'image/bmp'
-    }
-    return mime_types.get(ext, 'image/png')
+    return _IMAGE_MIME_TYPES.get(ext, 'image/png')
+
+def _read_image_at_path(path: str) -> Tuple[bool, Union[bytes, str]]:
+    """Read an image from a full path. Other file types are refused, since the content is sent to the vision LLM."""
+    if os.path.splitext(path)[1].lower().lstrip('.') not in _IMAGE_MIME_TYPES:
+        return False, TE.IMAGE_TYPE_UNSUPPORTED.format(types=", ".join(_IMAGE_MIME_TYPES))
+    if not os.path.isfile(path):
+        return False, TE.IMAGE_NOT_FOUND.format(path=path)
+    with open(path, 'rb') as f:
+        return True, f.read()
 
 # ============================================================================
 # Tools
@@ -460,15 +470,19 @@ def analyze_image(question: str, file_name: str) -> str:
 
     Args:
         question (str): The question you want answered about the image.
-        file_name (str): The name of the image file (e.g., 'image.png'). Do not include the 'files/' prefix.
+        file_name (str): Full path to the image (e.g., 'C:/Users/me/Pictures/photo.jpg'), or just the name
+            of an image in the 'files' folder (e.g., 'image.png', without the 'files/' prefix).
 
     Returns:
         str: The answer to the question based on the image analysis.
     """
 
     try:
-        # Get file content using helper function
-        success, image_data = _get_file_content(file_name, mode='binary')
+        path = os.path.expanduser(file_name)
+        if os.path.isabs(path):
+            success, image_data = _read_image_at_path(path)
+        else:
+            success, image_data = _get_file_content(file_name, mode='binary')
         if not success:
             return TE.IMAGE_READ.format(image_data=image_data)
 

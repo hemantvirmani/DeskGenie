@@ -727,6 +727,33 @@ class TestAnalyzeImage:
         assert image["mime_type"] == "image/png"
         assert text == {"type": "text", "text": "what?"}
 
+    def test_full_path_outside_files_folder(self, tmp_path):
+        from tools.custom_tools import analyze_image
+        photo = tmp_path / "my photo.JPG"
+        photo.write_bytes(b"photo-bytes")
+        with _fake_llm("a cat") as (_, llm):
+            result = analyze_image.invoke({"question": "what?", "file_name": str(photo)})
+        assert result == "a cat"
+        image = llm.invoke.call_args.args[0][0].content[0]
+        assert base64.b64decode(image["base64"]) == b"photo-bytes"
+        assert image["mime_type"] == "image/jpeg"
+
+    def test_missing_full_path_is_an_error(self, tmp_path):
+        from tools.custom_tools import analyze_image
+        with _fake_llm("unused") as (_, llm):
+            result = analyze_image.invoke({"question": "what?", "file_name": str(tmp_path / "gone.png")})
+        assert "File not found" in result
+        llm.invoke.assert_not_called()
+
+    @pytest.mark.parametrize("name", ["config.json", ".env", "photo.heic", "png"])
+    def test_full_path_to_other_file_type_is_never_sent(self, tmp_path, name):
+        from tools.custom_tools import analyze_image
+        (tmp_path / name).write_text("secret")
+        with _fake_llm("unused") as (_, llm):
+            result = analyze_image.invoke({"question": "what?", "file_name": str(tmp_path / name)})
+        assert "Only these image types" in result
+        llm.invoke.assert_not_called()
+
     def test_empty_answer_is_an_error(self):
         from tools.custom_tools import analyze_image
         with _fake_llm(""), patch("tools.custom_tools._get_file_content", return_value=(True, b"x")):
