@@ -101,6 +101,7 @@ class TestRunner:
         with patch.object(bench.user_config, "get_full_config", _config), \
              patch.object(bench, "get_prices", return_value=PRICES), \
              patch.object(bench, "RESULTS_DIR", tmp_path), \
+             patch.object(bench, "start_phoenix_tracing"), \
              patch("builtins.input", side_effect=AssertionError("asked for input")), \
              patch.object(bench, "run_model", return_value=[]) as run_model:
             assert bench.main(["--models", "paid"]) == 0

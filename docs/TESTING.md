@@ -65,7 +65,7 @@ python -m benchmarks.run --models deepseek --group everyday
 python -m benchmarks.run --models deepseek --tasks csv_total merge_pdfs
 ```
 
-It shows an estimated cost and starts right away. `--budget` (default $1) stops new tasks once that much is spent; tasks already running still finish. Memory, tracing, MCP servers and fallbacks are off during a run. Answers are saved in `benchmarks/results/`.
+It shows an estimated cost and starts right away. `--budget` (default $1) stops new tasks once that much is spent; tasks already running still finish. Memory, Langfuse, MCP servers and fallbacks are off during a run; Phoenix tracing stays on if it is set up in `config.json`. Answers are saved in `benchmarks/results/`.
 
 Each task in `benchmarks/tasks.py` creates its own files and checks the result. Do not add questions from published benchmarks such as GAIA, whose terms forbid resharing them.
 

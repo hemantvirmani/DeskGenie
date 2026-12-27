@@ -23,9 +23,11 @@ from unittest.mock import patch
 import requests
 
 from benchmarks.tasks import TASKS, Task
+from resources.log_strings import PhoenixMessages as PX
 from resources.state_strings import ModelProviders as MP
 from resources.ui_strings import BenchmarkStrings as S
 from utils import user_config
+from utils.phoenix_tracking import start_phoenix_tracing
 
 RESULTS_DIR = Path(__file__).parent / "results"
 PRICES_URL = "https://openrouter.ai/api/v1/models"
@@ -66,7 +68,7 @@ def benchmark_config(config: dict, llm_name: str) -> dict:
         llm_name: Entry in ``inference.llms`` that drives the agent.
 
     Returns:
-        Config with that model as the agent, and no fallbacks, MCP servers, memory or tracing.
+        Config with that model as the agent, and no fallbacks, MCP servers, memory or Langfuse tracing.
     """
     config = copy.deepcopy(config)
     config["inference"]["roles"]["agent"].update(primary=llm_name, fallbacks=[])
@@ -233,6 +235,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         elif llms[name].get("type") == MP.OPENROUTER:
             print(S.NO_PRICE.format(model=name))
             return 2
+    start_phoenix_tracing(PX.BENCHMARK_PROJECT)
     print(S.ESTIMATE.format(tasks=len(tasks), models=", ".join(args.models), estimate=estimate, budget=args.budget))
 
     results: List[dict] = []

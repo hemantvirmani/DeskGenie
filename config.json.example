@@ -158,6 +158,10 @@
       "host": "https://us.cloud.langfuse.com",
       "$comment_host": "Change to your self-hosted Langfuse URL if applicable.",
       "projectName": "Desktop-Agent"
+    },
+    "phoenix": {
+      "$comment": "Local tracing. Set to http://127.0.0.1:6006 and start Phoenix before DeskGenie. Empty = off.",
+      "endpoint": ""
     }
   },
   "logging": {
