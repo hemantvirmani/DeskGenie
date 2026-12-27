@@ -4,15 +4,13 @@
 
 1. Extract this zip anywhere on your PC
 2. Rename `config.json.example` to `config.json` and open it
-3. Set `llm.activeProvider` and add your API key for that provider (see table below)
+3. Under `inference.llms`, set `apiKey` to your OpenRouter key in each `openrouter` entry (see table below)
 4. Run `DeskGenie.exe`
 
 | Provider | Where to get a key |
 | -------- | ------------------ |
-| `google` (default) | [Google AI Studio](https://aistudio.google.com) — free tier available |
-| `anthropic` | [Anthropic Console](https://console.anthropic.com) |
+| `openrouter` (default) | [OpenRouter](https://openrouter.ai/keys) — one key for Gemini, Claude and others |
 | `ollama` | No key needed — run [Ollama](https://ollama.com) locally |
-| `huggingface` | [HuggingFace Settings](https://huggingface.co/settings/tokens) |
 
 > **Tip:** You can also place `config.json` at `%LOCALAPPDATA%\DeskGenie\config.json` to keep it separate from the app folder. If both exist, the `%LOCALAPPDATA%` one takes priority.
 

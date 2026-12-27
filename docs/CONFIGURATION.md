@@ -16,8 +16,8 @@ All settings live in `config.json`. The full schema with explanations is in `con
 
 | Setting | What it does |
 | ------- | ------------ |
-| `llm.activeProvider` | Which LLM drives the agent |
-| `llm.providers.*` | API keys and model names per provider |
+| `inference.roles` | Which LLM the agent, vision tools and advisor each use |
+| `inference.llms` | Provider (`openrouter` or `ollama`), API key and model for each LLM |
 | `agent.maxSteps` | Max tool calls per query (default: 25) |
 | `logging.level` | `DEBUG` / `INFO` / `WARNING` / `ERROR` |
 | `folder_aliases` | Short names you can use in chat |

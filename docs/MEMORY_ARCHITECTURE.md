@@ -131,7 +131,7 @@ User sends message in chat topic "PDF experiments"
 
 Distillation runs **asynchronously in a daemon thread** after the Nth query — it
 does not block the response. N is configurable (`memory.semantic.distillationEveryN`,
-default 5). The active LLM provider (whatever is set in `config.json → llm.activeProvider`)
+default 5). The active LLM provider (whatever is set in `config.json → inference.roles.agent`)
 runs the distillation call — no second API key required, no Google lock-in.
 
 ---

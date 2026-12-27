@@ -12,7 +12,7 @@ flowchart TB
         MainApp["Main Application"]
   end
  subgraph subGraph2["AI Agent Layer"]
-        Agent["AI Agent<br>LangGraph + Gemini LLM"]
+        Agent["AI Agent<br>LangGraph"]
         ToolRegistry["Tool Registry"]
   end
  subgraph subGraph3["Tools Layer"]
@@ -23,7 +23,7 @@ flowchart TB
         WebTools["Web Search & Research"]
   end
  subgraph subGraph4["External Services"]
-        Gemini["Google Gemini API"]
+        OpenRouter["OpenRouter API"]
         FFmpeg["FFmpeg Media Engine"]
         Tesseract["Tesseract OCR"]
         WebAPIs["Web APIs<br>Wikipedia, ArXiv, etc."]
@@ -38,7 +38,7 @@ flowchart TB
     CLI --> MainApp
     API --> MainApp
     MainApp --> Agent
-    Agent --> ToolRegistry & Gemini & DataFiles
+    Agent --> ToolRegistry & OpenRouter & DataFiles
     ToolRegistry --> PDFTools & ImageTools & FileTools & MediaTools & WebTools
     PDFTools --> FFmpeg & Tesseract & FileSystem & OutputDir
     MediaTools --> FFmpeg & FileSystem & OutputDir
@@ -58,7 +58,7 @@ flowchart TB
     style FileTools fill:#fce4ec,stroke:#880e4f
     style MediaTools fill:#fce4ec,stroke:#880e4f
     style WebTools fill:#fce4ec,stroke:#880e4f
-    style Gemini fill:#fff8e1,stroke:#f57f17
+    style OpenRouter fill:#fff8e1,stroke:#f57f17
     style FFmpeg fill:#fff8e1,stroke:#f57f17
     style Tesseract fill:#fff8e1,stroke:#f57f17
     style WebAPIs fill:#fff8e1,stroke:#f57f17

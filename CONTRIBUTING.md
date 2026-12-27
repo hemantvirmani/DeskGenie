@@ -105,7 +105,7 @@ We welcome pull requests! Here's how to contribute:
 
 5. **Set up environment variables**:
    ```bash
-   export GOOGLE_API_KEY="your_google_api_key"
+   export OPENROUTER_API_KEY="your_openrouter_api_key"
    # Optional: Langfuse observability
    export LANGFUSE_PUBLIC_KEY="pk-lf-..."
    export LANGFUSE_SECRET_KEY="sk-lf-..."
@@ -298,7 +298,6 @@ Looking for ideas? Here are some areas where we need help:
 
 ### AI & Agent
 - Improve natural language understanding
-- Add support for more LLM providers (OpenAI, Anthropic, etc.)
 - Implement multi-step task planning
 - Add memory/context management
 - Improve tool selection logic

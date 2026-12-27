@@ -131,7 +131,7 @@ Roles are independent, so changing one does not affect the others. Build every L
 
 ## LLM Configuration
 
-An `llms` entry has a `type`, `apiKey` and `model`. Types: `openrouter` (default), `google`, `anthropic`, `ollama`, `openai-compatible`, `huggingface`. For `openrouter`, the `OPENROUTER_API_KEY` environment variable is used when `apiKey` is empty. `maxOutputTokens` applies to the vision and advisor roles and includes the model's hidden reasoning.
+An `llms` entry has a `type`, `apiKey` and `model`. Types: `openrouter` (default) and `ollama` (local models). For `openrouter`, the `OPENROUTER_API_KEY` environment variable is used when `apiKey` is empty. `maxOutputTokens` applies to the vision and advisor roles and includes the model's hidden reasoning.
 
 Temperature defaults to `0` (deterministic). LLM call timeout: 300s. The agent loop retries transient errors (timeouts, rate limits, provider outages) 3 times with a 2s initial delay and 2× backoff, then tries the role's `fallbacks`. Other errors, such as a bad key or no credits, fail immediately.
 

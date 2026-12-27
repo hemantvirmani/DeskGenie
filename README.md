@@ -165,7 +165,7 @@ DeskGenie/
 - [x] Memory — semantic layer: distilled user facts injected into every prompt (Phase 3)
 - [x] Smoke tests for the desktop exe (CI) — basic import/startup check
 - [x] MCP server support (Home Assistant integrated)
-- [x] Multi-provider LLM support (Gemini, Claude, Ollama, HuggingFace)
+- [x] Multi-model LLM support (Gemini, Claude and others through OpenRouter, local models through Ollama)
 - [x] Windows desktop app (exe)
 - [x] CI/CD with automatic GitHub Releases
 

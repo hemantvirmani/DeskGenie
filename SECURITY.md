@@ -70,14 +70,14 @@ DeskGenie performs file system operations. Keep in mind:
 
 ### API Key Security
 
-When using Google Gemini API:
+When using the OpenRouter API:
 
 - **Never share** your API key publicly
 - **Store keys** in environment variables only
 - **Rotate keys** regularly if exposed
 - **Use separate keys** for different environments
 - **Monitor usage** for suspicious activity
-- **Set usage limits** in Google Cloud Console
+- **Set usage limits** in your OpenRouter account
 
 ### Network Security
 
@@ -100,9 +100,9 @@ When using web search and research tools:
 
 ### API Usage
 
-- Google Gemini API calls require an API key
+- OpenRouter API calls require an API key
 - API key should be stored in environment variables
-- Usage is tracked by Google Cloud Platform
+- Usage is tracked by OpenRouter
 - Users should monitor their API usage
 
 ### Third-Party Dependencies
