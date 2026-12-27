@@ -11,7 +11,7 @@ from benchmarks import run as bench
 from benchmarks.tasks import TASKS
 from utils.user_config import DEFAULT_CONFIG
 
-PRICES = {"m/paid": {"prompt": 1e-6, "completion": 2e-6, "cached": 1e-7}}
+PRICES = {"m/paid": {"prompt": 1e-6, "completion": 2e-6}}
 
 
 class _FakeModel(GenericFakeChatModel):
@@ -20,10 +20,8 @@ class _FakeModel(GenericFakeChatModel):
 
 
 def _replies(*messages):
-    usage = {"input_tokens": 1000, "output_tokens": 100, "total_tokens": 1100}
     for message in messages:
-        message.usage_metadata = usage
-        message.response_metadata = {"model_name": "m/paid"}
+        message.response_metadata = {"cost": 0.002}
     return _FakeModel(messages=iter(messages))
 
 
@@ -76,23 +74,30 @@ class TestRunner:
         assert result["mcpServers"] == {} and result["memory"]["enabled"] is False
         assert config["mcpServers"]
 
-    def test_cached_tokens_use_the_cached_price(self):
-        usage = {"m/paid": {"input_tokens": 1000, "output_tokens": 100, "input_token_details": {"cache_read": 400}}}
-        assert bench.usage_cost(usage, PRICES, "m/paid") == pytest.approx(600e-6 + 40e-6 + 200e-6)
-        assert bench.usage_cost({"local": usage["m/paid"]}, PRICES, "local") == 0
-
     def test_run_records_answer_tool_errors_and_cost(self, tmp_path):
         call = {"name": "read_file", "args": {"file_name": str(tmp_path / "gone.csv")}, "id": "1"}
         model = _replies(AIMessage(content="", tool_calls=[call]), AIMessage(content="2027-11-21"))
         with patch("agents.llm_factory.build_chat_model", return_value=model):
-            results = bench.run_model("paid", [TASKS["first_sunday_run"]], _config(), PRICES, 1.0, tmp_path)
+            results = bench.run_model("paid", [TASKS["first_sunday_run"]], _config(), 1.0, tmp_path)
         assert results[0]["correct"] is True
         assert len(results[0]["tool_errors"]) == 1
-        assert results[0]["cost"] == pytest.approx(2 * (1000e-6 + 200e-6))
+        assert results[0]["cost"] == pytest.approx(2 * 0.002)
+
+    def test_cost_includes_models_called_by_tools_and_treats_no_cost_as_free(self, tmp_path):
+        call = {"name": "ask_advisor", "args": {"question": "stuck"}, "id": "1"}
+        agent = _replies(AIMessage(content="", tool_calls=[call]), AIMessage(content="2027-11-21"))
+        advisor = _replies(AIMessage(content="advice"))
+        free = AIMessage(content="2027-11-21")
+        with patch("agents.llm_factory.build_chat_model", side_effect=lambda name, *a, **k: agent if name == "paid" else advisor):
+            paid = bench.run_model("paid", [TASKS["first_sunday_run"]], _config(), 1.0, tmp_path / "a")
+        with patch("agents.llm_factory.build_chat_model", return_value=_FakeModel(messages=iter([free]))):
+            local = bench.run_model("paid", [TASKS["first_sunday_run"]], _config(), 1.0, tmp_path / "b")
+        assert paid[0]["cost"] == pytest.approx(3 * 0.002)
+        assert local[0]["cost"] == 0
 
     def test_no_task_starts_once_budget_is_spent(self, tmp_path):
         with patch.object(bench, "run_task") as run_task:
-            assert bench.run_model("paid", list(TASKS.values()), _config(), PRICES, 0.0, tmp_path) == []
+            assert bench.run_model("paid", list(TASKS.values()), _config(), 0.0, tmp_path) == []
         run_task.assert_not_called()
 
     def test_shows_estimate_and_starts_without_asking(self, capsys, tmp_path):

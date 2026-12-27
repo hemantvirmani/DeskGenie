@@ -15,12 +15,16 @@ import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from unittest.mock import patch
 
 import requests
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.outputs import LLMResult
+from langchain_core.tracers.context import register_configure_hook
 
 from benchmarks.tasks import TASKS, Task
 from resources.state_strings import ModelProviders as MP
@@ -58,6 +62,22 @@ class _RecordingGraph:
         return state
 
 
+class _CostCounter(BaseCallbackHandler):
+    """Collects what OpenRouter charged for each model call, including calls made inside tools."""
+
+    def __init__(self) -> None:
+        self.charges: List[float] = []
+
+    def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
+        """Record the charge. Local models report none and count as free."""
+        self.charges.append(response.generations[-1][-1].message.response_metadata.get("cost") or 0.0)
+
+
+# LangChain adds the counter set here to every model call made in the same context.
+_cost_counter: ContextVar[Optional[_CostCounter]] = ContextVar("benchmark_cost_counter", default=None)
+register_configure_hook(_cost_counter, inheritable=True)
+
+
 def benchmark_config(config: dict, llm_name: str) -> dict:
     """Return a copy of the user's config set up for one model.
 
@@ -77,10 +97,12 @@ def benchmark_config(config: dict, llm_name: str) -> dict:
 
 
 def get_prices() -> Dict[str, Dict[str, float]]:
-    """Fetch OpenRouter's prices per token.
+    """Fetch OpenRouter's advertised prices per token, used only for the estimate.
+
+    The real charge depends on which host OpenRouter picks for each call.
 
     Returns:
-        Dict of model ID to its ``prompt``, ``completion`` and ``cached`` price.
+        Dict of model ID to its ``prompt`` and ``completion`` price.
 
     Raises:
         requests.RequestException: If the price list cannot be fetched.
@@ -90,75 +112,55 @@ def get_prices() -> Dict[str, Dict[str, float]]:
     prices = {}
     for model in response.json()["data"]:
         p = model["pricing"]
-        price = {"prompt": float(p["prompt"]), "completion": float(p["completion"]),
-                 "cached": float(p.get("input_cache_read") or p["prompt"])}
+        price = {"prompt": float(p["prompt"]), "completion": float(p["completion"])}
         prices.setdefault(model.get("canonical_slug"), price)
         prices[model["id"]] = price
     return prices
 
 
-def usage_cost(usage: Dict[str, dict], prices: Dict[str, Dict[str, float]], default_model: str) -> float:
-    """Price the tokens used in one task.
-
-    Args:
-        usage: Token counts by model, from LangChain's usage callback.
-        prices: Result of ``get_prices``.
-        default_model: Model whose price is used if a reported name is not listed.
-
-    Returns:
-        Cost in US dollars. Models without a known price, such as local ones, count as free.
-    """
-    total = 0.0
-    for model, tokens in usage.items():
-        price = prices.get(model) or prices.get(default_model)
-        if price:
-            cached = (tokens.get("input_token_details") or {}).get("cache_read", 0) or 0
-            total += ((tokens["input_tokens"] - cached) * price["prompt"] + cached * price["cached"]
-                      + tokens["output_tokens"] * price["completion"])
-    return total
-
-
-def run_task(task: Task, folder: Path, prices: Dict[str, Dict[str, float]], model_id: str) -> dict:
+def run_task(task: Task, folder: Path, model_id: str) -> dict:
     """Run one task through a new agent.
 
     Args:
         task: The task to run.
         folder: Empty folder for the task's files.
-        prices: Result of ``get_prices``.
-        model_id: Model ID of the agent, for pricing.
+        model_id: Model ID of the agent, shown in the trace.
 
     Returns:
         Dict with the outcome, answer, time, tool errors and cost.
     """
     from agents.langgraphagent import LangGraphAgent
-    from langchain_core.callbacks import get_usage_metadata_callback
     from utils.langfuse_tracking import track_session
 
     question, check = task.setup(folder)
     agent = LangGraphAgent(logger=_QuietLogger())
     agent.graph = _RecordingGraph(agent.graph)
-    with track_session(f"Benchmark_{task.name}", {"model": model_id}), get_usage_metadata_callback() as usage:
-        start = time.time()
-        answer = agent(question)
-        seconds = time.time() - start
+    counter = _CostCounter()
+    token = _cost_counter.set(counter)
+    try:
+        with track_session(f"Benchmark_{task.name}", {"model": model_id}):
+            start = time.time()
+            answer = agent(question)
+            seconds = time.time() - start
+    finally:
+        _cost_counter.reset(token)
     try:
         correct = bool(check(answer))
     except Exception:  # an expected output file is missing or unreadable
         correct = False
     return {"task": task.name, "group": task.group, "correct": correct, "seconds": round(seconds, 1),
             "tool_errors": [r[:200] for r in agent.graph.tool_results if _TOOL_ERROR.match(r)],
-            "cost": usage_cost(usage.usage_metadata, prices, model_id), "answer": answer}
+            "cost": sum(counter.charges), "answer": answer}
 
 
-def run_model(llm_name: str, tasks: List[Task], config: dict, prices: Dict[str, Dict[str, float]],
-              budget: float, workdir: Path) -> List[dict]:
+def run_model(llm_name: str, tasks: List[Task], config: dict, budget: float,
+              workdir: Path) -> List[dict]:
     """Run tasks in parallel on one model, starting no new task once the budget is spent.
 
     Args:
         llm_name: Entry in ``inference.llms``.
         tasks: Tasks to run.
         config: The user's full config.
-        prices: Result of ``get_prices``.
         budget: Dollars this model may spend.
         workdir: Folder that holds the task folders.
 
@@ -177,7 +179,7 @@ def run_model(llm_name: str, tasks: List[Task], config: dict, prices: Dict[str, 
                 return
         folder = workdir / llm_name / task.name
         folder.mkdir(parents=True)
-        result = {"model": llm_name, **run_task(task, folder, prices, model_id)}
+        result = {"model": llm_name, **run_task(task, folder, model_id)}
         with lock:
             results.append(result)
             print(S.TASK_DONE.format(mark=S.PASS if result["correct"] else S.FAIL, model=llm_name,
@@ -242,7 +244,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         try:
             for name in args.models:
                 spent = sum(r["cost"] for r in results)
-                results += run_model(name, tasks, config, prices, args.budget - spent, Path(tmp))
+                results += run_model(name, tasks, config, args.budget - spent, Path(tmp))
         finally:
             os.chdir(start_dir)
 

@@ -65,7 +65,7 @@ python -m benchmarks.run --models deepseek --group everyday
 python -m benchmarks.run --models deepseek --tasks csv_total merge_pdfs
 ```
 
-It shows an estimated cost and starts right away. `--budget` (default $1) stops new tasks once that much is spent; tasks already running still finish. Memory, MCP servers and fallbacks are off during a run. If [Langfuse](CONFIGURATION.md#tracing) is set up, each task is traced as `Benchmark_<task>`. Answers are saved in `benchmarks/results/`.
+It shows an estimated cost and starts right away. The estimate uses the price OpenRouter advertises, but the hosts it picks can charge several times more. The cost reported at the end, and the one `--budget` uses, is what OpenRouter charged. `--budget` (default $1) stops new tasks once that much is spent; tasks already running still finish. Memory, MCP servers and fallbacks are off during a run. If [Langfuse](CONFIGURATION.md#tracing) is set up, each task is traced as `Benchmark_<task>`. Answers are saved in `benchmarks/results/`.
 
 Each task in `benchmarks/tasks.py` creates its own files and checks the result. Do not add questions from published benchmarks such as GAIA, whose terms forbid resharing them.
 
