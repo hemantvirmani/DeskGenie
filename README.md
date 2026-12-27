@@ -6,7 +6,7 @@
 
 **DeskGenie** lets you control your desktop through plain English — rename files, manipulate PDFs, convert images, extract audio, search the web, and run Python code, all from a single chat interface.
 
-Under the hood: a LangGraph agent with multi-model support (Gemini, Claude and others through OpenRouter, plus Ollama), 25+ tools, and MCP server integration.
+Under the hood: a LangGraph agent with multi-model support (DeepSeek, Gemini and others through OpenRouter, plus Ollama), 25+ tools, and MCP server integration.
 
 > Started as a hobbyist project to learn agentic AI in practice. Now a tool I actually use daily and where I prototype ideas before writing about them.
 
@@ -96,8 +96,8 @@ git push origin v1.2.0
 
 | Role | Default model | Config key |
 | ---- | ------------- | ---------- |
-| Agent (reasoning + tools) | Gemini 3.8 Flash | `inference.roles.agent` |
-| Advisor (escalation for hard problems) | Gemini 3.1 Pro | `inference.roles.advisor` |
+| Agent (reasoning + tools) | DeepSeek V4.1 Flash (backup: Gemini 3.8 Flash) | `inference.roles.agent` |
+| Advisor (escalation for hard problems) | Gemini 4 Neon | `inference.roles.advisor` |
 | Vision (images, video, YouTube) | Gemini 3.8 Flash | `inference.roles.vision` |
 
 Models run through [OpenRouter](https://openrouter.ai) by default, so one API key covers all three roles. Each role can use a different model; YouTube questions need a Gemini model.

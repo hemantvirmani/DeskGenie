@@ -34,7 +34,7 @@ graph TB
     end
     
     subgraph "External Services"
-        OpenRouter[OpenRouter API<br/>Gemini, Claude, etc.]
+        OpenRouter[OpenRouter API<br/>DeepSeek, Gemini, etc.]
         FFmpeg[FFmpeg Media Engine]
         Tesseract[Tesseract OCR]
         WebAPIs[Web APIs<br/>Wikipedia, ArXiv, etc.]
@@ -105,7 +105,7 @@ graph TB
 - **Main Application**: Orchestrates the overall application flow and configuration
 
 ### AI Agent Layer
-- **AI Agent**: LangGraph-based agent using Gemini models through OpenRouter by default for natural language understanding and reasoning
+- **AI Agent**: LangGraph-based agent using DeepSeek through OpenRouter by default for natural language understanding and reasoning
 - **Tool Registry**: Manages and provides access to all available tools
 
 ### Tools Layer
@@ -116,7 +116,7 @@ graph TB
 - **Web Search & Research**: Web search, Wikipedia, ArXiv, YouTube analysis
 
 ### External Services
-- **OpenRouter API**: Default LLM provider, giving access to Gemini, Claude and other models with one key
+- **OpenRouter API**: Default LLM provider, giving access to DeepSeek, Gemini and other models with one key
 - **FFmpeg Media Engine**: Handles video and audio processing
 - **Tesseract OCR**: Optical character recognition for text extraction from images
 - **Web APIs**: External APIs for web search and knowledge retrieval

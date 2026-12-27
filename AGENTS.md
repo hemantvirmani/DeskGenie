@@ -55,7 +55,7 @@ Build frontend first (`npm run build`), then `python deskgenie.py --server` serv
 
 ## Architecture
 
-DeskGenie is a desktop AI assistant. The user sends natural language commands via a React UI or CLI. A LangGraph agent, using Gemini through OpenRouter by default, processes the request using 25+ tools (file ops, PDF, images, media, web search, HTTP requests, Python execution, classical ciphers), streaming logs back to the UI in real time.
+DeskGenie is a desktop AI assistant. The user sends natural language commands via a React UI or CLI. A LangGraph agent, using DeepSeek through OpenRouter by default, processes the request using 25+ tools (file ops, PDF, images, media, web search, HTTP requests, Python execution, classical ciphers), streaming logs back to the UI in real time.
 
 ```
 React UI / CLI
@@ -64,7 +64,7 @@ FastAPI (app/genie_api.py)  ←→  SSE log streaming
     ↓
 DeskGenieAgent (agents/agents.py)
     ↓
-LangGraphAgent (agents/langgraphagent.py)  ←  OpenRouter (Gemini, Claude, ...)
+LangGraphAgent (agents/langgraphagent.py)  ←  OpenRouter (DeepSeek, Gemini, ...)
     ↓
 Tools (tools/desktop_tools.py, tools/custom_tools.py)
 ```

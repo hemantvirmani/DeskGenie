@@ -46,7 +46,7 @@ DEFAULT_CONFIG: dict = {
         # "fallbacks" is an ordered list of fallback LLM names tried when
         # the primary exhausts all retries. Omit or leave empty for no fallback.
         "roles": {
-            "agent":   {"primary": "gemini-flash", "temperature": 0.0, "fallbacks": []},
+            "agent":   {"primary": "deepseek",     "temperature": 0.0, "fallbacks": ["gemini-flash"]},
             "vision":  {"primary": "gemini-flash", "temperature": 0.0, "fallbacks": []},
             "advisor": {"primary": "gemini-pro",   "temperature": 0.0, "fallbacks": []}
         },
@@ -64,7 +64,12 @@ DEFAULT_CONFIG: dict = {
             "gemini-pro": {
                 "type": "openrouter",
                 "apiKey": "",
-                "model": "google/gemini-3.1-pro-preview"
+                "model": "google/gemini-4-neon"
+            },
+            "deepseek": {
+                "type": "openrouter",
+                "apiKey": "",
+                "model": "deepseek/deepseek-v4.1-flash-1214"
             }
         }
     },
