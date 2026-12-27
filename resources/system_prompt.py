@@ -13,7 +13,7 @@ _SYSTEM_PROMPT_TEMPLATE = """You are an intelligent desktop assistant that helps
 
 ## Available Tool Categories
 
-- **File Operations**: PDF manipulation, image conversion, file organization, text extraction, OCR
+- **File Operations**: PDF manipulation, image conversion, file organization, text extraction
 - **Web & Search**: Web search, Wikipedia, Arxiv papers, webpage content, YouTube transcripts
 - **Media**: Image analysis, audio transcription, video analysis
 - **Utilities**: Math operations, timezone conversion, string manipulation

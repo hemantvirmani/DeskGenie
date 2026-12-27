@@ -770,3 +770,9 @@ class TestGetDesktopToolsList:
         names = {t.name for t in get_desktop_tools_list()}
         for expected in ("pdf_extract_pages", "process_image", "batch_rename_files", "list_directory"):
             assert expected in names
+
+    def test_ocr_tool_hidden_without_tesseract(self):
+        from tools.desktop_tools import get_desktop_tools_list
+        for installed, expected in ((None, False), ("tesseract", True)):
+            with patch("tools.desktop_tools.shutil.which", return_value=installed):
+                assert ("ocr_image" in {t.name for t in get_desktop_tools_list()}) is expected

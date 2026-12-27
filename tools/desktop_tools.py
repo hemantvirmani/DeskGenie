@@ -16,6 +16,7 @@ This module performs file system operations that can MODIFY or DELETE files.
 This is a hobbyist open-source project for educational purposes.
 """
 
+import shutil
 from typing import Optional
 from langchain_core.tools import tool
 from utils.langfuse_tracking import track_tool_call
@@ -574,7 +575,8 @@ def get_desktop_tools_list() -> list:
         # Document Tools
         word_to_pdf,
         extract_text_from_pdf,
-        ocr_image,
+        # Hidden unless Tesseract is installed; analyze_image also reads text in images
+        *([ocr_image] if shutil.which("tesseract") else []),
 
         # Media Tools
         video_to_audio,
