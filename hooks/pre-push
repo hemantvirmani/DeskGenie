@@ -4,8 +4,12 @@
 
 set -e
 
-# Locate Python — prefer venv, fall back to system
-if [ -f "venv/Scripts/python.exe" ]; then
+# Locate Python — prefer .venv, then venv (created by setup.sh), fall back to system
+if [ -f ".venv/Scripts/python.exe" ]; then
+  PYTHON=".venv/Scripts/python.exe"
+elif [ -f ".venv/bin/python" ]; then
+  PYTHON=".venv/bin/python"
+elif [ -f "venv/Scripts/python.exe" ]; then
   PYTHON="venv/Scripts/python.exe"
 elif [ -f "venv/bin/python" ]; then
   PYTHON="venv/bin/python"

@@ -564,8 +564,8 @@ class TestMediaTools:
 
 class TestPdfToImages:
     def test_converts_to_png(self, tmp):
-        import fitz
-        doc = fitz.open()
+        import pymupdf
+        doc = pymupdf.open()
         doc.new_page(width=72, height=72)
         pdf_path = tmp / "src.pdf"
         doc.save(str(pdf_path))

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Optional
 
 # PDF handling
-import fitz  # PyMuPDF
+import pymupdf
 from pypdf import PdfReader, PdfWriter
 
 # Image handling
@@ -173,11 +173,11 @@ def pdf_to_images(input_pdf: str, output_dir: str, image_format: str = "png", dp
     """
     try:
         os.makedirs(output_dir, exist_ok=True)
-        doc = fitz.open(input_pdf)
+        doc = pymupdf.open(input_pdf)
         base_name = Path(input_pdf).stem
         created_files = []
         zoom = dpi / 72
-        matrix = fitz.Matrix(zoom, zoom)
+        matrix = pymupdf.Matrix(zoom, zoom)
         for i, page in enumerate(doc):
             pix = page.get_pixmap(matrix=matrix)
             output_path = os.path.join(output_dir, f"{base_name}_page{i + 1}.{image_format}")
@@ -547,7 +547,7 @@ def extract_text_from_pdf(input_pdf: str, output_txt: Optional[str] = None) -> s
         str: Extracted text or success message if saved to file
     """
     try:
-        doc = fitz.open(input_pdf)
+        doc = pymupdf.open(input_pdf)
         text = ""
         for page in doc:
             text += page.get_text() + "\n\n"
