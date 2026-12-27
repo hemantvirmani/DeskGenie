@@ -72,6 +72,8 @@ a = Analysis(
         'starlette.routing',
         'starlette.middleware',
         'starlette.responses',
+        # pandas loads this only when it opens an .xlsx file
+        'openpyxl',
         # LangChain providers
         'langchain_ollama',
         'langchain_openrouter',
