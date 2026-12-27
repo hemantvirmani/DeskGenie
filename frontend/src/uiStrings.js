@@ -13,7 +13,7 @@ export const UIStrings = {
   LOGS_SUBTITLE: "Pondering and Ruminating...",
   CLEAR_LOGS: "Clear",
   CLEAR_LOGS_TOOLTIP: "Clear logs",
-  LOGS_PLACEHOLDER: "Logs will appear here when you chat or run benchmarks",
+  LOGS_PLACEHOLDER: "Logs will appear here when you chat",
 
   // ChatGroupList.jsx strings
   NEW_CHAT_BUTTON: "New Chat",

@@ -1,4 +1,4 @@
-# Python Coding Conventions for GAIA Benchmark Agent
+# Python Coding Conventions for DeskGenie
 
 ## Naming Conventions
 - Private methods and functions MUST start with underscore (_)
@@ -41,7 +41,7 @@ These functions should be public (no underscore):
 
 ## Code Structure
 - Prefer composition over inheritance
-- Use wrapper classes for extensibility (like MyGAIAAgents)
+- Use wrapper classes for extensibility (like DeskGenieAgent)
 - Keep functions focused on single responsibility
 - Extract complex logic into private helper methods
 - Classes should have clear, single responsibilities
@@ -93,7 +93,6 @@ These functions should be public (no underscore):
 - Explain both what changed and why
 
 ## External Libraries
-- scorer.py is copied from official GAIA - do NOT modify function names
 - Prefer using existing utilities over creating new ones
 - Document external dependencies clearly
 

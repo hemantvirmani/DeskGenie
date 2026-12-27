@@ -43,7 +43,6 @@ graph TB
     subgraph "Storage"
         FileSystem[Local File System]
         OutputDir[Output Directory]
-        DataFiles[Questions & Metadata]
     end
     
     User --> WebUI
@@ -71,7 +70,6 @@ graph TB
     ImageTools --> OutputDir
     FileTools --> OutputDir
     MediaTools --> OutputDir
-    Agent --> DataFiles
     
     style User fill:#e1f5fe,stroke:#01579b
     style WebUI fill:#f3e5f5,stroke:#4a148c
@@ -91,7 +89,6 @@ graph TB
     style WebAPIs fill:#fff8e1,stroke:#f57f17
     style FileSystem fill:#f1f8e9,stroke:#33691e
     style OutputDir fill:#f1f8e9,stroke:#33691e
-    style DataFiles fill:#f1f8e9,stroke:#33691e
 ```
 
 ## Component Descriptions
@@ -124,7 +121,6 @@ graph TB
 ### Storage
 - **Local File System**: Direct access to user's files and directories
 - **Output Directory**: Default location for generated files
-- **Questions & Metadata**: Benchmark questions and execution metadata
 
 ## Data Flow
 

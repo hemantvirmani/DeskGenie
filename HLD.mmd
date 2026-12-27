@@ -31,14 +31,13 @@ flowchart TB
  subgraph Storage["Storage"]
         FileSystem["Local File System"]
         OutputDir["Output Directory"]
-        DataFiles["Questions & Metadata"]
   end
     User["User"] --> WebUI & CLI
     WebUI --> API
     CLI --> MainApp
     API --> MainApp
     MainApp --> Agent
-    Agent --> ToolRegistry & OpenRouter & DataFiles
+    Agent --> ToolRegistry & OpenRouter
     ToolRegistry --> PDFTools & ImageTools & FileTools & MediaTools & WebTools
     PDFTools --> FFmpeg & Tesseract & FileSystem & OutputDir
     MediaTools --> FFmpeg & FileSystem & OutputDir
@@ -64,4 +63,3 @@ flowchart TB
     style WebAPIs fill:#fff8e1,stroke:#f57f17
     style FileSystem fill:#f1f8e9,stroke:#33691e
     style OutputDir fill:#f1f8e9,stroke:#33691e
-    style DataFiles fill:#f1f8e9,stroke:#33691e

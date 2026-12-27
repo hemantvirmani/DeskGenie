@@ -38,8 +38,6 @@ a = Analysis(
     datas=[
         # React frontend build (must run `npm run build` first)
         (os.path.join(project_root, 'frontend', 'dist'), 'frontend/dist'),
-        # Benchmark/data files
-        (os.path.join(project_root, 'files'), 'files'),
         # Sample config
         (os.path.join(project_root, 'config.json.example'), '.'),
         # App icon (loaded at runtime by windows/icon.py)
