@@ -21,6 +21,7 @@ DESKTOP_APP_PORT = 41955       # Preferred port for the desktop app (uncommon to
 AGENT_TIMEOUT_SECONDS = 180  # 3 minutes max per question
 
 FILES_DIR = "files"
+MAX_READ_FILE_BYTES = 200_000  # read_file puts the whole file in the prompt
 
 # API Timeouts (in seconds)
 FETCH_TIMEOUT = 15

@@ -656,6 +656,39 @@ class TestReadFile:
         assert "A" in result
         assert "1" in result
 
+    @pytest.mark.parametrize("name", ["sales data.csv", "sales.xlsx"])
+    def test_full_path_table(self, tmp_path, name):
+        import pandas as pd
+        from tools.custom_tools import read_file
+        path = tmp_path / name
+        df = pd.DataFrame({"region": ["West"], "amount": [120.5]})
+        df.to_csv(path, index=False) if name.endswith("csv") else df.to_excel(path, index=False)
+        result = read_file.invoke({"file_name": str(path)})
+        assert "West" in result and "120.5" in result
+
+    def test_full_path_text_is_read_as_utf8(self, tmp_path):
+        from tools.custom_tools import read_file
+        (tmp_path / "notes.txt").write_text("café – ok", encoding="utf-8")
+        assert read_file.invoke({"file_name": str(tmp_path / "notes.txt")}) == "café – ok"
+
+    def test_missing_full_path(self, tmp_path):
+        from tools.custom_tools import read_file
+        assert "File not found" in read_file.invoke({"file_name": str(tmp_path / "gone.csv")})
+
+    def test_large_file_is_not_put_in_the_prompt(self, tmp_path):
+        from tools.custom_tools import read_file
+        (tmp_path / "big.csv").write_text("a\n" + "1\n" * 200_000)
+        result = read_file.invoke({"file_name": str(tmp_path / "big.csv")})
+        assert "too large" in result and "execute_python" in result
+
+    def test_own_config_with_api_keys_is_refused(self, tmp_path):
+        from tools.custom_tools import read_file
+        cfg = tmp_path / "config.json"
+        cfg.write_text('{"apiKey": "secret"}')
+        with patch("tools.custom_tools.get_config_path", return_value=cfg):
+            result = read_file.invoke({"file_name": str(cfg)})
+        assert "secret" not in result and "cannot be read" in result
+
     def test_unsupported_file_type(self):
         from tools.custom_tools import read_file
         result = read_file.invoke({"file_name": "notes.docx"})

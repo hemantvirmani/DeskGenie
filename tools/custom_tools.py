@@ -17,6 +17,7 @@ from youtube_transcript_api import YouTubeTranscriptApi
 from pytube import extract
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool
+from utils.data_dir import get_config_path
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import log_tool_call, get_global_logger
 from utils.utils import extract_text_from_content
@@ -98,6 +99,21 @@ def _get_file_content(file_name: str, mode: str = 'binary'):
     else:
         return False, f"File not found: {file_path}"
 
+def _read_user_file(file_name: str, mode: str = 'binary') -> Tuple[bool, Union[bytes, str]]:
+    """Read a full path directly; any other name is looked up in the files folder."""
+    path = os.path.expanduser(file_name)
+    if not os.path.isabs(path):
+        return _get_file_content(file_name, mode)
+    if not os.path.isfile(path):
+        return False, TE.FILE_NOT_FOUND.format(path=path)
+    if os.path.exists(get_config_path()) and os.path.samefile(path, get_config_path()):
+        return False, TE.CONFIG_FILE_PRIVATE
+    if mode == 'binary':
+        with open(path, 'rb') as f:
+            return True, f.read()
+    with open(path, 'r', encoding='utf-8-sig', errors='replace') as f:
+        return True, f.read()
+
 def _ask_role_llm(role: str, content: Union[str, list], system: Optional[str] = None) -> str:
     """Send one message to a role's primary LLM, without tools, and return its text."""
     from agents.llm_factory import build_chat_model
@@ -135,10 +151,7 @@ def _read_image_at_path(path: str) -> Tuple[bool, Union[bytes, str]]:
     """Read an image from a full path. Other file types are refused, since the content is sent to the vision LLM."""
     if os.path.splitext(path)[1].lower().lstrip('.') not in _IMAGE_MIME_TYPES:
         return False, TE.IMAGE_TYPE_UNSUPPORTED.format(types=", ".join(_IMAGE_MIME_TYPES))
-    if not os.path.isfile(path):
-        return False, TE.IMAGE_NOT_FOUND.format(path=path)
-    with open(path, 'rb') as f:
-        return True, f.read()
+    return _read_user_file(path)
 
 # ============================================================================
 # Tools
@@ -357,21 +370,26 @@ def get_webpage_content(page_url: str) -> str:
 @log_tool_call(S.READ_FILE_CALLED)
 def read_file(file_name: str) -> str:
     """
-    Read a file from the files directory and return its content.
+    Read a data or text file and return its content.
     Supports Excel spreadsheets (.xlsx) returned as a Markdown table,
     and Python scripts (.py) returned as raw source code.
 
     Args:
-        file_name (str): The name of the file (e.g., 'data.xlsx', 'script.py'). Do not include the 'files/' prefix.
+        file_name (str): Full path to the file (e.g., 'C:/Users/me/Documents/sales.csv'), or just the name
+            of a file in the 'files' folder (e.g., 'data.xlsx', without the 'files/' prefix).
 
     Returns:
         str: The file content as text.
     """
     ext = os.path.splitext(file_name)[1].lower()
 
+    path = os.path.expanduser(file_name)
+    if os.path.isabs(path) and os.path.isfile(path) and os.path.getsize(path) > config.MAX_READ_FILE_BYTES:
+        return TE.FILE_TOO_LARGE.format(path=path, size_kb=os.path.getsize(path) // 1024, limit_kb=config.MAX_READ_FILE_BYTES // 1024)
+
     if ext == '.xlsx':
         try:
-            success, data = _get_file_content(file_name, mode='binary')
+            success, data = _read_user_file(file_name, mode='binary')
             if not success:
                 return TE.EXCEL_READ.format(data=data)
             df = pd.read_excel(BytesIO(data))
@@ -381,7 +399,7 @@ def read_file(file_name: str) -> str:
 
     elif ext == '.py':
         try:
-            success, data = _get_file_content(file_name, mode='text')
+            success, data = _read_user_file(file_name, mode='text')
             if not success:
                 return TE.PYTHON_READ.format(data=data)
             return data
@@ -390,7 +408,7 @@ def read_file(file_name: str) -> str:
 
     elif ext == '.csv':
         try:
-            success, data = _get_file_content(file_name, mode='binary')
+            success, data = _read_user_file(file_name, mode='binary')
             if not success:
                 return f"Error: Failed to read CSV file. {data}"
             df = pd.read_csv(BytesIO(data))
@@ -400,7 +418,7 @@ def read_file(file_name: str) -> str:
 
     elif ext in ('.txt', '.md'):
         try:
-            success, data = _get_file_content(file_name, mode='text')
+            success, data = _read_user_file(file_name, mode='text')
             if not success:
                 return f"Error: Failed to read text file. {data}"
             return data
@@ -409,7 +427,7 @@ def read_file(file_name: str) -> str:
 
     elif ext in ('.json', '.jsonl'):
         try:
-            success, data = _get_file_content(file_name, mode='text')
+            success, data = _read_user_file(file_name, mode='text')
             if not success:
                 return f"Error: Failed to read JSON file. {data}"
             return data

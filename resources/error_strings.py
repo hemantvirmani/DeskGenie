@@ -74,7 +74,9 @@ class ToolErrors:
     # Image/Video Analysis
     LLM_EMPTY_RESPONSE = "The model returned no text (its output token limit may be too low)"
     IMAGE_READ = "Error: Failed to read image file. {image_data}"
-    IMAGE_NOT_FOUND = "File not found: {path}"
+    FILE_NOT_FOUND = "File not found: {path}"
+    FILE_TOO_LARGE = "Error: {path} is too large to read whole ({size_kb} KB, limit {limit_kb} KB). Use execute_python to read or summarize only what you need."
+    CONFIG_FILE_PRIVATE = "DeskGenie's own config.json holds API keys and cannot be read."
     IMAGE_TYPE_UNSUPPORTED = "Only these image types are supported: {types}. Convert other image formats first."
 
 
