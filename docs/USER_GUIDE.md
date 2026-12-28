@@ -66,41 +66,51 @@ Check my Gmail for unread messages from John this week  (requires Gmail MCP)
 
 ---
 
-## What it can do
+## Features
 
 ### PDF
 - Extract, delete, merge, or split pages
 - Convert pages to images (PNG/JPG)
+- Extract text
 
 ### Images
 - Convert between formats: HEIC, PNG, JPG, WebP, BMP, GIF, TIFF
 - Resize, compress, batch convert
 - Combine images into a PDF
+- Answer questions about a photo or screenshot, including any text in it
 
 ### Files
 - Batch rename with patterns (`{n}`, `{date}`, etc.)
 - Organize a folder by file type, extension, or date
 - Find duplicate files
+- List what is in a folder
+- Read and write text files (.txt, .md, .csv, .json)
+
+Organizing and renaming never replace an existing file.
+
+### Data
+- Answer questions about Excel and CSV files
+- Run Python code for calculations and data tasks
 
 ### Documents
 - Word (.docx) to PDF
-- Extract text from PDF
-- OCR — extract text from images or scans
+- OCR — save the text of an image or scan to a file (needs Tesseract)
 
 ### Media
 - Extract audio from video
 - Compress video to a target size
 - Get media file info (duration, resolution, codec)
+- Transcribe MP3 recordings
 
 ### Web & Research
 - Web search (DuckDuckGo)
 - Wikipedia, ArXiv, YouTube
 - Fetch and read web pages
-- HTTP requests (GET/POST/PUT/DELETE)
+- Download files
+- HTTP requests (GET/POST/DELETE)
 
-### Utilities
-- Run Python code for calculations or data tasks
-- Classical cipher encryption/decryption
+### Scheduled tasks
+- Run a list of requests at set times, such as a morning briefing — see [Configuration](CONFIGURATION.md)
 
 ### MCP Servers
 

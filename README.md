@@ -28,7 +28,7 @@ Ask in plain English, and DeskGenie does the work on your computer.
 
 DeskGenie also remembers your preferences across chats, runs tasks on a schedule, and works with cloud or local models.
 
-See the [User Guide](docs/USER_GUIDE.md) for everything it can do.
+See the [full feature list](docs/USER_GUIDE.md#features) in the User Guide.
 
 ---
 
@@ -176,19 +176,16 @@ DeskGenie/
 - [ ] Open files, apps and links; read and write the clipboard
 - [ ] Reminders and desktop notifications
 - [ ] Email and calendar through MCP servers
-- [ ] Trim the tool list by merging overlapping tools and removing unused ones
+- [ ] Trim the tool list by merging overlapping tools
 
 **Assistant**
 
 - [ ] Show the results of scheduled tasks in the app
 - [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
+- [ ] Memory — incremental distillation output (partly done): instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
 - [ ] Multiple subagents (see the [plan](docs/MULTI_AGENT_PLAN.md))
 - [ ] Better evals — more benchmark tasks, with results tracked over time
-
-**Parked**
-
-- [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
 
 ---
 
