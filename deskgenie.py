@@ -45,6 +45,9 @@ if _base_dir not in sys.path:
 def _run_code(code: str) -> int:
     """Run code like ``python -c`` and return the exit code."""
     sys.argv = ['-c']
+    for stream in (sys.stdout, sys.stderr):
+        if stream:
+            stream.reconfigure(encoding='utf-8')
     try:
         exec(compile(code, '<string>', 'exec'), {'__name__': '__main__'})
         return 0

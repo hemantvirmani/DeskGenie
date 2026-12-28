@@ -547,7 +547,8 @@ def execute_python(code: str) -> str:
 
     Args:
         code (str): Valid Python 3 code. Use print() to produce output.
-                    Do not read/write files or make network calls from within the code.
+                    Pass encoding='utf-8' when opening text files.
+                    Do not make network calls from within the code.
 
     Returns:
         str: stdout from the code, or an error message if execution failed.
@@ -557,7 +558,10 @@ def execute_python(code: str) -> str:
         result = subprocess.run(
             [sys.executable, "-c", code],
             capture_output=True,
-            text=True,
+            # Windows' default encoding cannot print most languages or emoji. The exe sets its own output encoding.
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
         )
         if result.returncode == 0:

@@ -49,7 +49,7 @@ class TestPythonInExe:
 
     def _run(self, code):
         start = f"import sys; sys.frozen = True; sys._MEIPASS = '.'; sys.argv = ['x.exe', '-c', {code!r}]; import deskgenie"
-        return subprocess.run([sys.executable, "-c", start], capture_output=True, text=True, timeout=60)
+        return subprocess.run([sys.executable, "-c", start], capture_output=True, encoding="utf-8", timeout=60)
 
     def test_prints_output(self):
         result = self._run("def f(): return g()\ndef g(): return 42\nprint(f(), __name__)")
@@ -59,6 +59,9 @@ class TestPythonInExe:
         result = self._run("1/0")
         assert result.returncode == 1
         assert "ZeroDivisionError" in result.stderr
+
+    def test_output_is_utf8(self):
+        assert self._run("print('नमस्ते 🎉')").stdout.strip() == "नमस्ते 🎉"
 
     def test_exit_code_is_kept(self):
         assert self._run("import sys; sys.exit(3)").returncode == 3

@@ -307,6 +307,11 @@ class TestExecutePython:
         result = execute_python.invoke({"code": "print(2 + 2)"})
         assert result == "4"
 
+    def test_any_language_and_emoji(self):
+        text = "नमस्ते 🎉 café"
+        assert execute_python.invoke({"code": f"print({text!r})"}) == text
+        assert text in execute_python.invoke({"code": f"raise ValueError({text!r})"})
+
     def test_no_output_returns_no_output_marker(self):
         result = execute_python.invoke({"code": "x = 1"})
         assert result == "(no output)"
