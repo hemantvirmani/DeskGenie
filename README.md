@@ -129,12 +129,10 @@ DeskGenie/
 ├── app/                    # FastAPI backend
 ├── agents/                 # LangGraph agent
 ├── tools/
-│   ├── core/files.py       # File-ops logic (shared)
+│   ├── core/files.py       # File-ops logic
 │   ├── desktop_tools.py    # Agent tool definitions
 │   ├── custom_tools.py     # Web, search, Python execution
 │   └── mcp_tools.py        # MCP server loader
-├── mcp_servers/
-│   └── file_ops_server.py  # Standalone MCP server (optional)
 ├── windows/                # Windows native app (PyInstaller)
 ├── frontend/               # React + Tailwind UI
 ├── utils/

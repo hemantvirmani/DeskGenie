@@ -1,9 +1,7 @@
 """Pure file operation logic.
 
 No LangChain, no DeskGenie decorators, no resources/ imports.
-Consumed by:
-  - tools/desktop_tools.py  (LangChain @tool wrappers for DeskGenie agent)
-  - mcp/file_ops_server.py  (FastMCP server for external MCP clients)
+Used by tools/desktop_tools.py, which holds the @tool wrappers for the agent.
 """
 
 import fnmatch
@@ -820,33 +818,6 @@ def document_text(data: bytes, ext: str) -> str:
         return "\n".join(_word_lines(docx.Document(BytesIO(data)).element.body))
     with pymupdf.open(stream=data, filetype="pdf") as doc:
         return "\n\n".join(page.get_text() for page in doc)
-
-
-def extract_text_from_pdf(input_pdf: str, output_txt: Optional[str] = None) -> str:
-    """Extract all text from a PDF file.
-
-    Args:
-        input_pdf: Path to the PDF file
-        output_txt: Optional path to save extracted text (if not provided, returns text directly)
-
-    Returns:
-        str: Extracted text or success message if saved to file
-    """
-    try:
-        doc = pymupdf.open(input_pdf)
-        text = ""
-        for page in doc:
-            text += page.get_text() + "\n\n"
-        doc.close()
-        if output_txt:
-            with open(output_txt, 'w', encoding='utf-8') as f:
-                f.write(text)
-            return f"Successfully extracted text to '{output_txt}' ({len(text)} characters)"
-        if len(text) > 5000:
-            return text[:5000] + f"\n\n... (truncated, {len(text)} total characters)"
-        return text
-    except Exception as e:
-        return f"Error extracting text from PDF: {e}"
 
 
 def ocr_image(input_image: str, output_txt: Optional[str] = None, language: str = "eng") -> str:

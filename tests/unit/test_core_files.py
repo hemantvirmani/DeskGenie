@@ -155,26 +155,6 @@ class TestPdfSplit:
 
 
 # ---------------------------------------------------------------------------
-# extract_text_from_pdf
-# ---------------------------------------------------------------------------
-
-class TestExtractTextFromPdf:
-    def test_returns_string(self, tmp):
-        src = _make_pdf(tmp / "src.pdf", 1)
-        from tools.core.files import extract_text_from_pdf
-        result = extract_text_from_pdf(str(src))
-        assert isinstance(result, str)
-
-    def test_saves_to_file_when_output_given(self, tmp):
-        src = _make_pdf(tmp / "src.pdf", 1)
-        out = tmp / "text.txt"
-        from tools.core.files import extract_text_from_pdf
-        result = extract_text_from_pdf(str(src), str(out))
-        assert "Successfully" in result
-        assert out.exists()
-
-
-# ---------------------------------------------------------------------------
 # process_image
 # ---------------------------------------------------------------------------
 

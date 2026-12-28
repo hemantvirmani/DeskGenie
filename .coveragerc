@@ -9,7 +9,6 @@ omit =
     hooks/*
     windows/build.py
     windows/tray.py
-    mcp_servers/file_ops_server.py
     tools/mcp_tools.py
     deskgenie.py
     utils/memory/distiller.py

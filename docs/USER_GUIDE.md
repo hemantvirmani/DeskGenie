@@ -137,33 +137,8 @@ Type one of these in the chat:
 
 **MCP** (Model Context Protocol) is a standard way for AI apps to use other apps and services.
 
-### ➡️ Use other apps from DeskGenie
-
 - Works with **any MCP server**, including Home Assistant, Gmail and Google Drive.
 - Uses the **same format as Claude Code**: paste an `mcpServers` block into `config.json`.
-
-### ⬅️ Use DeskGenie's tools from other apps
-
-DeskGenie's **PDF, image and file tools** also run as a separate MCP server for Claude Desktop and other apps:
-
-```bash
-python mcp_servers/file_ops_server.py
-```
-
-Add this to the other app's MCP settings, such as Claude Desktop's `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "deskgenie-files": {
-      "command": "C:/path/to/DeskGenie/.venv/Scripts/python.exe",
-      "args": ["C:/path/to/DeskGenie/mcp_servers/file_ops_server.py"]
-    }
-  }
-}
-```
-
-> ⚠️ **Don't add this to DeskGenie's own `config.json`.** It already has these tools.
 
 ---
 
@@ -214,7 +189,3 @@ python deskgenie.py --server
 # Terminal 2
 cd frontend && npm run dev
 ```
-
-**Can I use DeskGenie's file tools from Claude Desktop?**
-
-Yes. See [Use DeskGenie's tools from other apps](#mcp).
