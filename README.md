@@ -12,6 +12,26 @@ Under the hood: a LangGraph agent with multi-model support (DeepSeek, Gemini and
 
 ---
 
+## Features
+
+Ask in plain English, and DeskGenie does the work on your computer.
+
+| | Try asking |
+| --- | --- |
+| 📄 **PDFs** | "Extract the last 3 pages of report.pdf and save them as summary.pdf" |
+| 🖼️ **Images** | "Convert all HEIC photos in iPhone_Backup to JPG" |
+| 📁 **Files** | "Find duplicate files in my Documents folder" |
+| 📊 **Data** | "What is the total for the West region in sales.csv?" |
+| 🎬 **Audio and video** | "Extract the audio from interview.mp4 as MP3" |
+| 🔎 **Research** | "Summarize this YouTube video: (link)" |
+| 🏠 **Connected apps** | "Turn off the living room lights" (needs the Home Assistant MCP server) |
+
+DeskGenie also remembers your preferences across chats, runs tasks on a schedule, and works with cloud or local models.
+
+See the [User Guide](docs/USER_GUIDE.md) for everything it can do.
+
+---
+
 ## Quick Start
 
 ```bash
