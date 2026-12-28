@@ -31,4 +31,9 @@ export const UIStrings = {
   PROCESSING_TEXT: "Processing...",
   INTERRUPTED_TEXT: "Processing was interrupted (server restarted)",
 
+  // ConfirmationBox.jsx strings
+  CONFIRM_YES: "Yes, go ahead",
+  CONFIRM_NO: "No, cancel",
+  CONFIRM_FAILED: "Your answer was not received. The question may have expired.",
+
 };

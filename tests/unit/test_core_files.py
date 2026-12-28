@@ -335,6 +335,139 @@ class TestBatchRenameFiles:
 
 
 # ---------------------------------------------------------------------------
+# move_or_copy_files and delete_files
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def files(tmp):
+    """Three files and a folder, with DeskGenie's config somewhere else."""
+    for name in ("a.csv", "b.csv", "notes.txt", "old/x.txt"):
+        (tmp / name).parent.mkdir(exist_ok=True)
+        (tmp / name).write_text(name)
+    with patch("tools.desktop_tools.get_config_path", return_value=tmp / "app" / "config.json"):
+        yield tmp
+
+
+def _tree(folder):
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+
+
+class TestMoveOrCopyFiles:
+    def _run(self, operation, paths, folder, new_name=""):
+        from tools.desktop_tools import move_or_copy_files
+        return move_or_copy_files.invoke({"operation": operation, "paths": [str(p) for p in paths],
+                                          "destination_folder": str(folder), "new_name": new_name})
+
+    def test_move_with_a_wildcard(self, files):
+        assert self._run("move", [files / "*.csv"], files / "data").startswith("Moved 2")
+        assert _tree(files) == ["data/a.csv", "data/b.csv", "notes.txt", "old/x.txt"]
+
+    def test_copy_a_file_and_a_folder(self, files):
+        assert self._run("copy", [files / "a.csv", files / "old"], files / "backup").startswith("Copied 2")
+        assert _tree(files) == ["a.csv", "b.csv", "backup/a.csv", "backup/old/x.txt", "notes.txt", "old/x.txt"]
+
+    def test_rename_keeps_the_extension(self, files):
+        self._run("move", [files / "a.csv"], files, "sales")
+        assert (files / "sales.csv").read_text() == "a.csv"
+
+    @pytest.mark.parametrize("operation", ["move", "copy"])
+    def test_existing_file_is_never_replaced(self, files, operation):
+        (files / "old" / "b.csv").write_text("keep")
+        before = _tree(files)
+        assert "already exists" in self._run(operation, [files / "*.csv"], files / "old")
+        assert _tree(files) == before
+        assert (files / "old" / "b.csv").read_text() == "keep"
+
+    def test_two_items_with_the_same_name(self, files):
+        (files / "a.csv").replace(files / "old" / "b.csv")
+        assert "already exists" in self._run("move", [files / "b.csv", files / "old" / "b.csv"], files / "new")
+        assert not (files / "new").exists()
+
+    @pytest.mark.parametrize("operation", ["move", "copy"])
+    def test_folder_cannot_go_inside_itself(self, files, operation):
+        assert "inside itself" in self._run(operation, [files / "old"], files / "old" / "sub")
+        assert _tree(files / "old") == ["x.txt"]
+
+    @pytest.mark.parametrize("operation, paths, folder, new_name", [
+        ("delete", ["a.csv"], "new", ""),
+        ("move", ["gone.csv"], "new", ""),
+        ("move", ["a.csv", "b.csv"], "new", "one"),
+        ("move", ["a.csv"], "new", "../up.csv"),
+        ("move", ["a.csv"], "notes.txt", ""),
+    ])
+    def test_bad_requests_change_nothing(self, files, operation, paths, folder, new_name):
+        before = _tree(files)
+        assert self._run(operation, [files / p for p in paths], files / folder, new_name).startswith("Error")
+        assert _tree(files) == before
+
+    def test_relative_path_is_refused(self, files):
+        assert "not a full path" in self._run("move", ["a.csv"], files / "new")
+
+    def test_folder_aliases(self, files):
+        with patch("tools.desktop_tools.resolve_path_alias", side_effect=lambda a: files if a == "work" else None):
+            self._run("move", ["work/a.csv"], "work/data")
+        assert (files / "data" / "a.csv").exists()
+
+    def test_own_config_cannot_be_copied_or_moved(self, files):
+        (files / "app").mkdir()
+        (files / "app" / "config.json").write_text("secret")
+        for path in (files / "app" / "config.json", files / "app", files):
+            assert "own settings" in self._run("copy", [path], files.parent / "elsewhere")
+
+    def test_failure_partway_says_what_was_done(self, files):
+        with patch("tools.core.files.shutil.move", side_effect=[None, PermissionError("in use")]):
+            result = self._run("move", [files / "*.csv"], files / "data")
+        assert "Stopped after 1 of 2" in result and "in use" in result and "a.csv ->" in result
+
+
+class TestDeleteFiles:
+    def _run(self, paths, answer):
+        """Delete with the user's answer. Returns the result, the question shown and what was recycled."""
+        from tools import desktop_tools as dt
+        questions, recycled = [], []
+
+        def ask(question):
+            questions.append(question)
+            return answer
+        with patch.object(dt, "ask_user", ask), patch.object(dt, "recycle", recycled.append):
+            result = dt.delete_files.invoke({"paths": [str(p) for p in paths]})
+        return result, questions, recycled
+
+    def test_yes_recycles_what_was_shown(self, files):
+        result, questions, recycled = self._run([files / "*.csv", files / "old"], True)
+        assert [Path(p).name for p in recycled] == ["a.csv", "b.csv", "old"]
+        assert "3 items" in questions[0] and "a.csv" in questions[0] and "folder with 1 files" in questions[0]
+        assert "Recycle Bin" in result
+
+    @pytest.mark.parametrize("answer", [False, None])
+    def test_without_a_yes_nothing_is_deleted(self, files, answer):
+        result, _, recycled = self._run([files / "a.csv"], answer)
+        assert recycled == [] and "othing was deleted" in result
+
+    def test_long_list_shows_how_many_are_hidden(self, files):
+        for i in range(25):
+            (files / f"{i}.tmp").write_text("x")
+        _, questions, recycled = self._run([files / "*.tmp"], True)
+        assert len(recycled) == 25
+        assert "25 items" in questions[0] and "and 5 more" in questions[0]
+
+    def test_file_inside_a_listed_folder_is_not_deleted_twice(self, files):
+        assert len(self._run([files / "old" / "x.txt", files / "old"], True)[2]) == 1
+
+    def test_one_failure_does_not_hide_the_rest(self, files):
+        from tools import desktop_tools as dt
+        with patch.object(dt, "ask_user", return_value=True), \
+             patch.object(dt, "recycle", side_effect=[OSError("in use"), None]):
+            result = dt.delete_files.invoke({"paths": [str(files / "*.csv")]})
+        assert "Could not move 1 item" in result and "a.csv: in use" in result and "b.csv" in result
+
+    def test_missing_config_or_drive_never_reaches_the_user(self, files):
+        for path in (files / "gone.txt", files, Path(files.resolve().anchor)):
+            result, questions, recycled = self._run([path], True)
+            assert result.startswith("Error") and not questions and not recycled
+
+
+# ---------------------------------------------------------------------------
 # organize_files_by_type
 # ---------------------------------------------------------------------------
 
@@ -795,7 +928,7 @@ class TestGetDesktopToolsList:
     def test_contains_expected_tools(self):
         from tools.desktop_tools import get_desktop_tools_list
         names = {t.name for t in get_desktop_tools_list()}
-        for expected in ("pdf_edit_pages", "process_image", "batch_rename_files", "list_directory"):
+        for expected in ("pdf_edit_pages", "process_image", "batch_rename_files", "move_or_copy_files", "delete_files", "list_directory"):
             assert expected in names
 
     def test_ocr_tool_hidden_without_tesseract(self):

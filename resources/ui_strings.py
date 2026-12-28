@@ -129,6 +129,13 @@ class DesktopToolStrings:
     BATCH_RENAME = "Renaming Files"
     ORGANIZE_FILES = "Organizing Files"
     FIND_DUPLICATES = "Finding Duplicates"
+    MOVE_OR_COPY_FILES = "Moving or Copying Files"
+    DELETE_FILES = "Deleting Files"
+    CONFIRM_DELETE = "Move {count} to the Recycle Bin?\n{items}"
+    ITEM_COUNT_ONE = "1 item"
+    ITEM_COUNT = "{count} items"
+    FOLDER_ITEM = "{path} (folder with {files} files)"
+    MORE_ITEMS = "... and {count} more"
 
     # Document Tools
     WORD_TO_PDF = "Converting Word to PDF"
@@ -157,6 +164,8 @@ class APIStrings:
     # Chat
     CHAT_COMPLETED_WITH_TIME = "Chat completed in {minutes}m {seconds}s"
     CHAT_FAILED = "Chat task failed: {error}"
+    TASK_NOT_FOUND = "Task not found"
+    QUESTION_CLOSED = "This question is no longer open"
 
 
 class BenchmarkStrings:

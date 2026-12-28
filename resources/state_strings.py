@@ -68,6 +68,7 @@ class DesktopToolReturns:
     BATCH_CONVERT_SUCCESS = "Batch conversion complete: {converted} images converted, {failed} failed"
 
     # File Operations
+    FILES_RECYCLED = "Moved to the Recycle Bin:\n{items}"
     FILE_NO_DUPLICATES = "No duplicate files found"
 
     # Document Operations

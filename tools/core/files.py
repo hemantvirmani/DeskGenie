@@ -484,6 +484,56 @@ def organize_files_by_type(source_dir: str, organize_by: str = "extension") -> s
         return f"Error organizing files: {e}"
 
 
+def transfer_files(operation: str, paths: List[str], folder: str, new_name: str = "") -> str:
+    """Move or copy files and folders into a folder. Never replaces anything.
+
+    Args:
+        operation: 'move' or 'copy'
+        paths: Full paths of existing files or folders
+        folder: Full path of the destination folder, created if missing
+        new_name: New name for a single file or folder; keeps the extension if it has none
+
+    Returns:
+        str: What was moved or copied, or an error
+    """
+    if operation not in ("move", "copy"):
+        return f"Error: Unknown operation '{operation}'. Use 'move' or 'copy'."
+    if new_name and (len(paths) != 1 or new_name != os.path.basename(new_name)):
+        return "Error: new_name must be a plain file name, and works for one file or folder at a time."
+    if os.path.exists(folder) and not os.path.isdir(folder):
+        return f"Error: '{folder}' is a file, not a folder."
+
+    targets = {}
+    for path in paths:
+        name = new_name or os.path.basename(path)
+        if new_name and os.path.isfile(path) and not Path(new_name).suffix:
+            name += Path(path).suffix
+        target = os.path.join(folder, name)
+        if os.path.isdir(path) and Path(os.path.realpath(folder)).is_relative_to(os.path.realpath(path)):
+            return f"Error: Nothing was changed, because '{path}' cannot go inside itself."
+        if os.path.lexists(target) or os.path.normcase(target) in targets:
+            return f"Error: Nothing was changed, because '{target}' already exists. Use new_name or another folder."
+        targets[os.path.normcase(target)] = (path, target)
+
+    done = []
+    try:
+        os.makedirs(folder, exist_ok=True)
+        for path, target in targets.values():
+            if operation == "move":
+                shutil.move(path, target)
+            elif os.path.isdir(path):
+                shutil.copytree(path, target)
+            else:
+                shutil.copy2(path, target)
+            done.append(f"{path} -> {target}")
+    except Exception as e:
+        return f"Error: Stopped after {len(done)} of {len(targets)} items. {e}\nFinished:\n" + "\n".join(done)
+    result = f"{'Moved' if operation == 'move' else 'Copied'} {len(done)}:\n" + "\n".join(done[:20])
+    if len(done) > 20:
+        result += f"\n... and {len(done) - 20} more"
+    return result
+
+
 def find_duplicate_files(directory: str, by_content: bool = False) -> str:
     """Find duplicate files in a directory.
 

@@ -91,6 +91,8 @@ function ChatWindow({ messages, addMessage, updateLastMessage, addLog, setShowLo
         eventSource.close()
       }
 
+      let shownQuestionId = null
+
       // Poll for response (SSE is for logs, polling is for final result)
       const pollInterval = setInterval(async () => {
         try {
@@ -113,6 +115,13 @@ function ChatWindow({ messages, addMessage, updateLastMessage, addLog, setShowLo
             updateLastMessage({
               role: 'assistant',
               content: formatLog(LogStrings.ERROR_PREFIX, { error: statusData.error })
+            })
+          } else if ((statusData.confirmation?.id ?? null) !== shownQuestionId) {
+            // A tool started or stopped waiting for a yes or no
+            shownQuestionId = statusData.confirmation?.id ?? null
+            updateLastMessage({
+              ...assistantPlaceholder,
+              confirmation: statusData.confirmation && { ...statusData.confirmation, taskId: task_id }
             })
           }
         } catch (err) {

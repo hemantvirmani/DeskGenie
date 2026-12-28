@@ -548,6 +548,7 @@ def execute_python(code: str) -> str:
         code (str): Valid Python 3 code. Use print() to produce output.
                     Pass encoding='utf-8' when opening text files.
                     Do not make network calls from within the code.
+                    Never delete files with it: use delete_files, which asks the user first.
 
     Returns:
         str: stdout from the code, or an error message if execution failed.

@@ -71,6 +71,7 @@
 | 🖼️ **Images** | "Combine all images in my Downloads folder into a single PDF" |
 | 📱 **Photos** | "Convert all HEIC photos in iPhone_Backup to JPG" |
 | 🗂️ **Tidying up** | "Organize my Desktop folder by file type" |
+| 🗑️ **Deleting** | "Delete the .tmp files in Downloads" |
 | ✏️ **Renaming** | "Rename all files matching IMG_* to vacation_{n}.jpg" |
 | 👯 **Duplicates** | "Find duplicate files in my Documents folder" |
 | 🎬 **Video** | "Compress movie.mp4 to under 100MB" |
@@ -88,7 +89,7 @@
 | --- | --- |
 | 📄 **PDFs** | **Extract, delete, merge or split** pages<br>Turn pages into **PNG or JPG** images<br>Extract **text** |
 | 🖼️ **Images** | **Convert** between HEIC, PNG, JPG, WebP, BMP, GIF and TIFF, one at a time or a whole folder<br>**Resize** and **compress**<br>Combine images into a **PDF**<br>**Answer questions** about a photo or screenshot, including any text in it |
-| 📁 **Files** | **Rename in bulk** with patterns such as `{n}` and `{date}`<br>**Organize** a folder by type, extension or date<br>Find **duplicates**<br>**List** what is in a folder<br>**Read and write** text files (.txt, .md, .csv, .json) |
+| 📁 **Files** | **Move, copy and rename** files and folders<br>**Delete** to the Recycle Bin, after you approve<br>**Rename in bulk** with patterns such as `{n}` and `{date}`<br>**Organize** a folder by type, extension or date<br>Find **duplicates**<br>**List** what is in a folder<br>**Read and write** text files (.txt, .md, .csv, .json) |
 | 📊 **Data** | **Answer questions** about Excel and CSV files<br>Run **Python** for calculations and data tasks |
 | 📝 **Documents** | **Read** Word files (.docx)<br>Convert **Word** to PDF (needs [Microsoft Word](#extras))<br>Save the text of an image or scan to a file (OCR, needs [Tesseract](#extras)) |
 | 🎬 **Audio and video** | **Extract audio** from a video<br>**Compress** a video to a target size<br>Show **details** such as duration, resolution and codec<br>**Transcribe** MP3 recordings, using Google's speech service |
@@ -97,7 +98,9 @@
 | 🧠 **Memory** | Remembers your chats and preferences. See [Memory](#memory). |
 | 🔌 **Other apps** | Connects to Home Assistant, Gmail, Google Drive and more. See [MCP](#mcp). |
 
-> 🛡️ **Organizing, bulk renaming and converting a folder of images never replace an existing file.**
+> 🛡️ **Moving, copying, organizing, bulk renaming and converting a folder of images never replace an existing file.**
+
+> 🗑️ **Before deleting, DeskGenie shows you the list and waits for your yes.** No answer within 5 minutes means no. Scheduled tasks can't delete files, because nobody is there to approve. Drives without a Recycle Bin, such as network drives, are refused.
 
 ---
 

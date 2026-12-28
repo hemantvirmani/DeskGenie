@@ -16,21 +16,72 @@ This module performs file system operations that can MODIFY or DELETE files.
 This is a hobbyist open-source project for educational purposes.
 """
 
+import glob
 import os
 import shutil
-from typing import Optional
+from pathlib import Path
+from typing import List, Optional, Tuple
 from langchain_core.tools import tool
 from utils.langfuse_tracking import track_tool_call
+from utils.confirmation import ask_user
 from utils.log_streamer import get_global_logger, log_tool_call
+from utils.recycle_bin import recycle
 from utils.data_dir import (
     get_home_dir, get_documents_dir, get_downloads_dir, get_desktop_dir,
     get_pictures_dir, get_videos_dir, get_music_dir, get_local_appdata_dir,
     get_roaming_appdata_dir, get_temp_dir, get_all_user_dirs, get_all_system_dirs,
-    resolve_path_alias
+    resolve_path_alias, get_config_path
 )
 from resources.error_strings import DesktopToolErrors as DTE
+from resources.state_strings import DesktopToolReturns as DTR
 from resources.ui_strings import DesktopToolStrings as DTS
 import tools.core.files as _core
+
+_MAX_LISTED = 20  # Longest list of files shown to the user or returned to the model
+
+
+# ============================================================================
+# Path Helpers
+# ============================================================================
+
+def _expand_path(name: str) -> Optional[str]:
+    """Return the full path for a full path, a folder alias, or a path that starts with one."""
+    name = name.strip()
+    if os.path.isabs(name):
+        return os.path.abspath(name)
+    first, *rest = name.replace("\\", "/").split("/")
+    base = resolve_path_alias(first)
+    return os.path.abspath(base.joinpath(*[part for part in rest if part])) if base else None
+
+
+def _expand_items(paths: List[str]) -> Tuple[List[str], str]:
+    """Return the existing files and folders that paths and wildcards name, and an error if any is unusable."""
+    items: List[str] = []
+    for path in paths:
+        full = _expand_path(path)
+        if not full:
+            return [], DTE.NOT_A_FULL_PATH.format(path=path)
+        found = [full] if os.path.lexists(full) else sorted(glob.glob(full))
+        if not found:
+            return [], DTE.PATH_NOT_FOUND.format(path=path)
+        items += [item for item in found if item not in items]
+    config_file = Path(os.path.realpath(get_config_path()))
+    for item in items:
+        if not os.path.basename(item) or config_file.is_relative_to(os.path.realpath(item)):
+            return [], DTE.PATH_PROTECTED.format(path=item)
+    # Anything inside a listed folder goes with it
+    return [i for i in items if not any(parent != i and Path(i).is_relative_to(parent) for parent in items)], ""
+
+
+def _list_items(items: List[str]) -> str:
+    """List files one per line, cutting a long list short."""
+    extra = len(items) - _MAX_LISTED
+    return "\n".join(items[:_MAX_LISTED] + ([DTS.MORE_ITEMS.format(count=extra)] if extra > 0 else []))
+
+
+def _count_items(items: List[str]) -> str:
+    """Return '1 item' or '3 items'."""
+    return DTS.ITEM_COUNT_ONE if len(items) == 1 else DTS.ITEM_COUNT.format(count=len(items))
 
 
 # ============================================================================
@@ -222,6 +273,69 @@ def find_duplicate_files(directory: str, by_content: bool = False) -> str:
         str: List of potential duplicates grouped together
     """
     return _core.find_duplicate_files(directory, by_content)
+
+
+@tool
+@track_tool_call("move_or_copy_files")
+@log_tool_call(DTS.MOVE_OR_COPY_FILES)
+def move_or_copy_files(operation: str, paths: List[str], destination_folder: str, new_name: str = "") -> str:
+    """Move or copy files and folders into a folder, or rename one. Never replaces an existing file.
+
+    Args:
+        operation: 'move' or 'copy'
+        paths: Full paths of the files or folders. Wildcards work (e.g., 'C:/Users/me/Downloads/*.csv').
+        destination_folder: Full path of the folder to put them in, created if missing
+        new_name: Optional new name, for one file or folder. To rename it, move it to the folder it is in.
+
+    Returns:
+        str: What was moved or copied, or an error message. After an error about an existing file, nothing was changed.
+    """
+    folder = _expand_path(destination_folder)
+    if not folder:
+        return DTE.NOT_A_FULL_PATH.format(path=destination_folder)
+    items, error = _expand_items(paths)
+    return error or _core.transfer_files(operation, items, folder, new_name)
+
+
+@tool
+@track_tool_call("delete_files")
+@log_tool_call(DTS.DELETE_FILES)
+def delete_files(paths: List[str]) -> str:
+    """Delete files and folders by moving them to the Recycle Bin.
+
+    This is the only way to delete anything. It shows the user the list and waits for their approval,
+    so call it directly instead of asking first. Put everything to delete in one call.
+
+    Args:
+        paths: Full paths of the files or folders. Wildcards work (e.g., 'C:/Users/me/Downloads/*.tmp').
+
+    Returns:
+        str: What was deleted, or why it was not.
+    """
+    items, error = _expand_items(paths)
+    if error:
+        return error
+    shown = [DTS.FOLDER_ITEM.format(path=item, files=sum(len(files) for _, _, files in os.walk(item)))
+             if os.path.isdir(item) else item for item in items]
+    approved = ask_user(DTS.CONFIRM_DELETE.format(count=_count_items(items), items=_list_items(shown)))
+    if approved is None:
+        return DTE.DELETE_NOBODY_TO_ASK
+    if not approved:
+        return DTE.DELETE_DECLINED
+
+    deleted, failed = [], []
+    for item in items:
+        try:
+            recycle(item)
+            deleted.append(item)
+        except OSError as e:
+            failed.append(f"{item}: {e}")
+    results = []
+    if failed:
+        results.append(DTE.DELETE_FAILED.format(count=_count_items(failed), items=_list_items(failed)))
+    if deleted:
+        results.append(DTR.FILES_RECYCLED.format(items=_list_items(deleted)))
+    return "\n".join(results)
 
 
 # ============================================================================
@@ -450,6 +564,8 @@ def get_desktop_tools_list() -> list:
         batch_rename_files,
         organize_files_by_type,
         find_duplicate_files,
+        move_or_copy_files,
+        delete_files,
 
         # Document Tools
         word_to_pdf,

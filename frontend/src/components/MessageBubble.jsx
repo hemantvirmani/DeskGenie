@@ -1,3 +1,4 @@
+import ConfirmationBox from './ConfirmationBox'
 import { UIStrings } from '../uiStrings'
 
 function MessageBubble({ message }) {
@@ -13,7 +14,10 @@ function MessageBubble({ message }) {
         }`}
       >
         <p className="whitespace-pre-wrap">{message.content}</p>
-        {message.status === 'loading' && (
+        {message.confirmation && (
+          <ConfirmationBox key={message.confirmation.id} confirmation={message.confirmation} />
+        )}
+        {message.status === 'loading' && !message.confirmation && (
           <div className="flex items-center gap-2 mt-2 text-slate-400">
             <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>

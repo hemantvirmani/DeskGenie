@@ -112,6 +112,7 @@ def _run_server() -> None:
 def _run_single_query(query: str) -> None:
     import time
     from agents.agents import DeskGenieAgent
+    from utils.confirmation import ask_in_console, set_asker
     from utils.langfuse_tracking import track_session
     from resources.log_strings import CLIMessages as CLI
 
@@ -119,6 +120,7 @@ def _run_single_query(query: str) -> None:
     print(CLI.QUERY_PREFIX.format(query=query))
     print(CLI.QUERY_SEPARATOR)
 
+    set_asker(ask_in_console)
     start_time = time.time()
     with track_session('CLI_Query', {'query_length': len(query), 'mode': 'cli_query'}, query) as span:
         agent = DeskGenieAgent()
@@ -210,6 +212,9 @@ def _run_gui() -> None:
             create_tray(window, _quit)
 
         webview.start(_on_started, debug=os.environ.get('DESKGENIE_DEBUG') == '1')
+
+        from app.genie_api import decline_open_questions
+        decline_open_questions()
 
     finally:
         release()

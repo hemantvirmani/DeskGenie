@@ -25,6 +25,7 @@ import os
 from agents.agents import DeskGenieAgent
 from utils.langfuse_tracking import track_session
 from utils.log_streamer import LogStreamer, create_logger, set_global_logger, get_global_logger
+from utils.confirmation import ChatAsker, set_asker
 from utils.chat_storage import list_chats, get_chat, save_chat, delete_chat
 from utils.user_config import get_memory_config
 from utils.memory import MemoryManager
@@ -49,6 +50,7 @@ async def lifespan(app: FastAPI):
     # Cleanup on shutdown
     print(API.SERVER_SHUTTING_DOWN)
     scheduler.shutdown(wait=False)
+    decline_open_questions()
     for task in _background_tasks:
         task.cancel()
     if _background_tasks:
@@ -77,6 +79,13 @@ app.add_middleware(
 # Store for active tasks (in production, use Redis or similar)
 tasks_store = {}
 
+
+def decline_open_questions() -> None:
+    """Answer no to every question still on screen, so that waiting tools do not keep the app running."""
+    for task in list(tasks_store.values()):
+        task["asker"].close()
+
+
 # --- Pydantic Models ---
 
 class ChatRequest(BaseModel):
@@ -93,6 +102,12 @@ class TaskStatus(BaseModel):
     status: str  # "pending", "running", "completed", "error"
     result: Optional[str] = None
     error: Optional[str] = None
+    confirmation: Optional[dict] = None  # {"id", "question"} while a tool waits for a yes or no
+
+
+class ConfirmationAnswer(BaseModel):
+    id: str
+    approved: bool
 
 
 class ChatGroupMessage(BaseModel):
@@ -170,7 +185,8 @@ async def chat(request: ChatRequest):
     tasks_store[task_id] = {
         "status": "pending",
         "result": None,
-        "error": None
+        "error": None,
+        "asker": ChatAsker()
     }
 
     # Run agent in background (track for cleanup)
@@ -230,6 +246,7 @@ async def run_agent_task(task_id: str, message: str, file_name: str = None, chat
         memory = MemoryManager()
 
         def execute_with_tracking():
+            set_asker(tasks_store[task_id]["asker"])
             with track_session("Chat_Request", {
                 "task_id": task_id,
                 "has_file": file_name is not None,
@@ -288,8 +305,19 @@ async def get_task_status(task_id: str):
         task_id=task_id,
         status=task["status"],
         result=task["result"],
-        error=task["error"]
+        error=task["error"],
+        confirmation=task["asker"].pending
     )
+
+
+@app.post("/api/task/{task_id}/confirm")
+async def answer_confirmation(task_id: str, answer: ConfirmationAnswer):
+    """Answer the yes/no question a tool is waiting on."""
+    if task_id not in tasks_store:
+        raise HTTPException(status_code=404, detail=S.TASK_NOT_FOUND)
+    if not tasks_store[task_id]["asker"].answer(answer.id, answer.approved):
+        raise HTTPException(status_code=409, detail=S.QUESTION_CLOSED)
+    return {"success": True}
 
 # --- SSE Endpoints for Log Streaming ---
 

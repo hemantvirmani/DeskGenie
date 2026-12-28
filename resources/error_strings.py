@@ -108,6 +108,18 @@ class DesktopToolErrors:
     BATCH_RENAME_NO_MATCH = "No files matched pattern '{pattern}'"
     BATCH_RENAME = "Error in batch rename: {error}"
 
+    # Moving, copying and deleting files
+    NOT_A_FULL_PATH = "Error: '{path}' is not a full path. Use get_directory to find the folder."
+    PATH_NOT_FOUND = "Error: Nothing was changed, because '{path}' was not found."
+    PATH_PROTECTED = "Error: Nothing was changed, because '{path}' is a whole drive or holds DeskGenie's own settings."
+    NO_RECYCLE_BIN = "Windows has no Recycle Bin for this drive, so deleting would be permanent. It was left in place"
+    FILE_IN_USE = "It is open in another program"
+    RECYCLE_STOPPED = "Windows stopped before finishing"
+    DELETED_FOR_GOOD = "Windows deleted it permanently instead of moving it to the Recycle Bin"
+    DELETE_DECLINED = "The user did not approve, so nothing was deleted. Do not delete it another way."
+    DELETE_NOBODY_TO_ASK = "Error: Nothing was deleted, because deleting needs the user's approval and nobody is there to give it. Do not delete it another way."
+    DELETE_FAILED = "Error: Could not move {count} to the Recycle Bin:\n{items}"
+
     # File Operations
     FILE_ORGANIZE = "Error organizing files: {error}"
     FILE_DUPLICATES = "Error finding duplicates: {error}"

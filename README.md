@@ -166,12 +166,12 @@ DeskGenie/
 
 **Safety and reliability**
 
-- [ ] Ask for confirmation before deleting or overwriting files
+- [ ] Ask for confirmation before overwriting files
 - [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
 
 **Everyday tools**
 
-- [ ] Move, copy and delete files (to the Recycle Bin), and search for files by name or content
+- [ ] Search for files by name or content
 - [ ] Create Word and Excel files
 - [ ] Open files, apps and links; read and write the clipboard
 - [ ] Reminders and desktop notifications
