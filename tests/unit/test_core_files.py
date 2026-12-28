@@ -422,8 +422,7 @@ class TestFindFiles:
     @pytest.mark.skipif(os.name != "nt", reason="Windows only")
     def test_cloud_only_files_are_not_downloaded(self, docs):
         from tools.core import files as core
-        with patch.object(core, "_ONLINE_ONLY", 0xFFFFFFFF), patch.object(core, "_searchable_text") as read, \
-             patch.object(core.os, "stat", return_value=MagicMock(st_mtime=0, st_size=1, st_file_attributes=32)):
+        with patch.object(core, "_ONLINE_ONLY", 0xFFFFFFFF), patch.object(core, "_searchable_text") as read:
             result = core.find_files(str(docs), text="electricity", extensions="pdf")
         read.assert_not_called()
         assert "only in the cloud" in result
