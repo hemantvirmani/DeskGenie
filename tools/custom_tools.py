@@ -18,6 +18,7 @@ from youtube_transcript_api import YouTubeTranscriptApi
 from pytube import extract
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool
+from tools.core.files import document_text
 from utils.data_dir import get_config_path
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import log_tool_call, get_global_logger
@@ -31,7 +32,6 @@ import json
 import subprocess
 import sys
 import pandas as pd
-import pymupdf
 import speech_recognition as sr
 from pydub import AudioSegment
 from pypdf import PdfReader
@@ -378,30 +378,29 @@ def get_webpage_content(page_url: str, start: int = 0) -> str:
 @log_tool_call(S.READ_FILE_CALLED)
 def read_file(file_name: str, start: int = 0, save_text_to: str = "") -> str:
     """
-    Read a PDF, data or text file and return its content.
-    Supports PDFs (long ones come in parts), Excel spreadsheets (.xlsx) returned as a Markdown table,
+    Read a PDF, Word, data or text file and return its content.
+    Supports PDF and Word (.docx) files (long ones come in parts), Excel spreadsheets (.xlsx) returned as a Markdown table,
     and Python scripts (.py) returned as raw source code.
 
     Args:
         file_name (str): Full path to the file (e.g., 'C:/Users/me/Documents/sales.csv'), or just the name
             of a file in the 'files' folder (e.g., 'data.xlsx', without the 'files/' prefix).
-        start (int): PDFs only: character position to start from, to read the next part of a long PDF.
-        save_text_to (str): PDFs only: full path of a new .txt file for all the text, instead of returning it.
+        start (int): PDF and Word only: character position to start from, to read the next part of a long file.
+        save_text_to (str): PDF and Word only: full path of a new .txt file for all the text, instead of returning it.
 
     Returns:
         str: The file content as text.
     """
     ext = os.path.splitext(file_name)[1].lower()
 
-    if ext == '.pdf':
+    if ext in ('.pdf', '.docx'):
         try:
             success, data = _read_user_file(file_name, mode='binary')
             if not success:
-                return TE.PDF_READ.format(error=data)
-            with pymupdf.open(stream=data, filetype="pdf") as doc:
-                text = "\n\n".join(page.get_text() for page in doc)
+                return TE.DOCUMENT_READ.format(ext=ext, error=data)
+            text = document_text(data, ext)
         except Exception as e:
-            return TE.PDF_READ.format(error=e)
+            return TE.DOCUMENT_READ.format(ext=ext, error=e)
         return _save_text(save_text_to, text) if save_text_to else _text_part(text, start, "read_file")
 
     path = os.path.expanduser(file_name)
@@ -455,7 +454,7 @@ def read_file(file_name: str, start: int = 0, save_text_to: str = "") -> str:
         except Exception as e:
             return f"Error: Failed to read the JSON file. Reason: {e}"
 
-    return f"Unsupported file type: {ext}. Supported: .pdf, .xlsx, .csv, .txt, .md, .json, .jsonl, .py"
+    return f"Unsupported file type: {ext}. Supported: .pdf, .docx, .xlsx, .csv, .txt, .md, .json, .jsonl, .py"
 
 @tool
 @track_tool_call("parse_audio_file")

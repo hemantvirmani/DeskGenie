@@ -9,8 +9,9 @@ Consumed by:
 import os
 import shutil
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, List, Optional
 
 # PDF handling
 import pymupdf
@@ -21,6 +22,7 @@ from PIL import Image
 import pillow_heif
 
 # Document handling
+import docx
 from docx2pdf import convert as docx_to_pdf_convert
 
 # OCR — optional
@@ -557,6 +559,69 @@ def word_to_pdf(input_docx: str, output_pdf: str) -> str:
         return f"Successfully converted '{input_docx}' to '{output_pdf}'"
     except Exception as e:
         return f"Error converting Word to PDF: {e}"
+
+
+# Parts of a Word file that are not text: formatting, deleted or moved-away text, and second copies of text boxes
+_WORD_SKIP = {"pPr", "rPr", "del", "moveFrom", "Fallback"}
+# Wrappers around paragraphs, rows or cells: form fields and tracked insertions
+_WORD_WRAPPERS = {"sdt", "sdtContent", "ins", "moveTo", "customXml"}
+
+
+def _word_children(element) -> Iterator[tuple]:
+    """Yield (tag, child) for the parts of a Word XML element, looking inside wrappers."""
+    for child in element.iterchildren("*"):
+        tag = child.tag.rsplit("}", 1)[-1]
+        if tag in _WORD_WRAPPERS:
+            yield from _word_children(child)
+        elif tag not in _WORD_SKIP:
+            yield tag, child
+
+
+def _word_inline(element) -> str:
+    """Return the text inside one Word paragraph."""
+    parts = []
+    for tag, child in _word_children(element):
+        if tag == "t":
+            parts.append(child.text or "")
+        elif tag == "tab":
+            parts.append("\t")
+        elif tag in ("br", "cr"):
+            parts.append("\n")
+        else:
+            parts.append(_word_inline(child))
+            if tag == "p":  # a paragraph in a text box
+                parts.append("\n")
+    return "".join(parts)
+
+
+def _word_lines(element) -> List[str]:
+    """Return the paragraphs and table rows of a Word element, in order."""
+    lines = []
+    for tag, child in _word_children(element):
+        if tag == "p":
+            lines.append(_word_inline(child))
+        elif tag == "tbl":
+            for row_tag, row in _word_children(child):
+                if row_tag == "tr":
+                    cells = [" ".join(_word_lines(cell)) for cell_tag, cell in _word_children(row) if cell_tag == "tc"]
+                    lines.append("| " + " | ".join(cells) + " |")
+    return lines
+
+
+def document_text(data: bytes, ext: str) -> str:
+    """Return all the text of a PDF or Word file.
+
+    Args:
+        data: Contents of the file
+        ext: File type, '.pdf' or '.docx'
+
+    Returns:
+        str: The text. Rows of Word tables are written as '| cell | cell |'.
+    """
+    if ext == ".docx":
+        return "\n".join(_word_lines(docx.Document(BytesIO(data)).element.body))
+    with pymupdf.open(stream=data, filetype="pdf") as doc:
+        return "\n\n".join(page.get_text() for page in doc)
 
 
 def extract_text_from_pdf(input_pdf: str, output_txt: Optional[str] = None) -> str:

@@ -172,7 +172,7 @@ DeskGenie/
 **Everyday tools**
 
 - [ ] Move, copy and delete files (to the Recycle Bin), and search for files by name or content
-- [ ] Read Word files; create Word and Excel files
+- [ ] Create Word and Excel files
 - [ ] Open files, apps and links; read and write the clipboard
 - [ ] Reminders and desktop notifications
 - [ ] Email and calendar through MCP servers

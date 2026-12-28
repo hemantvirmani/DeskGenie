@@ -83,7 +83,7 @@ a = Analysis(
         'starlette.responses',
         # pandas loads this only when it opens an .xlsx file
         'openpyxl',
-        # Not used by DeskGenie itself; lets execute_python read and write Word files
+        # Reads Word files; execute_python can also use it to write them
         'docx',
         # LangChain providers
         'langchain_ollama',

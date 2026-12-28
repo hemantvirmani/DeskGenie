@@ -57,8 +57,8 @@ class ToolErrors:
     HTTP_REQUEST_FAILED = "http_request failed ({method} {url}): {error}"
     HTTP_REQUEST_BAD_JSON = "http_request: invalid JSON for {param}: {error}"
 
-    # PDF
-    PDF_READ = "Error: Failed to read PDF file. Reason: {error}"
+    # PDF and Word
+    DOCUMENT_READ = "Error: Failed to read {ext} file. Reason: {error}"
 
     # Write Text File
     WRITE_FILE_FULL_PATH = "Error: The file must have a full path, not '{path}'. Use get_directory to find the folder."

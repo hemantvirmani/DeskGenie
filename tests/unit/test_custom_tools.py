@@ -656,9 +656,42 @@ class TestReadFile:
         (tmp_path / "bad.pdf").write_text("not a pdf")
         assert read_file.invoke({"file_name": str(tmp_path / "bad.pdf")}).startswith("Error")
 
+    def _word_file(self, path):
+        import docx
+        from docx.oxml import parse_xml
+        from docx.oxml.ns import nsdecls
+        ns = nsdecls("w")
+        doc = docx.Document()
+        rent = doc.add_paragraph("Rent: ")._p
+        rent.append(parse_xml(f"<w:del {ns}><w:r><w:delText>100</w:delText></w:r></w:del>"))
+        rent.append(parse_xml(f"<w:ins {ns}><w:r><w:t>250</w:t></w:r></w:ins>"))
+        table = doc.add_table(1, 2)
+        table.cell(0, 0).text, table.cell(0, 1).text = "Tea", "4.50"
+        doc.element.body.insert(1, parse_xml(
+            f"<w:sdt {ns}><w:sdtContent><w:p><w:r><w:t>Form field</w:t></w:r></w:p></w:sdtContent></w:sdt>"))
+        doc.add_paragraph("नमस्ते")
+        doc.save(path)
+        return str(path)
+
+    def test_word_text_keeps_order_tables_form_fields_and_tracked_changes(self, tmp_path):
+        from tools.custom_tools import read_file
+        result = read_file.invoke({"file_name": self._word_file(tmp_path / "a.docx")})
+        assert result == "Rent: 250\nForm field\n| Tea | 4.50 |\nनमस्ते"
+
+    def test_long_word_file_can_be_read_in_parts(self, tmp_path):
+        from tools.custom_tools import read_file
+        path = self._word_file(tmp_path / "a.docx")
+        with patch.object(config, "MAX_TOOL_TEXT_CHARS", 9):
+            assert "call read_file again with start=9" in read_file.invoke({"file_name": path})
+
+    def test_broken_word_file(self, tmp_path):
+        from tools.custom_tools import read_file
+        (tmp_path / "bad.docx").write_text("not a word file")
+        assert read_file.invoke({"file_name": str(tmp_path / "bad.docx")}).startswith("Error")
+
     def test_unsupported_file_type(self):
         from tools.custom_tools import read_file
-        result = read_file.invoke({"file_name": "notes.docx"})
+        result = read_file.invoke({"file_name": "notes.xyz"})
         assert "Unsupported file type" in result
 
 
