@@ -840,16 +840,28 @@ class TestWordToPdf:
         assert "word missing" in result
 
 
+@pytest.fixture(scope="module")
+def movie(tmp_path_factory):
+    """A real 20-second video with sound: blue, and red for the last 5 seconds."""
+    import numpy as np
+    from moviepy import AudioClip, VideoClip
+    blue, red = (np.full((64, 64, 3), color, dtype=np.uint8) for color in ((0, 0, 255), (255, 0, 0)))
+    sound = AudioClip(lambda t: np.sin(440 * 2 * np.pi * np.array(t)), duration=20, fps=44100)
+    path = tmp_path_factory.mktemp("media") / "movie.mp4"
+    VideoClip(lambda t: red if t >= 15 else blue, duration=20).with_audio(sound).write_videofile(
+        str(path), fps=5, preset="ultrafast", logger=None)
+    return path
+
+
 class TestMediaTools:
-    def test_video_to_audio_success(self):
+    @pytest.mark.parametrize("ext", ["mp3", "wav", "aac", "m4a"])
+    def test_video_to_audio_success(self, tmp, movie, ext):
+        from moviepy import AudioFileClip
         from tools.core.files import video_to_audio
-        fake_audio = MagicMock()
-        fake_video = MagicMock(audio=fake_audio, duration=12.3)
-        with patch("tools.core.files.VideoFileClip", return_value=fake_video):
-            result = video_to_audio("in.mp4", "out.mp3")
-        fake_audio.write_audiofile.assert_called_once_with("out.mp3", verbose=False, logger=None)
-        fake_video.close.assert_called_once()
-        assert "Successfully" in result
+        out = tmp / f"out.{ext}"
+        assert "Successfully" in video_to_audio(str(movie), str(out))
+        with AudioFileClip(str(out)) as audio:
+            assert audio.duration == pytest.approx(20, abs=0.5)
 
     def test_video_to_audio_no_audio(self):
         from tools.core.files import video_to_audio
@@ -859,15 +871,25 @@ class TestMediaTools:
         fake_video.close.assert_called_once()
         assert "no audio" in result.lower()
 
-    def test_compress_video_success(self):
+    @pytest.mark.parametrize("out_name", ["out.mp4", "in.mp4"])
+    def test_compress_video_success(self, tmp, movie, out_name):
+        from moviepy import VideoFileClip
         from tools.core.files import compress_video
-        fake_video = MagicMock(duration=10)
-        with patch("tools.core.files.VideoFileClip", return_value=fake_video), \
-             patch("tools.core.files.os.path.getsize", side_effect=[10 * 1024 * 1024, 4 * 1024 * 1024]):
-            result = compress_video("in.mp4", "out.mp4", target_size_mb=5)
-        fake_video.write_videofile.assert_called_once()
-        fake_video.close.assert_called_once()
-        assert "Compressed" in result
+        shutil.copy(movie, tmp / "in.mp4")
+        assert "Compressed" in compress_video(str(tmp / "in.mp4"), str(tmp / out_name), target_size_mb=1)
+        assert {path.name for path in tmp.iterdir()} == {"in.mp4", out_name}
+        with VideoFileClip(str(tmp / out_name)) as video:
+            assert video.duration == pytest.approx(20, abs=0.5) and video.audio
+            red, _, blue = video.get_frame(18)[32, 32]
+            assert red > 200 and blue < 50
+
+    def test_compress_video_failure_keeps_the_old_file(self, tmp, movie):
+        from tools.core.files import compress_video
+        shutil.copy(movie, tmp / "in.mp4")
+        (tmp / "out.mp4").write_text("old")
+        with patch("tools.core.files.VideoFileClip.write_videofile", side_effect=OSError("disk full")):
+            assert "disk full" in compress_video(str(tmp / "in.mp4"), str(tmp / "out.mp4"))
+        assert (tmp / "out.mp4").read_text() == "old" and len(list(tmp.iterdir())) == 2
 
     def test_compress_video_low_bitrate_floor(self):
         from tools.core.files import compress_video

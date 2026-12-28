@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import stat
+import tempfile
 import time
 from datetime import datetime
 from io import BytesIO
@@ -898,7 +899,9 @@ def video_to_audio(input_video: str, output_audio: str, audio_format: str = "mp3
         if audio is None:
             video.close()
             return f"Error: Video '{input_video}' has no audio track"
-        audio.write_audiofile(output_audio, verbose=False, logger=None)
+        # moviepy picks a codec for the other types, but knows none for .aac and one that ffmpeg lacks for .m4a
+        codec = "aac" if Path(output_audio).suffix.lower() in (".aac", ".m4a") else None
+        audio.write_audiofile(output_audio, codec=codec, logger=None)
         duration = video.duration
         video.close()
         return f"Successfully extracted audio from '{input_video}' to '{output_audio}' (duration: {duration:.1f}s)"
@@ -926,14 +929,19 @@ def compress_video(input_video: str, output_video: str, target_size_mb: int = 50
         video_bitrate = int((target_bits / duration) - audio_bitrate)
         if video_bitrate < 100000:
             video_bitrate = 100000
-        video.write_videofile(
-            output_video,
-            bitrate=f"{video_bitrate}",
-            audio_bitrate=f"{audio_bitrate // 1000}k",
-            verbose=False,
-            logger=None
-        )
-        video.close()
+        # Finish the new file before it replaces anything: output_video may be the video being read
+        output_dir = os.path.dirname(os.path.abspath(output_video))
+        with tempfile.TemporaryDirectory(dir=output_dir, ignore_cleanup_errors=True) as temp_dir:
+            finished = os.path.join(temp_dir, os.path.basename(output_video))
+            video.write_videofile(
+                finished,
+                bitrate=f"{video_bitrate}",
+                audio_bitrate=f"{audio_bitrate // 1000}k",
+                temp_audiofile_path=temp_dir,
+                logger=None
+            )
+            video.close()
+            os.replace(finished, output_video)
         final_size = os.path.getsize(output_video) / (1024 * 1024)
         return f"Compressed '{input_video}' ({original_size:.1f}MB) to '{output_video}' ({final_size:.1f}MB)"
     except Exception as e:
