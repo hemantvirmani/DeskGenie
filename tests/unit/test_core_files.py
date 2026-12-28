@@ -555,6 +555,81 @@ class TestDeleteFiles:
             assert result.startswith("Error") and not questions and not recycled
 
 
+class TestAskBeforeReplacing:
+    """Every tool that saves to a named file asks first if that would replace something."""
+
+    def _run(self, tool, args, answer):
+        """Run a tool with the user's answer. Returns the result and the questions shown."""
+        questions = []
+
+        def ask(question):
+            questions.append(question)
+            return answer
+        with patch("utils.confirmation.ask_user", ask):
+            return tool.invoke(args), questions
+
+    @pytest.mark.parametrize("name, args", [
+        ("pdf_edit_pages", {"operation": "extract", "input_pdf": "in", "output_pdf": "OUT", "page_range": "1"}),
+        ("pdf_edit_pages", {"operation": "delete", "input_pdf": "in", "output_pdf": "OUT", "page_range": "1"}),
+        ("pdf_merge", {"pdf_files": "in", "output_pdf": "OUT"}),
+        ("process_image", {"operation": "convert", "input_image": "in", "output_image": "OUT"}),
+        ("process_image", {"operation": "resize", "input_image": "in", "output_image": "OUT", "width": 5}),
+        ("process_image", {"operation": "compress", "input_image": "in", "output_image": "OUT"}),
+        ("images_to_pdf", {"image_files": "in", "output_pdf": "OUT"}),
+        ("word_to_pdf", {"input_docx": "in", "output_pdf": "OUT"}),
+        ("ocr_image", {"input_image": "in", "output_txt": "OUT"}),
+        ("video_to_audio", {"input_video": "in", "output_audio": "OUT"}),
+        ("compress_video", {"input_video": "in", "output_video": "OUT"}),
+    ])
+    def test_core_runs_only_after_a_yes(self, tmp, name, args):
+        from tools import desktop_tools as dt
+        out = tmp / "out.file"
+        out.write_text("old")
+        args = {key: str(out) if value == "OUT" else value for key, value in args.items()}
+        for answer, runs in ((True, True), (False, False), (None, False)):
+            with patch.object(dt, "_core") as core:
+                _, questions = self._run(getattr(dt, name), args, answer)
+            assert bool(core.method_calls) is runs
+            assert len(questions) == 1 and "Replace this file?" in questions[0] and str(out) in questions[0]
+
+    def test_yes_replaces_and_no_keeps(self, tmp):
+        from tools.desktop_tools import pdf_merge
+        args = {"pdf_files": str(_make_pdf(tmp / "in.pdf", 2)), "output_pdf": str(_make_pdf(tmp / "out.pdf", 1))}
+        assert "did not approve" in self._run(pdf_merge, args, False)[0]
+        assert len(PdfReader(tmp / "out.pdf").pages) == 1
+        assert "Successfully" in self._run(pdf_merge, args, True)[0]
+        assert len(PdfReader(tmp / "out.pdf").pages) == 2
+
+    def test_new_file_asks_nothing(self, tmp):
+        from tools.desktop_tools import pdf_merge
+        args = {"pdf_files": str(_make_pdf(tmp / "in.pdf")), "output_pdf": str(tmp / "out.pdf")}
+        result, questions = self._run(pdf_merge, args, None)
+        assert "Successfully" in result and questions == []
+
+    @pytest.mark.parametrize("name, made", [("pdf_split", "in_part{}.pdf"), ("pdf_to_images", "in_page{}.png")])
+    def test_many_files_are_one_question(self, tmp, name, made):
+        from tools import desktop_tools as dt
+        kept = [tmp / made.format(n) for n in (1, 3, 9)]  # 9 is beyond the last page
+        for path in kept:
+            path.write_text("old")
+        args = {"input_pdf": str(_make_pdf(tmp / "in.pdf", 3)), "output_dir": str(tmp)}
+        _, questions = self._run(getattr(dt, name), args, False)
+        assert len(questions) == 1 and "Replace these 2 files?" in questions[0]
+        assert all(path.read_text() == "old" for path in kept) and not (tmp / made.format(2)).exists()
+        assert "Successfully" in self._run(getattr(dt, name), args, True)[0]
+        assert kept[0].read_bytes() != b"old" and kept[2].read_text() == "old"
+
+    @pytest.mark.parametrize("source", ["a.docx", "."])
+    def test_word_to_pdf_into_a_folder(self, tmp, source):
+        from tools import desktop_tools as dt
+        for name in ("a.docx", "a.pdf", "other.pdf"):
+            (tmp / name).write_text("old")
+        with patch.object(dt, "_core") as core:
+            _, questions = self._run(dt.word_to_pdf, {"input_docx": str(tmp / source), "output_pdf": str(tmp)}, False)
+        assert not core.method_calls
+        assert len(questions) == 1 and "a.pdf" in questions[0] and "other.pdf" not in questions[0]
+
+
 # ---------------------------------------------------------------------------
 # organize_files_by_type
 # ---------------------------------------------------------------------------
@@ -915,7 +990,7 @@ class TestDesktopToolWrappers:
         from tools import desktop_tools as dt
         with patch.object(dt._core, "pdf_split", return_value="ok") as mock_core:
             result = dt.pdf_split.func("in.pdf", "out", 3)
-        mock_core.assert_called_once_with("in.pdf", "out", 3)
+        mock_core.assert_called_once_with("in.pdf", "out", 3, dt.refuse_replacing)
         assert result == "ok"
 
     def test_pdf_to_images_uses_preference_when_dpi_omitted(self):
@@ -924,7 +999,7 @@ class TestDesktopToolWrappers:
              patch.object(dt._core, "pdf_to_images", return_value="ok") as mock_core:
             result = dt.pdf_to_images.func("in.pdf", "out", "jpg")
         mock_pref.assert_called_once_with("pdf_dpi", 200)
-        mock_core.assert_called_once_with("in.pdf", "out", "jpg", 144)
+        mock_core.assert_called_once_with("in.pdf", "out", "jpg", 144, dt.refuse_replacing)
         assert result == "ok"
 
     def test_process_image_uses_preference_when_quality_omitted(self):

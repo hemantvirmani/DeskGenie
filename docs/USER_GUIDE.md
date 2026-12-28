@@ -101,6 +101,8 @@
 
 > 🛡️ **Moving, copying, organizing, bulk renaming and converting a folder of images never replace an existing file.**
 
+> ✏️ **Before any other tool replaces a file, DeskGenie asks you.** No answer within 5 minutes means no. Scheduled tasks can't replace files, so give their reports a new name each time, such as one with the date. A replaced file does not go to the Recycle Bin. The exception is Python code that DeskGenie writes and runs, which can replace files without asking.
+
 > 🗑️ **Before deleting, DeskGenie shows you the list and waits for your yes.** No answer within 5 minutes means no. Scheduled tasks can't delete files, because nobody is there to approve. Drives without a Recycle Bin, such as network drives, are refused.
 
 ---

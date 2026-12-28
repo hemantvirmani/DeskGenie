@@ -6,7 +6,7 @@ Covered:
   - get_current_time_in_timezone (pytz, valid + invalid)
   - execute_python             (happy path, syntax error, timeout)
   - http_request               (bad JSON, unsupported method — no network)
-  - write_text_file            (new file, overwrite, guards)
+  - write_text_file            (new file, replacing, guards)
 
 Not covered here (require real LLM / network):
   websearch, wiki_search, arvix_search, youtube_tool, get_webpage_content,
@@ -488,21 +488,23 @@ class TestHttpRequest:
 
 
 class TestWriteTextFile:
-    def _write(self, path, content="text", **kwargs):
+    def _write(self, path, content="text", answer=None):
         from tools.custom_tools import write_text_file
-        return write_text_file.invoke({"file_path": str(path), "content": content, **kwargs})
+        with patch("utils.confirmation.ask_user", return_value=answer):
+            return write_text_file.invoke({"file_path": str(path), "content": content})
 
     def test_creates_file_and_missing_folders(self, tmp_path):
         path = tmp_path / "new" / "notes.txt"
         assert str(path) in self._write(path, "café\nline 2")
         assert path.read_text(encoding="utf-8") == "café\nline 2"
 
-    def test_existing_file_is_kept_unless_overwrite_is_set(self, tmp_path):
+    def test_existing_file_is_replaced_only_after_a_yes(self, tmp_path):
         path = tmp_path / "notes.txt"
         path.write_text("old")
-        assert self._write(path, "new").startswith("Error")
+        assert "nobody is there" in self._write(path, "new", answer=None)
+        assert "did not approve" in self._write(path, "new", answer=False)
         assert path.read_text() == "old"
-        assert not self._write(path, "new", overwrite=True).startswith("Error")
+        assert str(path) in self._write(path, "new", answer=True)
         assert path.read_text() == "new"
 
     def test_name_without_folder_is_rejected(self, tmp_path, monkeypatch):
@@ -514,15 +516,29 @@ class TestWriteTextFile:
         path = tmp_path / "config.json"
         path.write_text("{}")
         with patch("tools.custom_tools.get_config_path", return_value=path):
-            assert self._write(path, "x", overwrite=True).startswith("Error")
+            assert self._write(path, "x", answer=True).startswith("Error")
         assert path.read_text() == "{}"
 
     def test_folder_as_path_is_an_error(self, tmp_path):
-        assert self._write(tmp_path, overwrite=True).startswith("Error")
+        assert self._write(tmp_path, answer=True).startswith("Error")
 
     def test_agent_has_the_tool(self):
         from tools.custom_tools import get_custom_tools_list
         assert "write_text_file" in [t.name for t in get_custom_tools_list()]
+
+
+class TestDownloadFile:
+    def test_existing_file_is_replaced_only_after_a_yes(self, tmp_path):
+        from tools.custom_tools import download_file
+        path = tmp_path / "data.csv"
+        path.write_text("old")
+        args = {"url": "https://example.com/data.csv", "file_name": "data.csv"}
+        for answer, expected in ((None, "old"), (False, "old"), (True, "new")):
+            with patch.object(config, "FILES_DIR", str(tmp_path)), \
+                 patch("tools.custom_tools.requests.get", return_value=MagicMock(content=b"new")), \
+                 patch("utils.confirmation.ask_user", return_value=answer):
+                download_file.invoke(args)
+            assert path.read_text() == expected
 
 
 class TestWebpageContent:
@@ -644,7 +660,7 @@ class TestReadFile:
         assert "call read_file again with start=10" in first and "THE END" not in first
         assert "THE END" in rest
 
-    def test_pdf_text_can_be_saved_but_replaces_nothing(self, tmp_path):
+    def test_pdf_text_can_be_saved_but_replaces_nothing_unasked(self, tmp_path):
         from tools.custom_tools import read_file
         args = {"file_name": self._pdf(tmp_path / "a.pdf", "hello"), "save_text_to": str(tmp_path / "a.txt")}
         assert str(tmp_path / "a.txt") in read_file.invoke(args)

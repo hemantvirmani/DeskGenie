@@ -4,14 +4,19 @@ The chat and the command line each set how to ask. Scheduled tasks and the bench
 since nobody is there to answer.
 """
 
+import os
 import threading
 import uuid
 from contextvars import ContextVar
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, List, Optional
 
 from app import config
+from resources.error_strings import DesktopToolErrors as DTE
+from resources.ui_strings import DesktopToolStrings as DTS
 
 Asker = Callable[[str], bool]
+
+_MAX_LISTED = 20  # Longest list of files shown to the user or returned to the model
 
 # LangGraph copies the context into the threads that run tools, so each chat keeps its own asker
 _asker: ContextVar[Optional[Asker]] = ContextVar("confirmation_asker", default=None)
@@ -37,6 +42,38 @@ def ask_user(question: str) -> Optional[bool]:
     """
     asker = _asker.get()
     return asker(question) if asker else None
+
+
+def list_items(items: List[str]) -> str:
+    """List files one per line, cutting a long list short.
+
+    Args:
+        items: Paths to list.
+
+    Returns:
+        The list as text.
+    """
+    extra = len(items) - _MAX_LISTED
+    return "\n".join(items[:_MAX_LISTED] + ([DTS.MORE_ITEMS.format(count=extra)] if extra > 0 else []))
+
+
+def refuse_replacing(paths: List[str]) -> str:
+    """Ask the user before a tool replaces files. Asks nothing if none of them exist yet.
+
+    Args:
+        paths: Every file the tool is about to save.
+
+    Returns:
+        Empty if the tool may save, otherwise the message to return instead of saving.
+    """
+    existing = [os.path.abspath(path) for path in paths if os.path.isfile(path)]
+    if not existing:
+        return ""
+    question = DTS.CONFIRM_REPLACE_ONE if len(existing) == 1 else DTS.CONFIRM_REPLACE.format(count=len(existing))
+    approved = ask_user(f"{question}\n{list_items(existing)}")
+    if approved:
+        return ""
+    return (DTE.REPLACE_NOBODY_TO_ASK if approved is None else DTE.REPLACE_DECLINED).format(items=list_items(existing))
 
 
 def ask_in_console(question: str) -> bool:

@@ -133,6 +133,8 @@ class DesktopToolStrings:
     MOVE_OR_COPY_FILES = "Moving or Copying Files"
     DELETE_FILES = "Deleting Files"
     CONFIRM_DELETE = "Move {count} to the Recycle Bin?\n{items}"
+    CONFIRM_REPLACE_ONE = "Replace this file?"
+    CONFIRM_REPLACE = "Replace these {count} files?"
     ITEM_COUNT_ONE = "1 item"
     ITEM_COUNT = "{count} items"
     FOLDER_ITEM = "{path} (folder with {files} files)"

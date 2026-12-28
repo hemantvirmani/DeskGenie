@@ -15,7 +15,7 @@ import time
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from typing import Iterator, List, Optional
+from typing import Callable, Iterator, List, Optional
 
 # PDF handling
 import openpyxl
@@ -137,13 +137,15 @@ def pdf_merge(pdf_files: str, output_pdf: str) -> str:
         return f"Error merging PDFs: {e}"
 
 
-def pdf_split(input_pdf: str, output_dir: str, pages_per_split: int = 1) -> str:
+def pdf_split(input_pdf: str, output_dir: str, pages_per_split: int = 1,
+              refuse_replacing: Optional[Callable[[List[str]], str]] = None) -> str:
     """Split a PDF into multiple smaller PDFs.
 
     Args:
         input_pdf: Path to the source PDF file
         output_dir: Directory to save split PDF files
         pages_per_split: Number of pages per split file (default: 1)
+        refuse_replacing: Gets the paths about to be saved; returns a message to stop, or an empty string
 
     Returns:
         str: Success message with number of files created
@@ -153,22 +155,24 @@ def pdf_split(input_pdf: str, output_dir: str, pages_per_split: int = 1) -> str:
         reader = PdfReader(input_pdf)
         total_pages = len(reader.pages)
         base_name = Path(input_pdf).stem
-        created_files = []
-        for i in range(0, total_pages, pages_per_split):
+        starts = range(0, total_pages, pages_per_split)
+        output_paths = [os.path.join(output_dir, f"{base_name}_part{n}.pdf") for n in range(1, len(starts) + 1)]
+        if refuse_replacing and (refusal := refuse_replacing(output_paths)):
+            return refusal
+        for i, output_path in zip(starts, output_paths):
             writer = PdfWriter()
             end_page = min(i + pages_per_split, total_pages)
             for j in range(i, end_page):
                 writer.add_page(reader.pages[j])
-            output_path = os.path.join(output_dir, f"{base_name}_part{i // pages_per_split + 1}.pdf")
             with open(output_path, "wb") as f:
                 writer.write(f)
-            created_files.append(output_path)
-        return f"Successfully split '{input_pdf}' into {len(created_files)} files in '{output_dir}'"
+        return f"Successfully split '{input_pdf}' into {len(output_paths)} files in '{output_dir}'"
     except Exception as e:
         return f"Error splitting PDF: {e}"
 
 
-def pdf_to_images(input_pdf: str, output_dir: str, image_format: str = "png", dpi: int = 200) -> str:
+def pdf_to_images(input_pdf: str, output_dir: str, image_format: str = "png", dpi: int = 200,
+                  refuse_replacing: Optional[Callable[[List[str]], str]] = None) -> str:
     """Convert PDF pages to images.
 
     Args:
@@ -176,6 +180,7 @@ def pdf_to_images(input_pdf: str, output_dir: str, image_format: str = "png", dp
         output_dir: Directory to save image files
         image_format: Output format - 'png' or 'jpg' (default: 'png')
         dpi: Resolution in DPI (default: 200)
+        refuse_replacing: Gets the paths about to be saved; returns a message to stop, or an empty string
 
     Returns:
         str: Success message with number of images created
@@ -184,18 +189,17 @@ def pdf_to_images(input_pdf: str, output_dir: str, image_format: str = "png", dp
         os.makedirs(output_dir, exist_ok=True)
         doc = pymupdf.open(input_pdf)
         base_name = Path(input_pdf).stem
-        created_files = []
+        output_paths = [os.path.join(output_dir, f"{base_name}_page{n}.{image_format}") for n in range(1, len(doc) + 1)]
+        if refuse_replacing and (refusal := refuse_replacing(output_paths)):
+            return refusal
         zoom = dpi / 72
         matrix = pymupdf.Matrix(zoom, zoom)
-        for i, page in enumerate(doc):
-            pix = page.get_pixmap(matrix=matrix)
-            output_path = os.path.join(output_dir, f"{base_name}_page{i + 1}.{image_format}")
-            pix.save(output_path)
-            created_files.append(output_path)
+        for page, output_path in zip(doc, output_paths):
+            page.get_pixmap(matrix=matrix).save(output_path)
         doc.close()
-        names = [os.path.basename(path) for path in created_files]
+        names = [os.path.basename(path) for path in output_paths]
         files = names[0] if len(names) == 1 else f"{names[0]} to {names[-1]}"
-        return f"Successfully converted {len(created_files)} pages to {image_format.upper()} images in '{output_dir}': {files}"
+        return f"Successfully converted {len(output_paths)} pages to {image_format.upper()} images in '{output_dir}': {files}"
     except Exception as e:
         return f"Error converting PDF to images: {e}"
 

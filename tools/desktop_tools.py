@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 from langchain_core.tools import tool
 from utils.langfuse_tracking import track_tool_call
-from utils.confirmation import ask_user
+from utils.confirmation import ask_user, list_items, refuse_replacing
 from utils.log_streamer import get_global_logger, log_tool_call
 from utils.recycle_bin import recycle
 from utils.data_dir import (
@@ -36,8 +36,6 @@ from resources.error_strings import DesktopToolErrors as DTE
 from resources.state_strings import DesktopToolReturns as DTR
 from resources.ui_strings import DesktopToolStrings as DTS
 import tools.core.files as _core
-
-_MAX_LISTED = 20  # Longest list of files shown to the user or returned to the model
 
 
 # ============================================================================
@@ -73,12 +71,6 @@ def _expand_items(paths: List[str]) -> Tuple[List[str], str]:
     return [i for i in items if not any(parent != i and Path(i).is_relative_to(parent) for parent in items)], ""
 
 
-def _list_items(items: List[str]) -> str:
-    """List files one per line, cutting a long list short."""
-    extra = len(items) - _MAX_LISTED
-    return "\n".join(items[:_MAX_LISTED] + ([DTS.MORE_ITEMS.format(count=extra)] if extra > 0 else []))
-
-
 def _count_items(items: List[str]) -> str:
     """Return '1 item' or '3 items'."""
     return DTS.ITEM_COUNT_ONE if len(items) == 1 else DTS.ITEM_COUNT.format(count=len(items))
@@ -103,11 +95,13 @@ def pdf_edit_pages(operation: str, input_pdf: str, output_pdf: str, page_range: 
     Returns:
         str: Success message or error description
     """
+    if operation not in ("extract", "delete"):
+        return DTE.PDF_EDIT_OPERATION.format(operation=operation)
+    if refusal := refuse_replacing([output_pdf]):
+        return refusal
     if operation == "extract":
         return _core.pdf_extract_pages(input_pdf, output_pdf, page_range)
-    if operation == "delete":
-        return _core.pdf_delete_pages(input_pdf, output_pdf, page_range)
-    return DTE.PDF_EDIT_OPERATION.format(operation=operation)
+    return _core.pdf_delete_pages(input_pdf, output_pdf, page_range)
 
 
 @tool
@@ -123,7 +117,7 @@ def pdf_merge(pdf_files: str, output_pdf: str) -> str:
     Returns:
         str: Success message or error description
     """
-    return _core.pdf_merge(pdf_files, output_pdf)
+    return refuse_replacing([output_pdf]) or _core.pdf_merge(pdf_files, output_pdf)
 
 
 @tool
@@ -140,7 +134,7 @@ def pdf_split(input_pdf: str, output_dir: str, pages_per_split: int = 1) -> str:
     Returns:
         str: Success message with list of created files
     """
-    return _core.pdf_split(input_pdf, output_dir, pages_per_split)
+    return _core.pdf_split(input_pdf, output_dir, pages_per_split, refuse_replacing)
 
 
 @tool
@@ -161,7 +155,7 @@ def pdf_to_images(input_pdf: str, output_dir: str, image_format: str = "png", dp
     if dpi is None:
         from utils.user_config import get_preference
         dpi = get_preference("pdf_dpi", 200)
-    return _core.pdf_to_images(input_pdf, output_dir, image_format, dpi)
+    return _core.pdf_to_images(input_pdf, output_dir, image_format, dpi, refuse_replacing)
 
 
 # ============================================================================
@@ -202,6 +196,8 @@ def process_image(operation: str, input_image: str, output_image: str,
         quality = get_preference("image_quality", 85)
     if operation == "convert" and os.path.isdir(input_image):
         return _core.batch_convert_images(input_image, output_image, folder_format, quality)
+    if refusal := refuse_replacing([output_image]):
+        return refusal
     return _core.process_image(operation, input_image, output_image, width, height, quality, target_size_kb, maintain_aspect)
 
 
@@ -218,7 +214,7 @@ def images_to_pdf(image_files: str, output_pdf: str) -> str:
     Returns:
         str: Success message or error description
     """
-    return _core.images_to_pdf(image_files, output_pdf)
+    return refuse_replacing([output_pdf]) or _core.images_to_pdf(image_files, output_pdf)
 
 
 # ============================================================================
@@ -345,7 +341,7 @@ def delete_files(paths: List[str]) -> str:
         return error
     shown = [DTS.FOLDER_ITEM.format(path=item, files=sum(len(files) for _, _, files in os.walk(item)))
              if os.path.isdir(item) else item for item in items]
-    approved = ask_user(DTS.CONFIRM_DELETE.format(count=_count_items(items), items=_list_items(shown)))
+    approved = ask_user(DTS.CONFIRM_DELETE.format(count=_count_items(items), items=list_items(shown)))
     if approved is None:
         return DTE.DELETE_NOBODY_TO_ASK
     if not approved:
@@ -360,9 +356,9 @@ def delete_files(paths: List[str]) -> str:
             failed.append(f"{item}: {e}")
     results = []
     if failed:
-        results.append(DTE.DELETE_FAILED.format(count=_count_items(failed), items=_list_items(failed)))
+        results.append(DTE.DELETE_FAILED.format(count=_count_items(failed), items=list_items(failed)))
     if deleted:
-        results.append(DTR.FILES_RECYCLED.format(items=_list_items(deleted)))
+        results.append(DTR.FILES_RECYCLED.format(items=list_items(deleted)))
     return "\n".join(results)
 
 
@@ -383,7 +379,11 @@ def word_to_pdf(input_docx: str, output_pdf: str) -> str:
     Returns:
         str: Success message or error description
     """
-    return _core.word_to_pdf(input_docx, output_pdf)
+    outputs = [output_pdf]
+    if os.path.isdir(output_pdf):  # the converter names the files itself, and also takes a folder of Word files
+        sources = Path(input_docx).glob("*.docx") if os.path.isdir(input_docx) else [Path(input_docx)]
+        outputs = [os.path.join(output_pdf, f"{source.stem}.pdf") for source in sources]
+    return refuse_replacing(outputs) or _core.word_to_pdf(input_docx, output_pdf)
 
 
 @tool
@@ -401,7 +401,7 @@ def ocr_image(input_image: str, output_txt: Optional[str] = None, language: str 
     Returns:
         str: Extracted text or error if Tesseract not available
     """
-    return _core.ocr_image(input_image, output_txt, language)
+    return refuse_replacing([output_txt] if output_txt else []) or _core.ocr_image(input_image, output_txt, language)
 
 
 # ============================================================================
@@ -422,7 +422,7 @@ def video_to_audio(input_video: str, output_audio: str, audio_format: str = "mp3
     Returns:
         str: Success message or error description
     """
-    return _core.video_to_audio(input_video, output_audio, audio_format)
+    return refuse_replacing([output_audio]) or _core.video_to_audio(input_video, output_audio, audio_format)
 
 
 @tool
@@ -439,7 +439,7 @@ def compress_video(input_video: str, output_video: str, target_size_mb: int = 50
     Returns:
         str: Success message with compression results
     """
-    return _core.compress_video(input_video, output_video, target_size_mb)
+    return refuse_replacing([output_video]) or _core.compress_video(input_video, output_video, target_size_mb)
 
 
 @tool

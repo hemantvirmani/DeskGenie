@@ -166,7 +166,6 @@ DeskGenie/
 
 **Safety and reliability**
 
-- [ ] Ask for confirmation before overwriting files
 - [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
 
 **Everyday tools**

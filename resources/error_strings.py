@@ -62,7 +62,6 @@ class ToolErrors:
 
     # Write Text File
     WRITE_FILE_FULL_PATH = "Error: The file must have a full path, not '{path}'. Use get_directory to find the folder."
-    WRITE_FILE_EXISTS = "Error: {path} already exists and was not changed. Replace it only if the user wants that; otherwise use another name."
     WRITE_FILE_CONFIG = "Error: DeskGenie's own config.json cannot be changed."
     WRITE_FILE_FAILED = "Error: Failed to write {path}. Reason: {error}"
 
@@ -119,6 +118,10 @@ class DesktopToolErrors:
     DELETE_DECLINED = "The user did not approve, so nothing was deleted. Do not delete it another way."
     DELETE_NOBODY_TO_ASK = "Error: Nothing was deleted, because deleting needs the user's approval and nobody is there to give it. Do not delete it another way."
     DELETE_FAILED = "Error: Could not move {count} to the Recycle Bin:\n{items}"
+
+    # Replacing files
+    REPLACE_DECLINED = "The user did not approve replacing these files, so nothing was saved. Do not replace them another way. Offer to save under another name.\n{items}"
+    REPLACE_NOBODY_TO_ASK = "Error: Nothing was saved, because these files already exist and nobody is there to approve replacing them. Do not replace them another way. Save under another name.\n{items}"
 
     # File Operations
     FILE_ORGANIZE = "Error organizing files: {error}"

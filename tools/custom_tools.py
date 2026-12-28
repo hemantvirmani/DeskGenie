@@ -19,6 +19,7 @@ from pytube import extract
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool
 from tools.core.files import document_text
+from utils.confirmation import refuse_replacing
 from utils.data_dir import get_config_path
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import log_tool_call, get_global_logger
@@ -75,19 +76,20 @@ def _text_part(text: str, start: int, tool_name: str) -> str:
     return text[start:]
 
 
-def _save_text(file_path: str, content: str, overwrite: bool = False) -> str:
-    """Write a text file at a full path, creating folders. Returns a confirmation or an error."""
+def _save_text(file_path: str, content: str) -> str:
+    """Write a text file at a full path, creating folders. Asks before replacing. Returns a confirmation or an error."""
     path = os.path.expanduser(file_path)
     if not os.path.isabs(path):
         return TE.WRITE_FILE_FULL_PATH.format(path=file_path)
     try:
         if os.path.exists(path) and os.path.exists(get_config_path()) and os.path.samefile(path, get_config_path()):
             return TE.WRITE_FILE_CONFIG
+        replacing = os.path.isfile(path)
+        if refusal := refuse_replacing([path]):
+            return refusal
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w' if overwrite else 'x', encoding='utf-8') as f:
+        with open(path, 'w' if replacing else 'x', encoding='utf-8') as f:
             f.write(content)
-    except FileExistsError:
-        return TE.WRITE_FILE_EXISTS.format(path=path)
     except Exception as e:
         return TE.WRITE_FILE_FAILED.format(path=path, error=e)
     return TR.FILE_WRITTEN.format(count=len(content), path=path)
@@ -386,7 +388,7 @@ def read_file(file_name: str, start: int = 0, save_text_to: str = "") -> str:
         file_name (str): Full path to the file (e.g., 'C:/Users/me/Documents/sales.csv'), or just the name
             of a file in the 'files' folder (e.g., 'data.xlsx', without the 'files/' prefix).
         start (int): PDF and Word only: character position to start from, to read the next part of a long file.
-        save_text_to (str): PDF and Word only: full path of a new .txt file for all the text, instead of returning it.
+        save_text_to (str): PDF and Word only: full path of a .txt file for all the text, instead of returning it.
 
     Returns:
         str: The file content as text.
@@ -666,18 +668,19 @@ def http_request(method: str, url: str, headers_json: str = "{}", body_json: str
 @tool
 @track_tool_call("write_text_file")
 @log_tool_call(S.WRITE_TEXT_FILE_CALLED)
-def write_text_file(file_path: str, content: str, overwrite: bool = False) -> str:
+def write_text_file(file_path: str, content: str) -> str:
     """Write text to a file, such as .txt, .md, .csv or .json. Creates missing folders.
+
+    If the file already exists, this asks the user to approve replacing it, so call it directly instead of asking first.
 
     Args:
         file_path (str): Full path to the file (e.g., 'C:/Users/me/Documents/notes.txt').
         content (str): The exact text the file should contain.
-        overwrite (bool): Replace the file if it already exists. Set to True only if the user wants that.
 
     Returns:
         str: Confirmation with the path, or an error message.
     """
-    return _save_text(file_path, content, overwrite)
+    return _save_text(file_path, content)
 
 @tool
 @track_tool_call("download_file")
@@ -708,6 +711,8 @@ def download_file(url: str, file_name: str) -> str:
 
     os.makedirs(config.FILES_DIR, exist_ok=True)
     dest = os.path.join(config.FILES_DIR, file_name)
+    if refusal := refuse_replacing([dest]):
+        return refusal
     try:
         with open(dest, "wb") as f:
             f.write(r.content)
