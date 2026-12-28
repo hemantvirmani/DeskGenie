@@ -16,6 +16,7 @@ This module performs file system operations that can MODIFY or DELETE files.
 This is a hobbyist open-source project for educational purposes.
 """
 
+import os
 import shutil
 from typing import Optional
 from langchain_core.tools import tool
@@ -27,6 +28,7 @@ from utils.data_dir import (
     get_roaming_appdata_dir, get_temp_dir, get_all_user_dirs, get_all_system_dirs,
     resolve_path_alias
 )
+from resources.error_strings import DesktopToolErrors as DTE
 from resources.ui_strings import DesktopToolStrings as DTS
 import tools.core.files as _core
 
@@ -36,37 +38,25 @@ import tools.core.files as _core
 # ============================================================================
 
 @tool
-@track_tool_call("pdf_extract_pages")
-@log_tool_call(DTS.PDF_EXTRACT_PAGES)
-def pdf_extract_pages(input_pdf: str, output_pdf: str, page_range: str) -> str:
-    """Extract specific pages from a PDF file and save to a new PDF.
+@track_tool_call("pdf_edit_pages")
+@log_tool_call(DTS.PDF_EDIT_PAGES)
+def pdf_edit_pages(operation: str, input_pdf: str, output_pdf: str, page_range: str) -> str:
+    """Save a new PDF with only some pages of another ('extract'), or without them ('delete').
 
     Args:
+        operation: 'extract' to keep only the pages in page_range, or 'delete' to remove them
         input_pdf: Path to the source PDF file
         output_pdf: Path for the output PDF file
-        page_range: Page range to extract (e.g., "1-3", "1,3,5", "last2" for last 2 pages, "first3" for first 3 pages)
+        page_range: The pages to extract or delete (e.g., "1-3", "1,3,5", "last2" for last 2 pages, "first3" for first 3 pages)
 
     Returns:
         str: Success message or error description
     """
-    return _core.pdf_extract_pages(input_pdf, output_pdf, page_range)
-
-
-@tool
-@track_tool_call("pdf_delete_pages")
-@log_tool_call(DTS.PDF_DELETE_PAGES)
-def pdf_delete_pages(input_pdf: str, output_pdf: str, page_range: str) -> str:
-    """Delete specific pages from a PDF file and save the result.
-
-    Args:
-        input_pdf: Path to the source PDF file
-        output_pdf: Path for the output PDF file
-        page_range: Page range to delete (e.g., "1-3", "1,3,5", "last2" for last 2 pages)
-
-    Returns:
-        str: Success message or error description
-    """
-    return _core.pdf_delete_pages(input_pdf, output_pdf, page_range)
+    if operation == "extract":
+        return _core.pdf_extract_pages(input_pdf, output_pdf, page_range)
+    if operation == "delete":
+        return _core.pdf_delete_pages(input_pdf, output_pdf, page_range)
+    return DTE.PDF_EDIT_OPERATION.format(operation=operation)
 
 
 @tool
@@ -133,23 +123,25 @@ def pdf_to_images(input_pdf: str, output_dir: str, image_format: str = "png", dp
 def process_image(operation: str, input_image: str, output_image: str,
                   width: Optional[int] = None, height: Optional[int] = None,
                   quality: Optional[int] = None, target_size_kb: int = 500,
-                  maintain_aspect: bool = True) -> str:
-    """Convert, resize, or compress an image.
+                  maintain_aspect: bool = True, folder_format: str = "jpg") -> str:
+    """Convert, resize, or compress an image, or convert all images in a folder.
 
     Operations:
     - 'convert': Change image format (determined by output_image extension). Supports HEIC, PNG, JPG, WebP, BMP, GIF, TIFF.
+      To convert every image in a folder, give folders as input_image and output_image, and set folder_format.
     - 'resize': Change image dimensions. Provide width and/or height in pixels.
     - 'compress': Reduce image file size to target_size_kb (output should be .jpg for best results).
 
     Args:
         operation: 'convert', 'resize', or 'compress'
-        input_image: Path to the source image
-        output_image: Path for the output image
+        input_image: Path to the source image, or a folder to convert
+        output_image: Path for the output image, or the output folder
         width: Target width in pixels for resize (optional)
         height: Target height in pixels for resize (optional)
         quality: Quality for lossy formats 1-100 (default: from user config, or 85)
         target_size_kb: Target file size in KB for compress (default: 500)
         maintain_aspect: Keep aspect ratio for resize (default: True)
+        folder_format: Target format when converting a folder: 'jpg', 'png' or 'webp' (default: 'jpg')
 
     Returns:
         str: Success message or error description
@@ -157,6 +149,8 @@ def process_image(operation: str, input_image: str, output_image: str,
     if quality is None:
         from utils.user_config import get_preference
         quality = get_preference("image_quality", 85)
+    if operation == "convert" and os.path.isdir(input_image):
+        return _core.batch_convert_images(input_image, output_image, folder_format, quality)
     return _core.process_image(operation, input_image, output_image, width, height, quality, target_size_kb, maintain_aspect)
 
 
@@ -174,27 +168,6 @@ def images_to_pdf(image_files: str, output_pdf: str) -> str:
         str: Success message or error description
     """
     return _core.images_to_pdf(image_files, output_pdf)
-
-
-@tool
-@track_tool_call("batch_convert_images")
-@log_tool_call(DTS.BATCH_CONVERT)
-def batch_convert_images(input_dir: str, output_dir: str, output_format: str = "jpg", quality: Optional[int] = None) -> str:
-    """Convert all images in a directory to a specified format.
-
-    Args:
-        input_dir: Directory containing source images
-        output_dir: Directory for converted images
-        output_format: Target format - 'jpg', 'png', 'webp' (default: 'jpg')
-        quality: Quality for lossy formats (1-100, default: from user config, or 85)
-
-    Returns:
-        str: Summary of conversion results
-    """
-    if quality is None:
-        from utils.user_config import get_preference
-        quality = get_preference("image_quality", 85)
-    return _core.batch_convert_images(input_dir, output_dir, output_format, quality)
 
 
 # ============================================================================
@@ -269,22 +242,6 @@ def word_to_pdf(input_docx: str, output_pdf: str) -> str:
         str: Success message or error description
     """
     return _core.word_to_pdf(input_docx, output_pdf)
-
-
-@tool
-@track_tool_call("extract_text_from_pdf")
-@log_tool_call(DTS.EXTRACT_TEXT_PDF)
-def extract_text_from_pdf(input_pdf: str, output_txt: Optional[str] = None) -> str:
-    """Extract all text from a PDF file.
-
-    Args:
-        input_pdf: Path to the PDF file
-        output_txt: Optional path to save extracted text (if not provided, returns text directly)
-
-    Returns:
-        str: Extracted text or success message if saved to file
-    """
-    return _core.extract_text_from_pdf(input_pdf, output_txt)
 
 
 @tool
@@ -366,10 +323,11 @@ def get_media_info(file_path: str) -> str:
 @track_tool_call("get_directory")
 @log_tool_call(DTS.GET_DIRECTORY)
 def get_directory(name: str = "") -> str:
-    """Get the path to a user or system directory, or list all available directories and aliases.
+    """Get the full path of a user or system directory, an alias, or a path that starts with one.
 
     User directories: home, documents (docs), downloads, desktop, pictures (photos), videos (movies), music
     System directories: appdata, localappdata, roaming, temp (tmp)
+    Also accepts aliases from the user's config, and paths such as 'downloads/report.pdf'.
     Leave name empty or pass 'all' to list every directory and configured alias.
 
     Args:
@@ -378,7 +336,6 @@ def get_directory(name: str = "") -> str:
     Returns:
         str: Full path to the directory, or a formatted list of all directories.
     """
-    import os
     try:
         dir_map = {
             "home": get_home_dir,
@@ -433,57 +390,17 @@ def get_directory(name: str = "") -> str:
         if resolved:
             return str(resolved)
 
+        first, *rest = name.replace("\\", "/").split("/")
+        base = resolve_path_alias(first) if rest else None
+        if base:
+            return str(base.joinpath(*[part for part in rest if part]))
+        if os.path.isabs(name):
+            return name
+
         return f"Unknown directory: {name}. Valid: home, documents, downloads, desktop, pictures, videos, music, appdata, localappdata, roaming, temp"
 
     except Exception as e:
         return f"Error getting directory: {e}"
-
-
-@tool
-@track_tool_call("resolve_path")
-@log_tool_call(DTS.RESOLVING_PATH)
-def resolve_path(path_or_alias: str) -> str:
-    """Resolve a path alias or expand a path with special prefixes.
-
-    Supports:
-    - User-defined aliases from config.json (e.g., "prax", "finance")
-    - Built-in aliases:
-      - ~, home -> Home directory
-      - documents, docs -> Documents
-      - downloads -> Downloads
-      - desktop -> Desktop
-      - pictures, photos -> Pictures
-      - videos, movies -> Videos
-      - music -> Music
-      - appdata, localappdata -> Local AppData
-      - roaming -> Roaming AppData
-      - temp, tmp -> Temp directory
-
-    Args:
-        path_or_alias: A path alias or path starting with an alias (e.g., "downloads/myfile.txt")
-
-    Returns:
-        str: Resolved full path
-    """
-    try:
-        resolved = resolve_path_alias(path_or_alias)
-        if resolved:
-            return str(resolved)
-
-        parts = path_or_alias.replace("\\", "/").split("/")
-        first_part = parts[0]
-        base = resolve_path_alias(first_part)
-        if base:
-            full_path = base
-            for part in parts[1:]:
-                if part:
-                    full_path = full_path / part
-            return str(full_path)
-
-        return path_or_alias
-
-    except Exception as e:
-        return f"Error resolving path: {e}"
 
 
 @tool
@@ -520,8 +437,7 @@ def get_desktop_tools_list() -> list:
     """
     return [
         # PDF Tools
-        pdf_extract_pages,
-        pdf_delete_pages,
+        pdf_edit_pages,
         pdf_merge,
         pdf_split,
         pdf_to_images,
@@ -529,7 +445,6 @@ def get_desktop_tools_list() -> list:
         # Image Tools
         process_image,
         images_to_pdf,
-        batch_convert_images,
 
         # File Management Tools
         batch_rename_files,
@@ -538,7 +453,6 @@ def get_desktop_tools_list() -> list:
 
         # Document Tools
         word_to_pdf,
-        extract_text_from_pdf,
         # Hidden unless Tesseract is installed; analyze_image also reads text in images
         *([ocr_image] if shutil.which("tesseract") else []),
 
@@ -550,5 +464,4 @@ def get_desktop_tools_list() -> list:
         # Directory Tools
         list_directory,
         get_directory,
-        resolve_path,
     ]

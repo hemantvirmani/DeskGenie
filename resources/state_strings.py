@@ -41,7 +41,7 @@ class ToolReturns:
     ARVIX_RESULTS = "arvix_results"
 
     # Web
-    WEBPAGE_PART = "\n\n[Characters {start} to {end} of {total}. To read on, call get_webpage_content again with start={end}.]"
+    TEXT_PART = "\n\n[Characters {start} to {end} of {total}. To read on, call {tool} again with start={end}.]"
     HTTP_RESPONSE_CUT = "\n\n[Response cut at {limit} of {total} characters. Use the API's filter or paging options to get less, or read a public page in parts with get_webpage_content.]"
 
     # Files

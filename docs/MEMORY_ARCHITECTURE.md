@@ -191,7 +191,7 @@ section is kept here so the decision is visible and revisitable.
 ## Relevant past context
 [April 3 — "PDF experiments" chat]
 Q: How do I extract the last 3 pages of a report?
-A: Used pdf_extract_pages with range "last3", saved to ~/Downloads/report_extract.pdf
+A: Used pdf_edit_pages with range "last3", saved to ~/Downloads/report_extract.pdf
 
 [March 28 — "Client work" chat]
 Q: Convert all PDFs in the designs folder to images

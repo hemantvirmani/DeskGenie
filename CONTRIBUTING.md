@@ -214,10 +214,11 @@ Write tests for new functionality using pytest:
 
 ```python
 import pytest
-from tools.desktop_tools import pdf_extract_pages
+from tools.desktop_tools import pdf_edit_pages
 
-def test_pdf_extract_pages():
-    result = pdf_extract_pages.invoke({
+def test_pdf_edit_pages():
+    result = pdf_edit_pages.invoke({
+        "operation": "extract",
         "input_pdf": "test.pdf",
         "output_pdf": "output.pdf",
         "page_range": "1-3"

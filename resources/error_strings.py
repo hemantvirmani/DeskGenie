@@ -57,9 +57,12 @@ class ToolErrors:
     HTTP_REQUEST_FAILED = "http_request failed ({method} {url}): {error}"
     HTTP_REQUEST_BAD_JSON = "http_request: invalid JSON for {param}: {error}"
 
+    # PDF
+    PDF_READ = "Error: Failed to read PDF file. Reason: {error}"
+
     # Write Text File
-    WRITE_FILE_FULL_PATH = "Error: file_path must be a full path, not '{path}'. Use get_directory or resolve_path to find the folder."
-    WRITE_FILE_EXISTS = "Error: {path} already exists and was not changed. Set overwrite=True only if the user wants it replaced."
+    WRITE_FILE_FULL_PATH = "Error: The file must have a full path, not '{path}'. Use get_directory to find the folder."
+    WRITE_FILE_EXISTS = "Error: {path} already exists and was not changed. Replace it only if the user wants that; otherwise use another name."
     WRITE_FILE_CONFIG = "Error: DeskGenie's own config.json cannot be changed."
     WRITE_FILE_FAILED = "Error: Failed to write {path}. Reason: {error}"
 
@@ -80,6 +83,8 @@ class ToolErrors:
 
 class DesktopToolErrors:
     """Error strings for desktop tool operations."""
+
+    PDF_EDIT_OPERATION = "Error: Unknown operation '{operation}'. Use 'extract' or 'delete'."
 
     # PDF Operations
     PDF_INVALID_PAGE_RANGE = "Error: Invalid page range '{page_range}'. Total pages: {total_pages}"

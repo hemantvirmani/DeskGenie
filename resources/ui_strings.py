@@ -116,16 +116,13 @@ class DesktopToolStrings:
     """
 
     # PDF Tools
-    PDF_EXTRACT_PAGES = "Extracting PDF Pages"
-    PDF_DELETE_PAGES = "Deleting PDF Pages"
+    PDF_EDIT_PAGES = "Editing PDF Pages"
     PDF_MERGE = "Merging PDFs"
     PDF_SPLIT = "Splitting PDF"
     PDF_TO_IMAGES = "Converting PDF to Images"
-    EXTRACT_TEXT_PDF = "Extracting Text from PDF"
 
     # Image Tools
     PROCESS_IMAGE = "Processing Image"
-    BATCH_CONVERT = "Batch Converting Images"
     IMAGES_TO_PDF = "Converting Images to PDF"
 
     # File Management Tools
@@ -144,7 +141,6 @@ class DesktopToolStrings:
 
     # Directory / System Tools
     GET_DIRECTORY = "Get Directory"
-    RESOLVING_PATH = "Resolving Path"
     LIST_DIRECTORY = "List Directory"
 
 

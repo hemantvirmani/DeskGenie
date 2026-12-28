@@ -31,6 +31,7 @@ import json
 import subprocess
 import sys
 import pandas as pd
+import pymupdf
 import speech_recognition as sr
 from pydub import AudioSegment
 from pypdf import PdfReader
@@ -63,6 +64,33 @@ def _wait_before_retry(response: requests.Response, attempt: int) -> bool:
     get_global_logger().info(S.RATE_LIMIT_WAIT.format(seconds=seconds))
     time.sleep(seconds)
     return True
+
+
+def _text_part(text: str, start: int, tool_name: str) -> str:
+    """Return the part of a long text from start, with a note on how to read on."""
+    start = max(start, 0)
+    end = start + config.MAX_TOOL_TEXT_CHARS
+    if end < len(text):
+        return text[start:end] + TR.TEXT_PART.format(start=start, end=end, total=len(text), tool=tool_name)
+    return text[start:]
+
+
+def _save_text(file_path: str, content: str, overwrite: bool = False) -> str:
+    """Write a text file at a full path, creating folders. Returns a confirmation or an error."""
+    path = os.path.expanduser(file_path)
+    if not os.path.isabs(path):
+        return TE.WRITE_FILE_FULL_PATH.format(path=file_path)
+    try:
+        if os.path.exists(path) and os.path.exists(get_config_path()) and os.path.samefile(path, get_config_path()):
+            return TE.WRITE_FILE_CONFIG
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w' if overwrite else 'x', encoding='utf-8') as f:
+            f.write(content)
+    except FileExistsError:
+        return TE.WRITE_FILE_EXISTS.format(path=path)
+    except Exception as e:
+        return TE.WRITE_FILE_FAILED.format(path=path, error=e)
+    return TR.FILE_WRITTEN.format(count=len(content), path=path)
 
 
 def _sanitize_file_path(file_name: str) -> tuple:
@@ -341,31 +369,40 @@ def get_webpage_content(page_url: str, start: int = 0) -> str:
             else:
                 # return the raw content
                 text = r.text
-        start = max(start, 0)
-        end = start + config.MAX_WEB_RESPONSE_CHARS
-        if end < len(text):
-            return text[start:end] + TR.WEBPAGE_PART.format(start=start, end=end, total=len(text))
-        return text[start:]
+        return _text_part(text, start, "get_webpage_content")
     except Exception as e:
         return TE.WEBPAGE_FETCH.format(error=e)
 
 @tool
 @track_tool_call("read_file")
 @log_tool_call(S.READ_FILE_CALLED)
-def read_file(file_name: str) -> str:
+def read_file(file_name: str, start: int = 0, save_text_to: str = "") -> str:
     """
-    Read a data or text file and return its content.
-    Supports Excel spreadsheets (.xlsx) returned as a Markdown table,
+    Read a PDF, data or text file and return its content.
+    Supports PDFs (long ones come in parts), Excel spreadsheets (.xlsx) returned as a Markdown table,
     and Python scripts (.py) returned as raw source code.
 
     Args:
         file_name (str): Full path to the file (e.g., 'C:/Users/me/Documents/sales.csv'), or just the name
             of a file in the 'files' folder (e.g., 'data.xlsx', without the 'files/' prefix).
+        start (int): PDFs only: character position to start from, to read the next part of a long PDF.
+        save_text_to (str): PDFs only: full path of a new .txt file for all the text, instead of returning it.
 
     Returns:
         str: The file content as text.
     """
     ext = os.path.splitext(file_name)[1].lower()
+
+    if ext == '.pdf':
+        try:
+            success, data = _read_user_file(file_name, mode='binary')
+            if not success:
+                return TE.PDF_READ.format(error=data)
+            with pymupdf.open(stream=data, filetype="pdf") as doc:
+                text = "\n\n".join(page.get_text() for page in doc)
+        except Exception as e:
+            return TE.PDF_READ.format(error=e)
+        return _save_text(save_text_to, text) if save_text_to else _text_part(text, start, "read_file")
 
     path = os.path.expanduser(file_name)
     if os.path.isabs(path) and os.path.isfile(path) and os.path.getsize(path) > config.MAX_READ_FILE_BYTES:
@@ -418,7 +455,7 @@ def read_file(file_name: str) -> str:
         except Exception as e:
             return f"Error: Failed to read the JSON file. Reason: {e}"
 
-    return f"Unsupported file type: {ext}. Supported: .xlsx, .csv, .txt, .md, .json, .jsonl, .py"
+    return f"Unsupported file type: {ext}. Supported: .pdf, .xlsx, .csv, .txt, .md, .json, .jsonl, .py"
 
 @tool
 @track_tool_call("parse_audio_file")
@@ -614,9 +651,9 @@ def http_request(method: str, url: str, headers_json: str = "{}", body_json: str
             content = json.dumps(r.json(), ensure_ascii=False)
         except ValueError:
             content = r.text
-        if len(content) > config.MAX_WEB_RESPONSE_CHARS:
-            content = content[:config.MAX_WEB_RESPONSE_CHARS] + TR.HTTP_RESPONSE_CUT.format(
-                limit=config.MAX_WEB_RESPONSE_CHARS, total=len(content))
+        if len(content) > config.MAX_TOOL_TEXT_CHARS:
+            content = content[:config.MAX_TOOL_TEXT_CHARS] + TR.HTTP_RESPONSE_CUT.format(
+                limit=config.MAX_TOOL_TEXT_CHARS, total=len(content))
         return f"HTTP {r.status_code}\n{content}"
     except Exception as e:
         return TE.HTTP_REQUEST_FAILED.format(method=method, url=url, error=e)
@@ -636,20 +673,7 @@ def write_text_file(file_path: str, content: str, overwrite: bool = False) -> st
     Returns:
         str: Confirmation with the path, or an error message.
     """
-    path = os.path.expanduser(file_path)
-    if not os.path.isabs(path):
-        return TE.WRITE_FILE_FULL_PATH.format(path=file_path)
-    try:
-        if os.path.exists(path) and os.path.exists(get_config_path()) and os.path.samefile(path, get_config_path()):
-            return TE.WRITE_FILE_CONFIG
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w' if overwrite else 'x', encoding='utf-8') as f:
-            f.write(content)
-    except FileExistsError:
-        return TE.WRITE_FILE_EXISTS.format(path=path)
-    except Exception as e:
-        return TE.WRITE_FILE_FAILED.format(path=path, error=e)
-    return TR.FILE_WRITTEN.format(count=len(content), path=path)
+    return _save_text(file_path, content, overwrite)
 
 @tool
 @track_tool_call("download_file")

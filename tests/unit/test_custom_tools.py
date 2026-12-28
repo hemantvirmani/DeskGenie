@@ -449,7 +449,7 @@ class TestHttpRequest:
         assert dict(headers) == {"user-agent": "mine"}
 
     def test_long_response_is_cut_with_a_note(self):
-        limit = config.MAX_WEB_RESPONSE_CHARS
+        limit = config.MAX_TOOL_TEXT_CHARS
         result, _ = self._get("x" * limit + "END")
         assert "END" not in result
         assert str(limit + 3) in result
@@ -478,7 +478,7 @@ class TestHttpRequest:
         assert waits == []
 
     def test_response_at_the_limit_is_unchanged(self):
-        text = "x" * config.MAX_WEB_RESPONSE_CHARS
+        text = "x" * config.MAX_TOOL_TEXT_CHARS
         assert self._get(text)[0] == f"HTTP 200\n{text}"
 
 
@@ -550,7 +550,7 @@ class TestWebpageContent:
 
     def test_long_page_can_be_read_in_parts(self):
         from tools.custom_tools import get_webpage_content
-        limit = config.MAX_WEB_RESPONSE_CHARS
+        limit = config.MAX_TOOL_TEXT_CHARS
         response = MagicMock(headers={}, text="a" * limit + "THE END")
         with patch("tools.custom_tools.requests.get", return_value=response) as get:
             first = get_webpage_content.invoke({"page_url": "https://example.test"})
@@ -616,6 +616,40 @@ class TestReadFile:
         with patch("tools.custom_tools.get_config_path", return_value=cfg):
             result = read_file.invoke({"file_name": str(cfg)})
         assert "secret" not in result and "cannot be read" in result
+
+    def _pdf(self, path, *pages):
+        import pymupdf
+        with pymupdf.open() as doc:
+            for text in pages:
+                doc.new_page().insert_text((72, 72), text)
+            doc.save(path)
+        return str(path)
+
+    def test_pdf_text(self, tmp_path):
+        from tools.custom_tools import read_file
+        result = read_file.invoke({"file_name": self._pdf(tmp_path / "a.pdf", "first page", "second page")})
+        assert "first page" in result and "second page" in result
+
+    def test_long_pdf_can_be_read_in_parts(self, tmp_path):
+        from tools.custom_tools import read_file
+        path = self._pdf(tmp_path / "a.pdf", "START of it", "THE END")
+        with patch.object(config, "MAX_TOOL_TEXT_CHARS", 10):
+            first = read_file.invoke({"file_name": path})
+            rest = read_file.invoke({"file_name": path, "start": 12})
+        assert "call read_file again with start=10" in first and "THE END" not in first
+        assert "THE END" in rest
+
+    def test_pdf_text_can_be_saved_but_replaces_nothing(self, tmp_path):
+        from tools.custom_tools import read_file
+        args = {"file_name": self._pdf(tmp_path / "a.pdf", "hello"), "save_text_to": str(tmp_path / "a.txt")}
+        assert str(tmp_path / "a.txt") in read_file.invoke(args)
+        assert "hello" in (tmp_path / "a.txt").read_text()
+        assert read_file.invoke(args).startswith("Error")
+
+    def test_broken_pdf(self, tmp_path):
+        from tools.custom_tools import read_file
+        (tmp_path / "bad.pdf").write_text("not a pdf")
+        assert read_file.invoke({"file_name": str(tmp_path / "bad.pdf")}).startswith("Error")
 
     def test_unsupported_file_type(self):
         from tools.custom_tools import read_file

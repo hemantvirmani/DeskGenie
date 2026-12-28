@@ -33,7 +33,7 @@ WEB_USER_AGENT = "DeskGenie/1.0"  # Some sites, such as Wikipedia, refuse reques
 WIKIPEDIA_USER_AGENT = f"{WEB_USER_AGENT} (https://github.com/hemantvirmani/DeskGenie)"
 RATE_LIMIT_WAITS = (10, 20, 30)  # Seconds http_request waits after each HTTP 429, unless the server says how long
 MAX_RATE_LIMIT_WAIT = 60  # Give up when the server asks for a longer wait
-MAX_WEB_RESPONSE_CHARS = 50_000  # Longer pages and API responses are cut to protect the prompt
+MAX_TOOL_TEXT_CHARS = 50_000  # Longer pages, PDFs and API responses are cut to protect the prompt
 
 # Display Configuration
 QUESTION_PREVIEW_LENGTH = 200  # Characters to show in question preview

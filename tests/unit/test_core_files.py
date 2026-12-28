@@ -665,19 +665,23 @@ class TestProcessImageMissingBranches:
 # ---------------------------------------------------------------------------
 
 class TestDesktopToolWrappers:
-    def test_pdf_extract_pages_delegates_to_core(self):
+    @pytest.mark.parametrize("operation", ["extract", "delete"])
+    def test_pdf_edit_pages_delegates_to_core(self, operation):
         from tools import desktop_tools as dt
-        with patch.object(dt._core, "pdf_extract_pages", return_value="ok") as mock_core:
-            result = dt.pdf_extract_pages.func("in.pdf", "out.pdf", "1-2")
+        with patch.object(dt._core, f"pdf_{operation}_pages", return_value="ok") as mock_core:
+            result = dt.pdf_edit_pages.func(operation, "in.pdf", "out.pdf", "1-2")
         mock_core.assert_called_once_with("in.pdf", "out.pdf", "1-2")
         assert result == "ok"
 
-    def test_pdf_delete_pages_delegates_to_core(self):
+    def test_pdf_edit_pages_unknown_operation(self):
         from tools import desktop_tools as dt
-        with patch.object(dt._core, "pdf_delete_pages", return_value="ok") as mock_core:
-            result = dt.pdf_delete_pages.func("in.pdf", "out.pdf", "2")
-        mock_core.assert_called_once_with("in.pdf", "out.pdf", "2")
-        assert result == "ok"
+        assert dt.pdf_edit_pages.func("rotate", "in.pdf", "out.pdf", "1").startswith("Error")
+
+    def test_process_image_converts_a_folder(self, tmp):
+        from tools import desktop_tools as dt
+        with patch.object(dt._core, "batch_convert_images", return_value="ok") as mock_core:
+            assert dt.process_image.func("convert", str(tmp), "out", quality=77, folder_format="webp") == "ok"
+        mock_core.assert_called_once_with(str(tmp), "out", "webp", 77)
 
     def test_pdf_merge_delegates_to_core(self):
         from tools import desktop_tools as dt
@@ -715,12 +719,10 @@ class TestDesktopToolWrappers:
         from tools import desktop_tools as dt
         cases = [
             (dt.images_to_pdf, "images_to_pdf", ("a.png,b.png", "out.pdf")),
-            (dt.batch_convert_images, "batch_convert_images", ("in", "out", "webp", 77)),
             (dt.batch_rename_files, "batch_rename_files", ("dir", "old", "new", False)),
             (dt.organize_files_by_type, "organize_files_by_type", ("dir", "date")),
             (dt.find_duplicate_files, "find_duplicate_files", ("dir", True)),
             (dt.word_to_pdf, "word_to_pdf", ("in.docx", "out.pdf")),
-            (dt.extract_text_from_pdf, "extract_text_from_pdf", ("in.pdf", "out.txt")),
             (dt.ocr_image, "ocr_image", ("in.png", "out.txt", "eng")),
             (dt.video_to_audio, "video_to_audio", ("in.mp4", "out.mp3", "mp3")),
             (dt.compress_video, "compress_video", ("in.mp4", "out.mp4", 20)),
@@ -773,22 +775,14 @@ class TestDesktopToolWrappers:
         with patch("tools.desktop_tools.resolve_path_alias", return_value=tmp):
             assert get_directory.func("work") == str(tmp)
 
-    def test_resolve_path_known_alias(self):
-        from tools.desktop_tools import resolve_path
-        result = resolve_path.func("downloads")
-        assert isinstance(result, str)
-        assert len(result) > 0
+    def test_get_directory_path_starting_with_an_alias(self, tmp):
+        from tools.desktop_tools import get_directory
+        with patch("tools.desktop_tools.resolve_path_alias", side_effect=lambda a: tmp if a == "work" else None):
+            assert get_directory.func("work/sub/report.pdf") == str(tmp / "sub" / "report.pdf")
 
-    def test_resolve_path_unknown(self):
-        from tools.desktop_tools import resolve_path
-        result = resolve_path.func("not_an_alias_xyz")
-        assert result == "not_an_alias_xyz"
-
-    def test_resolve_path_alias_prefix(self, tmp):
-        from tools.desktop_tools import resolve_path
-        with patch("tools.desktop_tools.resolve_path_alias", side_effect=[None, tmp]):
-            result = resolve_path.func("downloads/report.pdf")
-        assert result == str(tmp / "report.pdf")
+    def test_get_directory_keeps_a_full_path(self, tmp):
+        from tools.desktop_tools import get_directory
+        assert get_directory.func(str(tmp)) == str(tmp)
 
 
 class TestGetDesktopToolsList:
@@ -801,7 +795,7 @@ class TestGetDesktopToolsList:
     def test_contains_expected_tools(self):
         from tools.desktop_tools import get_desktop_tools_list
         names = {t.name for t in get_desktop_tools_list()}
-        for expected in ("pdf_extract_pages", "process_image", "batch_rename_files", "list_directory"):
+        for expected in ("pdf_edit_pages", "process_image", "batch_rename_files", "list_directory"):
             assert expected in names
 
     def test_ocr_tool_hidden_without_tesseract(self):
