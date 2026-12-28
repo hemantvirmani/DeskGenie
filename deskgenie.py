@@ -39,6 +39,26 @@ if _base_dir not in sys.path:
     sys.path.insert(0, _base_dir)
 
 # ---------------------------------------------------------------------------
+# 1b. The exe has no separate Python, so the execute_python tool runs the exe
+#     itself with "-c <code>", as it would run python. Handle that before anything else.
+# ---------------------------------------------------------------------------
+def _run_code(code: str) -> int:
+    """Run code like ``python -c`` and return the exit code."""
+    sys.argv = ['-c']
+    try:
+        exec(compile(code, '<string>', 'exec'), {'__name__': '__main__'})
+        return 0
+    except Exception:
+        # Uncaught, this would open an error window and wait for a click
+        import traceback
+        traceback.print_exc()
+        return 1
+
+
+if _is_frozen and sys.argv[1:2] == ['-c']:
+    sys.exit(_run_code(sys.argv[2]))
+
+# ---------------------------------------------------------------------------
 # 2. Detect mode
 # ---------------------------------------------------------------------------
 _is_cli: bool = '--query' in sys.argv
@@ -80,7 +100,7 @@ def _run_server() -> None:
     print(CLI.FRONTEND_PRODUCTION)
     print(CLI.DEV_INSTRUCTIONS)
 
-    uvicorn.run(_app, host="0.0.0.0", port=8000)
+    uvicorn.run(_app, host="127.0.0.1", port=8000)
 
 
 # ---------------------------------------------------------------------------

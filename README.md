@@ -147,8 +147,6 @@ DeskGenie/
 **Safety and reliability**
 
 - [ ] Ask for confirmation before deleting or overwriting files
-- [ ] Make Python execution work in the packaged Windows exe
-- [ ] Limit `--server` mode to this computer by default
 - [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
 
 **Everyday tools**

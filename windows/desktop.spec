@@ -1,7 +1,9 @@
 # PyInstaller spec for DeskGenie desktop app
 # Run from the project root:  pyinstaller windows/desktop.spec --clean
 
+import importlib.util
 import os
+import sys
 from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 block_cipher = None
@@ -23,6 +25,14 @@ _metadata_packages = [
     'pystray',
     'chromadb',
 ]
+
+# The execute_python tool may import any standard module, not only those DeskGenie uses
+_skipped_stdlib = {'antigravity', 'ensurepip', 'idlelib', 'lib2to3', 'this', 'tkinter', 'turtle', 'turtledemo', 'venv'}
+_stdlib_modules = [m for m in sys.stdlib_module_names if not m.startswith('_') and m not in _skipped_stdlib]
+for m in list(_stdlib_modules):
+    spec = importlib.util.find_spec(m)
+    if spec and spec.submodule_search_locations:  # a package, such as email or xml
+        _stdlib_modules += collect_submodules(m)
 
 _extra_datas = []
 for pkg in _metadata_packages:
@@ -46,6 +56,7 @@ a = Analysis(
         *_extra_datas,
     ],
     hiddenimports=[
+        *_stdlib_modules,
         # pywebview
         'webview',
         'webview.platforms.winforms',
@@ -72,6 +83,8 @@ a = Analysis(
         'starlette.responses',
         # pandas loads this only when it opens an .xlsx file
         'openpyxl',
+        # Not used by DeskGenie itself; lets execute_python read and write Word files
+        'docx',
         # LangChain providers
         'langchain_ollama',
         'langchain_openrouter',
