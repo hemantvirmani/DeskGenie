@@ -197,8 +197,6 @@ class ToolLogging:
     """Logging strings for tool operations."""
 
     # Basic utilities
-    CALCULATE_CALLED = "Calculate"
-    STRING_REVERSE_CALLED = "String Reverse"
     CURRENT_TIME_CALLED = "Current Time"
 
     # Web Search
@@ -231,9 +229,6 @@ class ToolLogging:
 
     # HTTP Request
     HTTP_REQUEST_CALLED = "http_request called: {method} {url}"
-
-    # Home File
-    HOME_FILE_CALLED = "home_file called: {action} {filename}"
 
     # Python execution
     EXECUTE_PYTHON_CALLED = "execute_python called ({length} chars)"

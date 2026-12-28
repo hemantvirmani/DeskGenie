@@ -3,14 +3,9 @@
 Covered:
   - _sanitize_file_path       (private helper, no decorators)
   - _get_mime_type             (private helper, no decorators)
-  - calculate                  (all 6 ops + divide-by-zero + unknown)
-  - string_reverse             (pure string)
   - get_current_time_in_timezone (pytz, valid + invalid)
-  - classical_cipher           (unsupported args, playfair roundtrip, bifid roundtrip)
   - execute_python             (happy path, syntax error, timeout)
-  - wait_seconds               (clamping logic, valid value)
   - http_request               (bad JSON, unsupported method — no network)
-  - read_write_home_file       (traversal guard, unknown action — no filesystem)
   - write_text_file            (new file, overwrite, guards)
 
 Not covered here (require real LLM / network):
@@ -106,10 +101,6 @@ class TestGetMimeType:
         assert _get_mime_type("PHOTO.PNG") == "image/png"
 
 
-# ---------------------------------------------------------------------------
-# calculate — all branches
-# ---------------------------------------------------------------------------
-
 class TestGetFileContent:
     def test_invalid_file_name_returns_error(self):
         ok, result = _get_file_content("../secret.txt")
@@ -141,61 +132,6 @@ class TestGetFileContent:
         assert data == "print('hi')"
 
 
-from tools.custom_tools import calculate
-
-
-class TestCalculate:
-    def _call(self, operation, a, b):
-        return calculate.invoke({"operation": operation, "a": a, "b": b})
-
-    def test_add(self):
-        assert self._call("add", 3.0, 2.0) == "5.0"
-
-    def test_subtract(self):
-        assert self._call("subtract", 10.0, 4.0) == "6.0"
-
-    def test_multiply(self):
-        assert self._call("multiply", 3.0, 4.0) == "12.0"
-
-    def test_divide(self):
-        assert self._call("divide", 10.0, 4.0) == "2.5"
-
-    def test_divide_by_zero_returns_error(self):
-        result = self._call("divide", 5.0, 0.0)
-        assert "zero" in result.lower() or "divide" in result.lower()
-
-    def test_power(self):
-        assert self._call("power", 2.0, 10.0) == "1024.0"
-
-    def test_modulus(self):
-        assert self._call("modulus", 10.0, 3.0) == "1"
-
-    def test_unknown_operation(self):
-        result = self._call("sqrt", 9.0, 0.0)
-        assert "unknown" in result.lower()
-
-
-# ---------------------------------------------------------------------------
-# string_reverse
-# ---------------------------------------------------------------------------
-
-from tools.custom_tools import string_reverse
-
-
-class TestStringReverse:
-    def test_simple_string(self):
-        assert string_reverse.invoke({"input_string": "hello"}) == "olleh"
-
-    def test_palindrome(self):
-        assert string_reverse.invoke({"input_string": "racecar"}) == "racecar"
-
-    def test_empty_string(self):
-        assert string_reverse.invoke({"input_string": ""}) == ""
-
-    def test_with_spaces(self):
-        assert string_reverse.invoke({"input_string": "ab cd"}) == "dc ba"
-
-
 # ---------------------------------------------------------------------------
 # get_current_time_in_timezone
 # ---------------------------------------------------------------------------
@@ -219,10 +155,6 @@ class TestGetCurrentTimeInTimezone:
         result = get_current_time_in_timezone.invoke({"timezone": "Not/A/Timezone"})
         assert "error" in result.lower() or "invalid" in result.lower() or "Not/A/Timezone" in result
 
-
-# ---------------------------------------------------------------------------
-# classical_cipher — validation + roundtrip
-# ---------------------------------------------------------------------------
 
 class TestSearchTools:
     def test_websearch_formats_results(self):
@@ -359,61 +291,6 @@ class TestSearchTools:
         assert "Error" in result
 
 
-from tools.custom_tools import classical_cipher
-
-
-class TestClassicalCipher:
-    def _call(self, **kwargs):
-        return classical_cipher.invoke(kwargs)
-
-    # --- validation ---
-
-    def test_unsupported_cipher_type(self):
-        result = self._call(cipher_type="vigenere", mode="encrypt", text="hello", keyword="key")
-        assert "unsupported" in result.lower()
-
-    def test_unsupported_mode(self):
-        result = self._call(cipher_type="playfair", mode="scramble", text="hello", keyword="key")
-        assert "unsupported" in result.lower()
-
-    def test_invalid_period_zero(self):
-        result = self._call(cipher_type="bifid", mode="encrypt", text="hello", keyword="key", period=0)
-        assert "invalid" in result.lower()
-
-    def test_empty_text_returns_empty(self):
-        result = self._call(cipher_type="playfair", mode="encrypt", text="", keyword="key")
-        assert result == ""
-
-    # --- Playfair roundtrip ---
-
-    def test_playfair_encrypt_decrypt_roundtrip(self):
-        plain = "hello"
-        encrypted = self._call(cipher_type="playfair", mode="encrypt", text=plain, keyword="secret")
-        decrypted = self._call(cipher_type="playfair", mode="decrypt", text=encrypted, keyword="secret")
-        # j→i mapping and padding may change the exact string; just verify not equal to cipher
-        assert encrypted != plain
-        # decrypted should contain the original letters (after stripping j→i mapping)
-        assert "hello" in decrypted or "hellox" in decrypted
-
-    def test_playfair_deterministic(self):
-        e1 = self._call(cipher_type="playfair", mode="encrypt", text="test", keyword="key")
-        e2 = self._call(cipher_type="playfair", mode="encrypt", text="test", keyword="key")
-        assert e1 == e2
-
-    # --- Bifid roundtrip ---
-
-    def test_bifid_encrypt_decrypt_roundtrip(self):
-        plain = "hello"
-        encrypted = self._call(cipher_type="bifid", mode="encrypt", text=plain, keyword="secret", period=5)
-        decrypted = self._call(cipher_type="bifid", mode="decrypt", text=encrypted, keyword="secret", period=5)
-        assert decrypted == "hello"
-
-    def test_bifid_different_period_gives_different_result(self):
-        e5 = self._call(cipher_type="bifid", mode="encrypt", text="testing", keyword="key", period=5)
-        e3 = self._call(cipher_type="bifid", mode="encrypt", text="testing", keyword="key", period=3)
-        assert e5 != e3
-
-
 # ---------------------------------------------------------------------------
 # execute_python
 # ---------------------------------------------------------------------------
@@ -446,33 +323,6 @@ class TestExecutePython:
         with patch("tools.custom_tools.subprocess.run", side_effect=__import__("subprocess").TimeoutExpired("py", 30)):
             result = execute_python.invoke({"code": "import time; time.sleep(999)"})
         assert "timeout" in result.lower() or "30" in result
-
-
-# ---------------------------------------------------------------------------
-# wait_seconds — clamping
-# ---------------------------------------------------------------------------
-
-from tools.custom_tools import wait_seconds
-
-
-class TestWaitSeconds:
-    def test_valid_value_waits_and_returns_message(self):
-        with patch("tools.custom_tools.time.sleep") as mock_sleep:
-            result = wait_seconds.invoke({"seconds": 5})
-        mock_sleep.assert_called_once_with(5)
-        assert "5" in result
-
-    def test_below_minimum_clamped_to_1(self):
-        with patch("tools.custom_tools.time.sleep") as mock_sleep:
-            result = wait_seconds.invoke({"seconds": 0})
-        mock_sleep.assert_called_once_with(1)
-        assert "1" in result
-
-    def test_above_maximum_clamped_to_60(self):
-        with patch("tools.custom_tools.time.sleep") as mock_sleep:
-            result = wait_seconds.invoke({"seconds": 999})
-        mock_sleep.assert_called_once_with(60)
-        assert "60" in result
 
 
 # ---------------------------------------------------------------------------
@@ -604,47 +454,32 @@ class TestHttpRequest:
         assert "END" not in result
         assert str(limit + 3) in result
 
+    def _get_with_statuses(self, *responses):
+        replies = [MagicMock(status_code=code, headers=headers, text="ok") for code, headers in responses]
+        for reply in replies:
+            reply.json.side_effect = ValueError("not json")
+        with patch("tools.custom_tools.requests.get", side_effect=replies), patch("tools.custom_tools.time.sleep") as sleep:
+            result = http_request.invoke({"method": "GET", "url": "https://example.test"})
+        return result, [call.args[0] for call in sleep.call_args_list]
+
+    def test_rate_limit_is_waited_out(self):
+        result, waits = self._get_with_statuses((429, {}), (429, {"Retry-After": "7"}), (200, {}))
+        assert "HTTP 200" in result
+        assert waits == [10, 7]
+
+    def test_rate_limit_that_does_not_end_is_reported(self):
+        result, waits = self._get_with_statuses(*[(429, {})] * 4)
+        assert "HTTP 429" in result
+        assert waits == [10, 20, 30]
+
+    def test_does_not_wait_longer_than_the_limit(self):
+        result, waits = self._get_with_statuses((429, {"Retry-After": "3600"}))
+        assert "HTTP 429" in result
+        assert waits == []
+
     def test_response_at_the_limit_is_unchanged(self):
         text = "x" * config.MAX_WEB_RESPONSE_CHARS
         assert self._get(text)[0] == f"HTTP 200\n{text}"
-
-
-# ---------------------------------------------------------------------------
-# read_write_home_file — traversal guard and unknown action
-# ---------------------------------------------------------------------------
-
-from tools.custom_tools import read_write_home_file
-
-
-class TestReadWriteHomeFile:
-    def test_path_traversal_with_dotdot_rejected(self):
-        result = read_write_home_file.invoke({"action": "read", "filename": "../passwd"})
-        assert "traversal" in result.lower() or "invalid" in result.lower() or "not allowed" in result.lower()
-
-    def test_path_traversal_with_slash_rejected(self):
-        result = read_write_home_file.invoke({"action": "read", "filename": "sub/file"})
-        assert "traversal" in result.lower() or "invalid" in result.lower() or "not allowed" in result.lower()
-
-    def test_path_traversal_with_backslash_rejected(self):
-        result = read_write_home_file.invoke({"action": "write", "filename": "sub\\file", "content": "x"})
-        assert "traversal" in result.lower() or "invalid" in result.lower() or "not allowed" in result.lower()
-
-    def test_unknown_action_returns_error(self):
-        result = read_write_home_file.invoke({"action": "delete", "filename": "safe.txt"})
-        assert "unknown" in result.lower() or "delete" in result.lower()
-
-    def test_read_nonexistent_file_returns_not_found(self):
-        result = read_write_home_file.invoke({"action": "read", "filename": ".deskgenie-test-nonexistent-file"})
-        assert "not found" in result.lower() or "error" in result.lower()
-
-    def test_write_and_read_home_file(self, tmp_path):
-        home = tmp_path / "home"
-        home.mkdir()
-        with patch("tools.custom_tools.os.path.expanduser", return_value=str(home)):
-            written = read_write_home_file.invoke({"action": "write", "filename": ".deskgenie-unit", "content": "secret"})
-            read_back = read_write_home_file.invoke({"action": "read", "filename": ".deskgenie-unit"})
-        assert "Written" in written
-        assert read_back == "secret"
 
 
 class TestWriteTextFile:
@@ -924,5 +759,5 @@ class TestGetCustomToolsList:
     def test_contains_expected_tools(self):
         from tools.custom_tools import get_custom_tools_list
         names = {tool.name for tool in get_custom_tools_list()}
-        for expected in ("calculate", "websearch", "read_file", "http_request", "ask_advisor"):
+        for expected in ("execute_python", "websearch", "read_file", "http_request", "ask_advisor"):
             assert expected in names

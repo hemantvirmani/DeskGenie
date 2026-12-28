@@ -487,42 +487,6 @@ def resolve_path(path_or_alias: str) -> str:
 
 
 @tool
-@track_tool_call("get_user_preference")
-@log_tool_call(DTS.PREFERENCE)
-def get_user_preference(key: str) -> str:
-    """Get a user preference value.
-
-    Available preferences:
-    - default_output_dir: Default directory for output files
-    - image_quality: Default image quality (1-100)
-    - pdf_dpi: Default DPI for PDF operations
-
-    Args:
-        key: The preference key
-
-    Returns:
-        str: The preference value or message if not set
-    """
-    try:
-        from utils.user_config import get_preference, get_all_preferences
-
-        if key == "all":
-            prefs = get_all_preferences()
-            result = "User Preferences:\n"
-            for k, v in sorted(prefs.items()):
-                result += f"  {k}: {v}\n"
-            return result
-
-        value = get_preference(key)
-        if value is not None:
-            return f"{key}: {value}"
-        return f"Preference '{key}' not set"
-
-    except Exception as e:
-        return f"Error getting preference: {e}"
-
-
-@tool
 @track_tool_call("list_directory")
 @log_tool_call(DTS.LIST_DIRECTORY)
 def list_directory(directory: str, recursive: bool = False, pattern: str = "*",
@@ -587,7 +551,4 @@ def get_desktop_tools_list() -> list:
         list_directory,
         get_directory,
         resolve_path,
-
-        # User Config Tools (read-only)
-        get_user_preference,
     ]

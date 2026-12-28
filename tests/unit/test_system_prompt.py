@@ -1,7 +1,12 @@
 """Unit tests for resources/system_prompt.py — pure string construction."""
 
 import pytest
-from resources.system_prompt import get_distillation_prompt
+from resources.system_prompt import get_distillation_prompt, get_system_prompt
+
+
+class TestGetSystemPrompt:
+    def test_names_the_output_folder(self):
+        assert "D:/Out {x}" in get_system_prompt("D:/Out {x}")
 
 
 class TestGetDistillationPrompt:

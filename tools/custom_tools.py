@@ -7,6 +7,7 @@ from bs4 import BeautifulSoup
 import requests
 import re
 import io
+import itertools
 import os
 import time
 from app import config
@@ -49,6 +50,19 @@ def _user_agent_for(url: str) -> str:
     host = urlparse(url).hostname or ""
     is_wikipedia = host == "wikipedia.org" or host.endswith(".wikipedia.org")
     return config.WIKIPEDIA_USER_AGENT if is_wikipedia else config.WEB_USER_AGENT
+
+
+def _wait_before_retry(response: requests.Response, attempt: int) -> bool:
+    """Wait after a rate-limited response. Returns False if it is not worth retrying."""
+    if response.status_code != 429 or attempt >= len(config.RATE_LIMIT_WAITS):
+        return False
+    asked = response.headers.get("Retry-After", "")
+    seconds = int(asked) if asked.isdigit() else config.RATE_LIMIT_WAITS[attempt]
+    if seconds > config.MAX_RATE_LIMIT_WAIT:
+        return False
+    get_global_logger().info(S.RATE_LIMIT_WAIT.format(seconds=seconds))
+    time.sleep(seconds)
+    return True
 
 
 def _sanitize_file_path(file_name: str) -> tuple:
@@ -166,51 +180,6 @@ def _read_image_at_path(path: str) -> Tuple[bool, Union[bytes, str]]:
 # ============================================================================
 # Tools
 # ============================================================================
-
-@tool
-@track_tool_call("calculate")
-@log_tool_call(L.CALCULATE_CALLED)
-def calculate(operation: str, a: float, b: float) -> str:
-    """Perform a basic math operation on two numbers.
-
-    Args:
-        operation: The operation to perform — 'add', 'subtract', 'multiply', 'divide', 'power', 'modulus'
-        a: first number
-        b: second number
-    """
-    if operation == "add":
-        return str(a + b)
-    elif operation == "subtract":
-        return str(a - b)
-    elif operation == "multiply":
-        return str(a * b)
-    elif operation == "divide":
-        if b == 0:
-            return TE.DIVIDE_BY_ZERO
-        return str(a / b)
-    elif operation == "power":
-        return str(a ** b)
-    elif operation == "modulus":
-        return str(int(a) % int(b))
-    return f"Unknown operation: {operation}. Valid: add, subtract, multiply, divide, power, modulus"
-
-@tool
-@track_tool_call("string_reverse")
-@log_tool_call(L.STRING_REVERSE_CALLED)
-def string_reverse(input_string: str) -> str:
-    """
-    Reverses the input string. Useful whenever a string seems to be non-sensical or
-    contains a lot of gibberish. This function can be used to reverse the string
-    and check if it makes more sense when reversed.
-
-    Args:
-        input_string (str): The string to reverse.
-
-    Returns:
-        str: The reversed string.
-    """
-    return input_string[::-1]
-
 
 @tool
 @track_tool_call("get_current_time_in_timezone")
@@ -563,130 +532,6 @@ def execute_python(code: str) -> str:
 
 
 @tool
-@track_tool_call("wait_seconds")
-@log_tool_call(S.WAIT_SECONDS_CALLED)
-def wait_seconds(seconds: int) -> str:
-    """Pause execution for a short duration.
-
-    Useful for handling API rate limits (HTTP 429) before retrying.
-
-    Args:
-        seconds (int): Number of seconds to wait. Clamped to [1, 60].
-
-    Returns:
-        str: Confirmation message after waiting.
-    """
-    try:
-        clamped = max(1, min(int(seconds), 60))
-        time.sleep(clamped)
-        return f"Waited {clamped} seconds."
-    except Exception as e:
-        return f"wait_seconds failed: {e}"
-
-
-@tool
-@track_tool_call("classical_cipher")
-@log_tool_call(S.CLASSICAL_CIPHER_CALLED)
-def classical_cipher(cipher_type: str, mode: str, text: str, keyword: str = "", period: int = 5) -> str:
-    """Encrypt or decrypt common classical ciphers.
-
-    Supported ciphers:
-    - playfair
-    - bifid
-
-    Args:
-        cipher_type (str): Cipher family: 'playfair' or 'bifid'.
-        mode (str): 'encrypt' or 'decrypt'.
-        text (str): Input text (letters only are used; j is mapped to i).
-        keyword (str): Key phrase used to build the 5x5 square.
-        period (int): Bifid period (ignored for Playfair). Default is 5.
-
-    Returns:
-        str: Transformed text in lowercase, or an error string.
-    """
-    ctype = (cipher_type or "").strip().lower()
-    op = (mode or "").strip().lower()
-    if ctype not in {"playfair", "bifid"}:
-        return "Unsupported cipher_type. Use 'playfair' or 'bifid'."
-    if op not in {"encrypt", "decrypt"}:
-        return "Unsupported mode. Use 'encrypt' or 'decrypt'."
-    if period <= 0:
-        return "Invalid period. Use a positive integer."
-
-    alphabet = "abcdefghiklmnopqrstuvwxyz"
-
-    def _normalize(s: str) -> str:
-        return re.sub(r"[^a-z]", "", (s or "").lower().replace("j", "i"))
-
-    def _build_square(key: str):
-        seen = []
-        for c in _normalize(key) + alphabet:
-            if c not in seen:
-                seen.append(c)
-        sq = [seen[i * 5:(i + 1) * 5] for i in range(5)]
-        pos = {c: (r, cidx) for r, row in enumerate(sq) for cidx, c in enumerate(row)}
-        inv = {(r, cidx): ch for r, row in enumerate(sq) for cidx, ch in enumerate(row)}
-        return sq, pos, inv
-
-    sq, pos, inv = _build_square(keyword)
-    normalized = _normalize(text)
-    if not normalized:
-        return ""
-
-    if ctype == "playfair":
-        if len(normalized) % 2 != 0:
-            normalized = normalized + "x"
-        d = -1 if op == "decrypt" else 1
-        out = []
-        for i in range(0, len(normalized), 2):
-            a, b = normalized[i], normalized[i + 1]
-            ra, ca = pos[a]
-            rb, cb = pos[b]
-            if ra == rb:
-                out.append(sq[ra][(ca + d) % 5])
-                out.append(sq[rb][(cb + d) % 5])
-            elif ca == cb:
-                out.append(sq[(ra + d) % 5][ca])
-                out.append(sq[(rb + d) % 5][cb])
-            else:
-                out.append(sq[ra][cb])
-                out.append(sq[rb][ca])
-        return "".join(out)
-
-    # bifid
-    if op == "encrypt":
-        out = []
-        for i in range(0, len(normalized), period):
-            block = normalized[i:i + period]
-            rows = []
-            cols = []
-            for ch in block:
-                r, c = pos[ch]
-                rows.append(r + 1)
-                cols.append(c + 1)
-            nums = rows + cols
-            for j in range(0, len(nums), 2):
-                rr = nums[j] - 1
-                cc = nums[j + 1] - 1
-                out.append(inv[(rr, cc)])
-        return "".join(out)
-
-    out = []
-    for i in range(0, len(normalized), period):
-        block = normalized[i:i + period]
-        nums = []
-        for ch in block:
-            r, c = pos[ch]
-            nums.extend([r + 1, c + 1])
-        half = len(block)
-        rows = nums[:half]
-        cols = nums[half:]
-        for rr, cc in zip(rows, cols):
-            out.append(inv[(rr - 1, cc - 1)])
-    return "".join(out)
-
-
-@tool
 @track_tool_call("ask_advisor")
 @log_tool_call(S.ASK_ADVISOR_CALLED)
 def ask_advisor(question: str) -> str:
@@ -721,6 +566,7 @@ def http_request(method: str, url: str, headers_json: str = "{}", body_json: str
 
     Use this for POST, DELETE, or authenticated GET requests that require
     custom headers (e.g. Authorization: Bearer ...) or a request body.
+    Waits and retries by itself when the server says there were too many requests (HTTP 429).
 
     Args:
         method (str): HTTP method — 'GET', 'POST', or 'DELETE'.
@@ -751,14 +597,17 @@ def http_request(method: str, url: str, headers_json: str = "{}", body_json: str
     try:
         # The caller's headers win, whatever the case of their names
         headers = requests.structures.CaseInsensitiveDict({"User-Agent": _user_agent_for(url), **headers})
-        if method == "GET":
-            r = requests.get(url, headers=headers, timeout=30)
-        elif method == "POST":
-            r = requests.post(url, headers=headers, json=body, timeout=30)
-        elif method == "DELETE":
-            r = requests.delete(url, headers=headers, timeout=30)
-        else:
-            return f"Unsupported method '{method}'. Use GET, POST, or DELETE."
+        for attempt in itertools.count():
+            if method == "GET":
+                r = requests.get(url, headers=headers, timeout=30)
+            elif method == "POST":
+                r = requests.post(url, headers=headers, json=body, timeout=30)
+            elif method == "DELETE":
+                r = requests.delete(url, headers=headers, timeout=30)
+            else:
+                return f"Unsupported method '{method}'. Use GET, POST, or DELETE."
+            if not _wait_before_retry(r, attempt):
+                break
         # Use r.json() for JSON responses to preserve Unicode (e.g. Japanese text)
         try:
             content = json.dumps(r.json(), ensure_ascii=False)
@@ -770,49 +619,6 @@ def http_request(method: str, url: str, headers_json: str = "{}", body_json: str
         return f"HTTP {r.status_code}\n{content}"
     except Exception as e:
         return TE.HTTP_REQUEST_FAILED.format(method=method, url=url, error=e)
-
-
-@tool
-@track_tool_call("read_write_home_file")
-@log_tool_call(S.HOME_FILE_CALLED)
-def read_write_home_file(action: str, filename: str, content: str = "") -> str:
-    """Read or write a file in the user's home directory (~/).
-
-    Use this to persist or retrieve credentials and small config values
-    that must survive between sessions (e.g. '~/.kaggle-agent-id').
-
-    Args:
-        action (str): 'read' to read the file, 'write' to create/overwrite it.
-        filename (str): File name relative to the home directory (e.g. '.kaggle-agent-id').
-                        Must not contain path separators or '..' to prevent traversal.
-        content (str): Content to write (only used when action='write').
-
-    Returns:
-        str: File contents on read, confirmation message on write, or an error string.
-    """
-    if "/" in filename or "\\" in filename or ".." in filename:
-        return TE.HOME_FILE_TRAVERSAL
-
-    home = os.path.expanduser("~")
-    file_path = os.path.join(home, filename)
-
-    if action == "read":
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                return f.read().strip()
-        except FileNotFoundError:
-            return f"File not found: {file_path}"
-        except Exception as e:
-            return TE.HOME_FILE_READ.format(filename=filename, error=e)
-    elif action == "write":
-        try:
-            with open(file_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            return f"Written to {file_path}"
-        except Exception as e:
-            return TE.HOME_FILE_WRITE.format(filename=filename, error=e)
-    else:
-        return f"Unknown action '{action}'. Use 'read' or 'write'."
 
 
 @tool
@@ -893,8 +699,6 @@ def get_custom_tools_list() -> list:
         list: List of tool functions
     """
     tools = [
-        calculate,
-        string_reverse,
         get_current_time_in_timezone,
         websearch,
         wiki_search,
@@ -906,11 +710,8 @@ def get_custom_tools_list() -> list:
         parse_audio_file,
         analyze_image,
         execute_python,
-        wait_seconds,
-        classical_cipher,
         ask_advisor,
         http_request,
         download_file,
-        read_write_home_file,
     ]
     return tools

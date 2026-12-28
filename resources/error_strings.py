@@ -21,9 +21,6 @@ class AgentErrors:
 class ToolErrors:
     """Error strings for tool operations."""
 
-    # Calculator
-    DIVIDE_BY_ZERO = "Cannot divide by zero"
-
     # Time
     TIME_FETCH = "Error fetching time for timezone '{timezone}': {error}"
 
@@ -59,11 +56,6 @@ class ToolErrors:
     # HTTP Request
     HTTP_REQUEST_FAILED = "http_request failed ({method} {url}): {error}"
     HTTP_REQUEST_BAD_JSON = "http_request: invalid JSON for {param}: {error}"
-
-    # Home File
-    HOME_FILE_TRAVERSAL = "Error: path traversal not allowed in filename"
-    HOME_FILE_READ = "Error reading home file '{filename}': {error}"
-    HOME_FILE_WRITE = "Error writing home file '{filename}': {error}"
 
     # Write Text File
     WRITE_FILE_FULL_PATH = "Error: file_path must be a full path, not '{path}'. Use get_directory or resolve_path to find the folder."

@@ -778,22 +778,6 @@ class TestDesktopToolWrappers:
             result = resolve_path.func("downloads/report.pdf")
         assert result == str(tmp / "report.pdf")
 
-    def test_get_user_preference_all(self):
-        from tools.desktop_tools import get_user_preference
-        result = get_user_preference.func("all")
-        assert "Preferences" in result
-
-    def test_get_user_preference_existing_key(self):
-        from tools.desktop_tools import get_user_preference
-        with patch("utils.user_config.get_preference", return_value=300):
-            result = get_user_preference.func("pdf_dpi")
-        assert result == "pdf_dpi: 300"
-
-    def test_get_user_preference_unknown_key(self):
-        from tools.desktop_tools import get_user_preference
-        result = get_user_preference.func("nonexistent_key")
-        assert "not set" in result
-
 
 class TestGetDesktopToolsList:
     def test_returns_nonempty_list(self):

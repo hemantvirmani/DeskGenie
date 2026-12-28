@@ -55,7 +55,7 @@ Build frontend first (`npm run build`), then `python deskgenie.py --server` serv
 
 ## Architecture
 
-DeskGenie is a desktop AI assistant. The user sends natural language commands via a React UI or CLI. A LangGraph agent, using DeepSeek through OpenRouter by default, processes the request using 25+ tools (file ops, PDF, images, media, web search, HTTP requests, Python execution, classical ciphers), streaming logs back to the UI in real time.
+DeskGenie is a desktop AI assistant. The user sends natural language commands via a React UI or CLI. A LangGraph agent, using DeepSeek through OpenRouter by default, processes the request using 25+ tools (file ops, PDF, images, media, web search, HTTP requests, Python execution), streaming logs back to the UI in real time.
 
 ```
 React UI / CLI
@@ -84,7 +84,7 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 | `agents/llm_factory.py` | Builds every LLM client from `config.json` (`build_chat_model`) |
 | `agents/agents.py` | `DeskGenieAgent` wrapper — the single public interface |
 | `tools/desktop_tools.py` | PDF, image, file, document, media tools |
-| `tools/custom_tools.py` | Web search, Wikipedia, ArXiv, YouTube, HTTP requests, Python execution, classical ciphers, rate-limit wait, advisor |
+| `tools/custom_tools.py` | Web search, Wikipedia, ArXiv, YouTube, HTTP requests, Python execution, advisor |
 | `utils/log_streamer.py` | `LogStreamer` (UI) and `ConsoleLogger` (CLI) |
 | `utils/chat_storage.py` | JSON chat persistence (platform-specific dirs) |
 | `resources/ui_strings.py` | All backend-facing strings (no hardcoding) |

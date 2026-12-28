@@ -31,6 +31,8 @@ WEBPAGE_TIMEOUT = 30
 WEB_USER_AGENT = "DeskGenie/1.0"  # Some sites, such as Wikipedia, refuse requests without one
 # Wikipedia allows 10 API requests a minute without contact details and 200 with them; one wiki_search makes about 11
 WIKIPEDIA_USER_AGENT = f"{WEB_USER_AGENT} (https://github.com/hemantvirmani/DeskGenie)"
+RATE_LIMIT_WAITS = (10, 20, 30)  # Seconds http_request waits after each HTTP 429, unless the server says how long
+MAX_RATE_LIMIT_WAIT = 60  # Give up when the server asks for a longer wait
 MAX_WEB_RESPONSE_CHARS = 50_000  # Longer pages and API responses are cut to protect the prompt
 
 # Display Configuration

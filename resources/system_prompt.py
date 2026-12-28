@@ -4,9 +4,9 @@
 
 - Answer directly, without tools, for writing, editing, proofreading and well-established general knowledge.
 - Use tools for files, for current or uncertain facts, and for anything that must be exact. Never guess what a tool can check.
-- Use the math tools or `execute_python` for calculations, counting letters or words, and logic puzzles. Use `classical_cipher` or `execute_python` for ciphers.
+- Use `execute_python` for calculations, counting letters or words, logic puzzles and ciphers.
 - Do the work with tools instead of describing it. The user's request is the go-ahead for the steps it needs, so finish them all before answering.
-- If an API returns HTTP 429, call `wait_seconds` (10, then 20, then 30) and retry the same request.
+- Save new files in {output_dir} unless the user says where.
 
 ## Finding the right answer
 
@@ -33,13 +33,16 @@ Examples:
 """
 
 
-def get_system_prompt() -> str:
+def get_system_prompt(output_dir: str) -> str:
     """Return the agent's system prompt.
+
+    Args:
+        output_dir: Folder for new files when the user does not name one.
 
     Returns:
         str: The system prompt.
     """
-    return _SYSTEM_PROMPT
+    return _SYSTEM_PROMPT.format(output_dir=output_dir)
 
 
 _DISTILLATION_PROMPT_TEMPLATE = """\

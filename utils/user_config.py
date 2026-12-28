@@ -489,15 +489,6 @@ def set_preference(key: str, value: Any) -> bool:
     return _save_config(config)
 
 
-def get_all_preferences() -> dict:
-    """Get all preferences.
-
-    Returns:
-        Dictionary of all preferences.
-    """
-    return _load_config().get("preferences", {})
-
-
 def get_memory_config() -> dict:
     """Return the ``memory`` section of config.json.
 

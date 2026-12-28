@@ -89,7 +89,6 @@ class ToolStrings:
     WEBPAGE_CONTENT_RESULT = "Webpage Content: {count} characters"
 
     # Files
-    CALCULATE_CALLED = "Calculate"
     READ_FILE_CALLED = "Read File"
     WRITE_TEXT_FILE_CALLED = "Write File"
     PARSE_AUDIO_CALLED = "Audio File"
@@ -102,13 +101,9 @@ class ToolStrings:
     # HTTP Request
     HTTP_REQUEST_CALLED = "HTTP {method}"
 
-    # Home File
-    HOME_FILE_CALLED = "Home File ({action})"
-
     # Python execution
     EXECUTE_PYTHON_CALLED = "Run Python"
-    CLASSICAL_CIPHER_CALLED = "Classical Cipher"
-    WAIT_SECONDS_CALLED = "Wait"
+    RATE_LIMIT_WAIT = "Rate limited. Waiting {seconds}s before trying again..."
     ASK_ADVISOR_CALLED = "Advisor"
 
 
@@ -150,7 +145,6 @@ class DesktopToolStrings:
     # Directory / System Tools
     GET_DIRECTORY = "Get Directory"
     RESOLVING_PATH = "Resolving Path"
-    PREFERENCE = "Preference"
     LIST_DIRECTORY = "List Directory"
 
 

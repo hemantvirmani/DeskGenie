@@ -19,7 +19,6 @@ from utils.user_config import (
     list_folder_aliases,
     get_preference,
     set_preference,
-    get_all_preferences,
     reset_config,
 )
 
@@ -241,16 +240,6 @@ class TestPreferences:
     def test_set_preference_new_key(self, tmp_config_dir):
         set_preference("custom_key", "hello")
         assert get_preference("custom_key") == "hello"
-
-    def test_get_all_preferences_returns_dict(self, tmp_config_dir):
-        prefs = get_all_preferences()
-        assert isinstance(prefs, dict)
-        assert "image_quality" in prefs
-
-    def test_get_all_preferences_reflects_set(self, tmp_config_dir):
-        set_preference("pdf_dpi", 300)
-        prefs = get_all_preferences()
-        assert prefs["pdf_dpi"] == 300
 
     def test_reset_config_restores_defaults(self, tmp_config_dir):
         set_preference("image_quality", 10)
