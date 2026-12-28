@@ -581,7 +581,18 @@ class TestHttpRequest:
 
     def test_wikipedia_library_uses_our_user_agent(self):
         import wikipedia
-        assert wikipedia.wikipedia.USER_AGENT == config.WEB_USER_AGENT
+        assert wikipedia.wikipedia.USER_AGENT == config.WIKIPEDIA_USER_AGENT
+
+    @pytest.mark.parametrize("url,expected", [
+        ("https://en.wikipedia.org/wiki/India", config.WIKIPEDIA_USER_AGENT),
+        ("https://wikipedia.org", config.WIKIPEDIA_USER_AGENT),
+        ("https://example.com/?u=en.wikipedia.org", config.WEB_USER_AGENT),
+        ("https://notwikipedia.org", config.WEB_USER_AGENT),
+        ("https://wikipedia.org.example.com", config.WEB_USER_AGENT),
+    ])
+    def test_only_wikipedia_gets_the_contact_address(self, url, expected):
+        from tools.custom_tools import _user_agent_for
+        assert _user_agent_for(url) == expected
 
     def test_callers_user_agent_wins(self):
         _, headers = self._get(headers_json='{"user-agent": "mine"}')

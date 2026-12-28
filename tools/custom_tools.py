@@ -36,12 +36,20 @@ from pypdf import PdfReader
 from io import BytesIO
 from markdownify import markdownify as md
 from typing import Optional, Tuple, Union
+from urllib.parse import urlparse
 
-wikipedia.set_user_agent(config.WEB_USER_AGENT)
+wikipedia.set_user_agent(config.WIKIPEDIA_USER_AGENT)
 
 # ============================================================================
 # Helper Functions (must be defined before tools that use them)
 # ============================================================================
+
+def _user_agent_for(url: str) -> str:
+    """Return the User-Agent for a URL. Only Wikipedia gets the contact address."""
+    host = urlparse(url).hostname or ""
+    is_wikipedia = host == "wikipedia.org" or host.endswith(".wikipedia.org")
+    return config.WIKIPEDIA_USER_AGENT if is_wikipedia else config.WEB_USER_AGENT
+
 
 def _sanitize_file_path(file_name: str) -> tuple:
     """
@@ -347,7 +355,7 @@ def get_webpage_content(page_url: str, start: int = 0) -> str:
    """
 
     try:
-        r = requests.get(page_url, headers={"User-Agent": config.WEB_USER_AGENT}, timeout=30)  # Add 30s timeout
+        r = requests.get(page_url, headers={"User-Agent": _user_agent_for(page_url)}, timeout=30)  # Add 30s timeout
         r.raise_for_status()
         text = ""
         # special case if page is a PDF file
@@ -742,7 +750,7 @@ def http_request(method: str, url: str, headers_json: str = "{}", body_json: str
 
     try:
         # The caller's headers win, whatever the case of their names
-        headers = requests.structures.CaseInsensitiveDict({"User-Agent": config.WEB_USER_AGENT, **headers})
+        headers = requests.structures.CaseInsensitiveDict({"User-Agent": _user_agent_for(url), **headers})
         if method == "GET":
             r = requests.get(url, headers=headers, timeout=30)
         elif method == "POST":
@@ -858,7 +866,7 @@ def download_file(url: str, file_name: str) -> str:
         return TE.DOWNLOAD_FILE_TRAVERSAL
 
     try:
-        r = requests.get(url, headers={"User-Agent": config.WEB_USER_AGENT}, timeout=60)
+        r = requests.get(url, headers={"User-Agent": _user_agent_for(url)}, timeout=60)
         r.raise_for_status()
     except Exception as e:
         return TE.DOWNLOAD_FILE_FAILED.format(url=url, error=e)
