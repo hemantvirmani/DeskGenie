@@ -385,6 +385,8 @@ def batch_rename_files(directory: str, pattern: str, replacement: str, preview_o
         import fnmatch
         files = os.listdir(directory)
         renames = []
+        # Names in the folder as the renames go along, to catch clashes before touching any file
+        names = {os.path.normcase(f) for f in files}
         counter = 1
         today = datetime.now().strftime("%Y%m%d")
         for filename in sorted(files):
@@ -395,16 +397,20 @@ def batch_rename_files(directory: str, pattern: str, replacement: str, preview_o
                 ext = Path(filename).suffix
                 if '.' not in new_name:
                     new_name += ext
-                old_path = os.path.join(directory, filename)
-                new_path = os.path.join(directory, new_name)
-                if not preview_only:
-                    os.rename(old_path, new_path)
-                renames.append(f"{filename} -> {new_name}")
+                names.remove(os.path.normcase(filename))
+                if os.path.normcase(new_name) in names:
+                    return (f"Error: No files were renamed. '{filename}' would become '{new_name}', "
+                            "which is already taken. Use {n} in the replacement to number the files.")
+                names.add(os.path.normcase(new_name))
+                renames.append((filename, new_name))
                 counter += 1
         if not renames:
             return f"No files matched pattern '{pattern}'"
+        if not preview_only:
+            for old, new in renames:
+                os.rename(os.path.join(directory, old), os.path.join(directory, new))
         action = "Would rename" if preview_only else "Renamed"
-        result = f"{action} {len(renames)} files:\n" + "\n".join(renames[:20])
+        result = f"{action} {len(renames)} files:\n" + "\n".join(f"{old} -> {new}" for old, new in renames[:20])
         if len(renames) > 20:
             result += f"\n... and {len(renames) - 20} more"
         return result
@@ -432,6 +438,7 @@ def organize_files_by_type(source_dir: str, organize_by: str = "extension") -> s
             'Code': {'.py', '.js', '.html', '.css', '.java', '.cpp', '.c', '.h', '.json', '.xml', '.yaml', '.yml'},
         }
         moved_counts = {}
+        skipped = []
         for filename in os.listdir(source_dir):
             file_path = os.path.join(source_dir, filename)
             if not os.path.isfile(file_path):
@@ -451,11 +458,18 @@ def organize_files_by_type(source_dir: str, organize_by: str = "extension") -> s
             dest_dir = os.path.join(source_dir, folder_name)
             os.makedirs(dest_dir, exist_ok=True)
             dest_path = os.path.join(dest_dir, filename)
+            if os.path.exists(dest_path):  # shutil.move would overwrite it
+                skipped.append(f"{folder_name}/{filename}")
+                continue
             shutil.move(file_path, dest_path)
             moved_counts[folder_name] = moved_counts.get(folder_name, 0) + 1
         summary = "Organization complete:\n"
         for folder, count in sorted(moved_counts.items()):
             summary += f"  {folder}: {count} files\n"
+        if skipped:
+            summary += f"Not moved, because these already exist ({len(skipped)}): " + ", ".join(skipped[:20])
+            if len(skipped) > 20:
+                summary += f" ... and {len(skipped) - 20} more"
         return summary
     except Exception as e:
         return f"Error organizing files: {e}"

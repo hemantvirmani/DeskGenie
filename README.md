@@ -146,7 +146,6 @@ DeskGenie/
 
 **Safety and reliability**
 
-- [ ] Never overwrite an existing file when organizing or renaming
 - [ ] Ask for confirmation before deleting or overwriting files
 - [ ] Make Python execution work in the packaged Windows exe
 - [ ] Limit `--server` mode to this computer by default

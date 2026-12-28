@@ -299,6 +299,28 @@ class TestBatchRenameFiles:
         result = batch_rename_files(str(tmp), "report", "{date}_report", preview_only=True)
         assert "Would rename" in result
 
+    @pytest.mark.parametrize("preview_only", [True, False])
+    def test_two_files_with_the_same_new_name_change_nothing(self, tmp, preview_only):
+        (tmp / "img_1.jpg").write_text("1")
+        (tmp / "img_2.jpg").write_text("2")
+        from tools.core.files import batch_rename_files
+        assert batch_rename_files(str(tmp), "img", "trip", preview_only).startswith("Error")
+        assert sorted(p.name for p in tmp.iterdir()) == ["img_1.jpg", "img_2.jpg"]
+
+    def test_name_of_another_file_is_not_taken(self, tmp):
+        (tmp / "img_1.jpg").write_text("1")
+        (tmp / "trip.jpg").write_text("keep")
+        from tools.core.files import batch_rename_files
+        assert batch_rename_files(str(tmp), "img", "trip", False).startswith("Error")
+        assert (tmp / "trip.jpg").read_text() == "keep"
+
+    def test_renumbering_can_reuse_freed_names(self, tmp):
+        (tmp / "img_002.jpg").write_text("2")
+        (tmp / "img_003.jpg").write_text("3")
+        from tools.core.files import batch_rename_files
+        assert "Renamed 2" in batch_rename_files(str(tmp), "img", "img_{n}", False)
+        assert [(tmp / f"img_00{i}.jpg").read_text() for i in (1, 2)] == ["2", "3"]
+
 
 # ---------------------------------------------------------------------------
 # organize_files_by_type
@@ -322,6 +344,18 @@ class TestOrganizeFilesByType:
         organize_files_by_type(str(tmp), organize_by="type")
         assert (tmp / "Images" / "photo.png").exists()
         assert (tmp / "Documents" / "doc.pdf").exists()
+
+    def test_existing_file_is_never_overwritten(self, tmp):
+        (tmp / "TXT").mkdir()
+        (tmp / "TXT" / "a.txt").write_text("old")
+        (tmp / "a.txt").write_text("new")
+        (tmp / "b.txt").write_text("b")
+        from tools.core.files import organize_files_by_type
+        result = organize_files_by_type(str(tmp))
+        assert (tmp / "TXT" / "a.txt").read_text() == "old"
+        assert (tmp / "a.txt").read_text() == "new"
+        assert (tmp / "TXT" / "b.txt").exists()
+        assert "Not moved" in result and "TXT/a.txt" in result
 
 
 # ---------------------------------------------------------------------------
