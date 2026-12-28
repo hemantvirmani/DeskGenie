@@ -3,6 +3,7 @@
 import os
 import shutil
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -350,6 +351,94 @@ def files(tmp):
 
 def _tree(folder):
     return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+
+
+class TestFindFiles:
+    """The find_files tool on real files of each type."""
+
+    @pytest.fixture
+    def docs(self, tmp):
+        import docx
+        import openpyxl
+        import pymupdf
+        (tmp / "bills" / "old").mkdir(parents=True)
+        with pymupdf.open() as pdf:
+            pdf.new_page().insert_text((72, 72), "City Power Company\nElectricity charges: 1,240")
+            pdf.save(tmp / "bills" / "scan_0031.pdf")
+        word = docx.Document()
+        word.add_paragraph("Electricity plan comparison")
+        word.save(tmp / "bills" / "Plans.docx")
+        book = openpyxl.Workbook()
+        book.active.append(["electricity", 1240])
+        book.save(tmp / "budget.xlsx")
+        (tmp / "bills" / "old" / "Electricity Bill 2024.txt").write_text("paid", encoding="utf-8")
+        (tmp / "node_modules").mkdir()
+        (tmp / "node_modules" / "electricity.txt").write_text("electricity")
+        days = {"bills/scan_0031.pdf": "2026-03-31", "bills/Plans.docx": "2026-03-01", "budget.xlsx": "2026-04-01",
+                "bills/old/Electricity Bill 2024.txt": "2024-03-05"}
+        for name, day in days.items():
+            modified = datetime.strptime(day + " 18:00", "%Y-%m-%d %H:%M").timestamp()
+            os.utime(tmp / name, (modified, modified))
+        return tmp
+
+    def _find(self, folder, **conditions):
+        """Return the result and the names of the files in it."""
+        from tools.desktop_tools import find_files
+        result = find_files.invoke({"folder": str(folder), **conditions})
+        return result, [Path(line.rsplit(" (", 1)[0]).name for line in result.splitlines() if line.startswith(str(folder))]
+
+    @pytest.mark.parametrize("conditions, names", [
+        ({"name": "bill electricity"}, ["Electricity Bill 2024.txt"]),
+        ({"name": "*.DOCX"}, ["Plans.docx"]),
+        ({"extensions": "pdf, .xlsx"}, ["budget.xlsx", "scan_0031.pdf"]),
+        ({"text": "electricity"}, ["budget.xlsx", "scan_0031.pdf", "Plans.docx"]),
+        ({"text": "ELECTRICITY company"}, ["scan_0031.pdf"]),
+        ({"modified_from": "2026-03-01", "modified_to": "2026-03-31"}, ["scan_0031.pdf", "Plans.docx"]),
+        ({"text": "electricity", "extensions": "pdf", "modified_from": "2026-04-01"}, []),
+    ])
+    def test_conditions(self, docs, conditions, names):
+        assert self._find(docs, **conditions)[1] == names
+
+    def test_code_is_searched_only_when_asked_for(self, docs):
+        (docs / "bill.py").write_text("electricity = 1")
+        assert "bill.py" not in self._find(docs, text="electricity")[1]
+        assert self._find(docs, text="electricity", extensions="py")[1] == ["bill.py"]
+
+    def test_shows_the_matching_text(self, docs):
+        assert "Electricity charges: 1,240" in self._find(docs, text="charges")[0]
+
+    @pytest.mark.parametrize("conditions", [{}, {"name": "a", "modified_from": "March"}])
+    def test_bad_requests(self, docs, conditions):
+        assert self._find(docs, **conditions)[0].startswith("Error")
+
+    def test_folder_must_exist(self, docs):
+        assert self._find(docs / "gone", name="a")[0].startswith("Error")
+        assert "not a full path" in self._find("some folder", name="a")[0]
+
+    def test_unreadable_files_are_counted(self, docs):
+        (docs / "locked.pdf").write_text("not a pdf")
+        assert "1 files that are too large, locked" in self._find(docs, text="electricity")[0]
+
+    @pytest.mark.skipif(os.name != "nt", reason="Windows only")
+    def test_cloud_only_files_are_not_downloaded(self, docs):
+        from tools.core import files as core
+        with patch.object(core, "_ONLINE_ONLY", 0xFFFFFFFF), patch.object(core, "_searchable_text") as read, \
+             patch.object(core.os, "stat", return_value=MagicMock(st_mtime=0, st_size=1, st_file_attributes=32)):
+            result = core.find_files(str(docs), text="electricity", extensions="pdf")
+        read.assert_not_called()
+        assert "only in the cloud" in result
+
+    @pytest.mark.skipif(os.name != "nt", reason="Windows only")
+    def test_folder_links_are_not_followed(self, docs):
+        import _winapi
+        _winapi.CreateJunction(str(docs), str(docs / "loop"))
+        assert self._find(docs, name="*.docx")[1] == ["Plans.docx"]
+
+    def test_limits_are_reported(self, docs):
+        from tools.core.files import find_files
+        assert "and 3 more" in find_files(str(docs), modified_from="2020-01-01", max_results=1)
+        assert "Stopped at 1 files" in find_files(str(docs), text="electricity", max_results=1)
+        assert "Not finished" in find_files(str(docs), text="electricity", max_seconds=-1)
 
 
 class TestMoveOrCopyFiles:
@@ -928,7 +1017,7 @@ class TestGetDesktopToolsList:
     def test_contains_expected_tools(self):
         from tools.desktop_tools import get_desktop_tools_list
         names = {t.name for t in get_desktop_tools_list()}
-        for expected in ("pdf_edit_pages", "process_image", "batch_rename_files", "move_or_copy_files", "delete_files", "list_directory"):
+        for expected in ("pdf_edit_pages", "process_image", "batch_rename_files", "find_files", "move_or_copy_files", "delete_files", "list_directory"):
             assert expected in names
 
     def test_ocr_tool_hidden_without_tesseract(self):

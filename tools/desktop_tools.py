@@ -276,6 +276,34 @@ def find_duplicate_files(directory: str, by_content: bool = False) -> str:
 
 
 @tool
+@track_tool_call("find_files")
+@log_tool_call(DTS.FIND_FILES)
+def find_files(folder: str = "home", name: str = "", text: str = "", extensions: str = "",
+               modified_from: str = "", modified_to: str = "") -> str:
+    """Find files by name, contents, type or date in a folder and all its subfolders.
+
+    A file must match everything given, so start with few conditions. If nothing is found, try other
+    words, or text instead of name: file names often do not say what is inside.
+
+    Args:
+        folder: Folder to search, as a full path or alias (e.g., 'documents'). Default: the user's home folder.
+        name: Words the file name must contain, in any order, or a pattern such as 'IMG_*.jpg'
+        text: Words the contents must contain, in any order. Searches PDF, Word (.docx), Excel (.xlsx), .csv, .txt and .md
+            files, and code files such as .py or .json if extensions names them. Does not read scans or photos.
+        extensions: Comma-separated file types (e.g., 'pdf,docx')
+        modified_from: First day the file may have been last modified, as YYYY-MM-DD
+        modified_to: Last day the file may have been last modified, as YYYY-MM-DD
+
+    Returns:
+        str: Full paths, newest first, with size, date and the matching text, or a message that nothing was found.
+    """
+    full = _expand_path(folder)
+    if not full:
+        return DTE.NOT_A_FULL_PATH.format(path=folder)
+    return _core.find_files(full, name, text, extensions, modified_from, modified_to)
+
+
+@tool
 @track_tool_call("move_or_copy_files")
 @log_tool_call(DTS.MOVE_OR_COPY_FILES)
 def move_or_copy_files(operation: str, paths: List[str], destination_folder: str, new_name: str = "") -> str:
@@ -564,6 +592,7 @@ def get_desktop_tools_list() -> list:
         batch_rename_files,
         organize_files_by_type,
         find_duplicate_files,
+        find_files,
         move_or_copy_files,
         delete_files,
 

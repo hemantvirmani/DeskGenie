@@ -129,6 +129,7 @@ class DesktopToolStrings:
     BATCH_RENAME = "Renaming Files"
     ORGANIZE_FILES = "Organizing Files"
     FIND_DUPLICATES = "Finding Duplicates"
+    FIND_FILES = "Finding Files"
     MOVE_OR_COPY_FILES = "Moving or Copying Files"
     DELETE_FILES = "Deleting Files"
     CONFIRM_DELETE = "Move {count} to the Recycle Bin?\n{items}"

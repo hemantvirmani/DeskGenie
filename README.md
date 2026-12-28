@@ -171,7 +171,6 @@ DeskGenie/
 
 **Everyday tools**
 
-- [ ] Search for files by name or content
 - [ ] Create Word and Excel files
 - [ ] Open files, apps and links; read and write the clipboard
 - [ ] Reminders and desktop notifications

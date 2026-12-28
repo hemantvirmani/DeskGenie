@@ -6,16 +6,23 @@ Consumed by:
   - mcp/file_ops_server.py  (FastMCP server for external MCP clients)
 """
 
+import fnmatch
 import os
+import re
 import shutil
+import stat
+import time
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Iterator, List, Optional
 
 # PDF handling
+import openpyxl
 import pymupdf
 from pypdf import PdfReader, PdfWriter
+
+pymupdf.TOOLS.mupdf_display_errors(False)  # It prints about every slightly damaged PDF; real failures still raise
 
 # Image handling
 from PIL import Image
@@ -482,6 +489,142 @@ def organize_files_by_type(source_dir: str, organize_by: str = "extension") -> s
         return summary
     except Exception as e:
         return f"Error organizing files: {e}"
+
+
+# Folders that hold program files rather than the user's own
+_SEARCH_SKIP_DIRS = {"appdata", "node_modules", "__pycache__", "$recycle.bin", "system volume information"}
+_SEARCH_DOCUMENTS = {".pdf", ".docx", ".xlsx", ".csv", ".txt", ".md"}
+# Opened to look for text only when asked for by type: a developer's computer has tens of thousands
+_SEARCH_CODE = {".json", ".jsonl", ".log", ".py", ".js", ".html", ".xml", ".yaml", ".yml"}
+_SEARCH_MAX_BYTES = 50_000_000  # Larger files are not opened to look for text
+_ONLINE_ONLY = 0x400000  # FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS: opening the file would download it from OneDrive
+
+
+def _is_junction(path: str) -> bool:
+    """True for a Windows folder link. The home folder has some that lead into AppData, even in loops."""
+    try:
+        return getattr(os.lstat(path), "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1)
+    except OSError:
+        return True
+
+
+def _searchable_text(path: str, ext: str) -> str:
+    """Return the text of a file whose contents can be searched."""
+    if ext == ".xlsx":
+        book = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        try:
+            return "\n".join(" ".join(str(cell) for cell in row if cell is not None)
+                             for sheet in book.worksheets for row in sheet.iter_rows(values_only=True))
+        finally:
+            book.close()
+    with open(path, "rb") as f:
+        data = f.read()
+    return document_text(data, ext) if ext in (".pdf", ".docx") else data.decode("utf-8", errors="replace")
+
+
+def _parse_day(day: str) -> Optional[float]:
+    """Return the start of a YYYY-MM-DD day as a timestamp, or None if no day is given."""
+    return datetime.strptime(day, "%Y-%m-%d").timestamp() if day else None
+
+
+def find_files(folder: str, name: str = "", text: str = "", extensions: str = "", modified_from: str = "",
+               modified_to: str = "", max_results: int = 30, max_seconds: float = 60) -> str:
+    """Find files in a folder and its subfolders. A file must match everything given.
+
+    Args:
+        folder: Full path of the folder to search
+        name: Words the file name must contain, or a pattern with * or ?
+        text: Words the contents must contain. Code and data files are searched only if extensions names their type.
+        extensions: Comma-separated file types, such as 'pdf,docx'
+        modified_from: First day the file may have been modified, as YYYY-MM-DD
+        modified_to: Last day the file may have been modified, as YYYY-MM-DD
+        max_results: Most files to list
+        max_seconds: Stop searching after this long
+
+    Returns:
+        str: The files, newest first, and a note about anything that was not searched
+    """
+    if not os.path.isdir(folder):
+        return f"Error: Folder not found: {folder}"
+    try:
+        first, last = _parse_day(modified_from), _parse_day(modified_to)
+    except ValueError:
+        return "Error: Dates must look like 2026-03-31."
+    if not any((name, text, extensions, modified_from, modified_to)):
+        return "Error: Give at least a name, text, file type or date to search for."
+    types = {"." + e.strip().lower().lstrip("*.") for e in extensions.split(",") if e.strip()}
+    name_words, text_words = name.lower().split(), text.lower().split()
+    deadline = time.monotonic() + max_seconds
+    out_of_time = False
+
+    files = []
+    for root, dirs, names in os.walk(folder):
+        if time.monotonic() > deadline:
+            out_of_time = True
+            break
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d.lower() not in _SEARCH_SKIP_DIRS
+                   and not _is_junction(os.path.join(root, d))]
+        for file_name in names:
+            lower = file_name.lower()
+            ext = os.path.splitext(lower)[1]
+            if types and ext not in types or lower.startswith("~$"):  # ~$: Office's lock files
+                continue
+            if "*" in name or "?" in name:
+                if not fnmatch.fnmatch(lower, name.lower()):
+                    continue
+            elif not all(word in lower for word in name_words):
+                continue
+            path = os.path.join(root, file_name)
+            try:
+                info = os.stat(path)
+            except OSError:
+                continue
+            if first is not None and info.st_mtime < first or last is not None and info.st_mtime >= last + 86400:
+                continue
+            files.append((info.st_mtime, path, ext, info))
+    files.sort(key=lambda f: f[0], reverse=True)
+
+    found, online_only, unreadable = [], 0, 0
+    for modified, path, ext, info in files:
+        snippet = ""
+        if text_words:
+            if ext not in (_SEARCH_DOCUMENTS | _SEARCH_CODE if types else _SEARCH_DOCUMENTS):
+                continue
+            if len(found) >= max_results:
+                break
+            if time.monotonic() > deadline:
+                out_of_time = True
+                break
+            if getattr(info, "st_file_attributes", 0) & _ONLINE_ONLY:
+                online_only += 1
+                continue
+            try:
+                if info.st_size > _SEARCH_MAX_BYTES:
+                    raise ValueError("too large")
+                content = " ".join(_searchable_text(path, ext).split())
+            except Exception:
+                unreadable += 1
+                continue
+            lower = content.lower()
+            if not all(word in lower for word in text_words):
+                continue
+            at = lower.find(" ".join(text_words))
+            at = at if at >= 0 else lower.find(text_words[0])
+            snippet = f"\n    ...{content[max(at - 60, 0):at + 140]}..."
+        found.append(f"{path} ({info.st_size / 1024:.1f}KB, {datetime.fromtimestamp(modified):%Y-%m-%d}){snippet}")
+
+    result = "\n".join(found[:max_results]) or f"No matching files found in {folder}"
+    if len(found) > max_results:
+        result += f"\n... and {len(found) - max_results} more, all older"
+    elif text_words and len(found) == max_results:
+        result += f"\nStopped at {max_results} files. Older ones may match too."
+    if out_of_time:
+        result += f"\nNot finished: stopped after {max_seconds:.0f} seconds. Search a smaller folder or add a file type or date."
+    if online_only:
+        result += f"\nNot searched for text: {online_only} files that are only in the cloud."
+    if unreadable:
+        result += f"\nNot searched for text: {unreadable} files that are too large, locked, damaged or have a password."
+    return result
 
 
 def transfer_files(operation: str, paths: List[str], folder: str, new_name: str = "") -> str:
