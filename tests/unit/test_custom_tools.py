@@ -669,6 +669,14 @@ class TestParseAudioFile:
         assert "ffmpeg" in result.lower()
 
 
+    def test_full_path_is_read(self, tmp_path):
+        from tools.custom_tools import parse_audio_file
+        (tmp_path / "talk.mp3").write_bytes(b"mp3 data")
+        with patch("tools.custom_tools.AudioSegment.from_file", side_effect=RuntimeError("stop")) as load:
+            parse_audio_file.invoke({"file_name": str(tmp_path / "talk.mp3")})
+        assert load.call_args.args[0].getvalue() == b"mp3 data"
+
+
 class TestAnalyzeImage:
     def test_image_read_error_returns_message(self):
         from tools.custom_tools import analyze_image

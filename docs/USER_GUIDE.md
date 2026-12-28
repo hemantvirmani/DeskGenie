@@ -91,7 +91,7 @@
 | 📁 **Files** | **Rename in bulk** with patterns such as `{n}` and `{date}`<br>**Organize** a folder by type, extension or date<br>Find **duplicates**<br>**List** what is in a folder<br>**Read and write** text files (.txt, .md, .csv, .json) |
 | 📊 **Data** | **Answer questions** about Excel and CSV files<br>Run **Python** for calculations and data tasks |
 | 📝 **Documents** | Convert **Word** (.docx) to PDF (needs [Microsoft Word](#extras))<br>Save the text of an image or scan to a file (OCR, needs [Tesseract](#extras)) |
-| 🎬 **Audio and video** | **Extract audio** from a video<br>**Compress** a video to a target size<br>Show **details** such as duration, resolution and codec<br>**Transcribe** MP3 recordings placed in DeskGenie's `files` folder, using Google's speech service |
+| 🎬 **Audio and video** | **Extract audio** from a video<br>**Compress** a video to a target size<br>Show **details** such as duration, resolution and codec<br>**Transcribe** MP3 recordings, using Google's speech service |
 | 🔎 **Web and research** | **Search** the web with DuckDuckGo<br>Look things up on **Wikipedia, arXiv and YouTube**<br>**Read** web pages and **download** files<br>Call web APIs (GET, POST and DELETE) |
 | ⏰ **Scheduled tasks** | Run a list of requests at **set times**, such as a morning briefing. See [Configuration](CONFIGURATION.md#scheduled-tasks). |
 | 🧠 **Memory** | Remembers your chats and preferences. See [Memory](#memory). |

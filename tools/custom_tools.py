@@ -429,7 +429,8 @@ def parse_audio_file(file_name: str) -> str:
     Use this tool to extract speech/text from audio files.
 
     Args:
-        file_name (str): The name of the MP3 file (e.g., 'audio.mp3'). Do not include the 'files/' prefix.
+        file_name (str): Full path to the MP3 file (e.g., 'C:/Users/me/Downloads/audio.mp3'), or just the name
+            of a file in the 'files' folder (e.g., 'audio.mp3', without the 'files/' prefix).
 
     Returns:
         str: The transcribed text.
@@ -437,7 +438,7 @@ def parse_audio_file(file_name: str) -> str:
 
     try:
         # Get file content using helper function
-        success, data = _get_file_content(file_name, mode='binary')
+        success, data = _read_user_file(file_name, mode='binary')
         if not success:
             return TE.AUDIO_READ.format(data=data)
 
