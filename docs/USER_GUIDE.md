@@ -97,7 +97,7 @@
 | 🧠 **Memory** | Remembers your chats and preferences. See [Memory](#memory). |
 | 🔌 **Other apps** | Connects to Home Assistant, Gmail, Google Drive and more. See [MCP](#mcp). |
 
-> 🛡️ **Organizing and bulk renaming never replace an existing file.**
+> 🛡️ **Organizing, bulk renaming and converting a folder of images never replace an existing file.**
 
 ---
 

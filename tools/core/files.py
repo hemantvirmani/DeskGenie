@@ -342,6 +342,7 @@ def batch_convert_images(input_dir: str, output_dir: str, output_format: str = "
         supported_formats = {'.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.tiff', '.heic', '.heif'}
         converted = 0
         failed = 0
+        skipped = 0
         for filename in os.listdir(input_dir):
             input_path = os.path.join(input_dir, filename)
             if not os.path.isfile(input_path):
@@ -352,6 +353,9 @@ def batch_convert_images(input_dir: str, output_dir: str, output_format: str = "
             try:
                 output_filename = Path(filename).stem + f".{output_format}"
                 output_path = os.path.join(output_dir, output_filename)
+                if os.path.exists(output_path):  # it may be another picture, or this one
+                    skipped += 1
+                    continue
                 img = Image.open(input_path)
                 if output_format in ['jpg', 'jpeg'] and img.mode in ['RGBA', 'P']:
                     img = img.convert('RGB')
@@ -360,7 +364,10 @@ def batch_convert_images(input_dir: str, output_dir: str, output_format: str = "
                 converted += 1
             except Exception:
                 failed += 1
-        return f"Batch conversion complete: {converted} images converted, {failed} failed"
+        result = f"Batch conversion complete: {converted} images converted, {failed} failed"
+        if skipped:
+            result += f", {skipped} skipped because a {output_format} file with that name already exists"
+        return result
     except Exception as e:
         return f"Error in batch conversion: {e}"
 

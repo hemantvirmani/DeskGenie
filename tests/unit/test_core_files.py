@@ -267,6 +267,18 @@ class TestBatchConvertImages:
         assert len(list(out.glob("*.jpg"))) == 3
 
 
+class TestBatchConvertKeepsFiles:
+    def test_existing_images_are_not_replaced(self, tmp):
+        _make_image(tmp / "a.png")
+        _make_image(tmp / "c.png")
+        (tmp / "a.jpg").write_bytes(b"another picture")
+        from tools.core.files import batch_convert_images
+        result = batch_convert_images(str(tmp), str(tmp), "jpg")
+        assert (tmp / "a.jpg").read_bytes() == b"another picture"
+        assert (tmp / "c.jpg").exists()
+        assert "1 images converted" in result and "2 skipped" in result
+
+
 # ---------------------------------------------------------------------------
 # batch_rename_files
 # ---------------------------------------------------------------------------
