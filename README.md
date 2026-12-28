@@ -144,30 +144,34 @@ DeskGenie/
 
 ## Roadmap
 
-- [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
-- [ ] Add support for Multiple Subagents
-- [ ] Better eval via LangFuse or whatever else
+**Safety and reliability**
+
+- [ ] Never overwrite an existing file when organizing or renaming
+- [ ] Ask for confirmation before deleting or overwriting files
+- [ ] Make Python execution work in the packaged Windows exe
+- [ ] Limit `--server` mode to this computer by default
 - [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
+
+**Everyday tools**
+
+- [ ] Move, copy and delete files (to the Recycle Bin), and search for files by name or content
+- [ ] Read Word files and long PDFs; create Word and Excel files
+- [ ] Open files, apps and links; read and write the clipboard
+- [ ] Reminders and desktop notifications
+- [ ] Email and calendar through MCP servers
+- [ ] Trim the tool list by merging overlapping tools and removing unused ones
+
+**Assistant**
+
+- [ ] Show the results of scheduled tasks in the app
+- [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
-- [P] LiteLLM for enhanced routing to different providers
-- [P] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
-- [P] Increase the test coverage to 90% (As of 5/25/2026, it is 86% excluding any unviable files. see later for more details).
-- [x] Better icon for DeskGenie
-- [x] Rework LLMs structure in the factory model so that fallback and switch becomes very easy. This will push away the need for LiteLLM.
-- [x] Memory — episodic pruning strategy (oldest distilled episodes evicted daily at 3am; max 120 episodes, configurable via `memory.episodic.maxEpisodes`)
-- [X] Add integration tests for the desktop exe and a unit test suite covering key/important cases
-- [x] Remove old CLI path and run everything via new desktop app path
-- [x] Scheduled tasks — APScheduler-backed job runner driven by `config.json` (interval + cron triggers, fixed action registry)
-- [x] Memory — semantic distillation at regular intervals instead of every N steps only. If its happening at regular intervals, we can increase N.
-- [x] Memory — precise distillation input: store `last_distilled_at` timestamp in `distillation_state.json` and query ChromaDB with `timestamp > last_distilled_at` so only genuinely new episodes are fed to the LLM, replacing the current imprecise N×2 window
-- [x] Memory — short-term (current session)
-- [x] Memory — episodic cross-session recall (ChromaDB)
-- [x] Memory — semantic layer: distilled user facts injected into every prompt (Phase 3)
-- [x] Smoke tests for the desktop exe (CI) — basic import/startup check
-- [x] MCP server support (Home Assistant integrated)
-- [x] Multi-model LLM support (Gemini, Claude and others through OpenRouter, local models through Ollama)
-- [x] Windows desktop app (exe)
-- [x] CI/CD with automatic GitHub Releases
+- [ ] Multiple subagents (see the [plan](docs/MULTI_AGENT_PLAN.md))
+- [ ] Better evals — more benchmark tasks, with results tracked over time
+
+**Parked**
+
+- [ ] Memory — incremental distillation output: instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
 
 ---
 
