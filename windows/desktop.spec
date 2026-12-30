@@ -93,6 +93,7 @@ a = Analysis(
         'chromadb',
         'chromadb.api',
         'chromadb.api.client',
+        'chromadb.api.rust',
         'chromadb.config',
         'chromadb.segment',
         'chromadb.segment.impl',
@@ -109,6 +110,8 @@ a = Analysis(
         'onnxruntime',
         'onnxruntime.capi',
         'onnxruntime.capi.onnxruntime_inference_collection',
+        # ChromaDB imports this by name only when it embeds text
+        'tokenizers',
     ],
     hookspath=[],
     runtime_hooks=[],

@@ -73,6 +73,7 @@ mcp>=2.4,<3
 # Memory (episodic store — built-in ONNX embeddings, no API key required)
 # =============================================================================
 chromadb
+tokenizers<1  # chromadb 1.5.9 calls functions that tokenizers 1.0 removed
 
 # =============================================================================
 # Scheduler

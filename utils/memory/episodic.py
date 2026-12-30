@@ -3,6 +3,7 @@
 import time
 from typing import Optional
 from resources.log_strings import MemoryMessages as MM
+from utils.log_streamer import get_global_logger
 
 
 def index_episode(
@@ -42,7 +43,7 @@ def index_episode(
         collection.upsert(ids=[doc_id], documents=[text], metadatas=[metadata])
         print(MM.EPISODIC_INDEXED.format(doc_id=doc_id))
     except Exception as e:
-        print(MM.EPISODIC_INDEX_ERROR.format(error=e))
+        get_global_logger().warning(MM.EPISODIC_INDEX_ERROR.format(error=e))
 
 
 def retrieve_similar_episodes(
@@ -99,7 +100,7 @@ def retrieve_similar_episodes(
         return episodes[:top_k]
 
     except Exception as e:
-        print(MM.EPISODIC_QUERY_ERROR.format(error=e))
+        get_global_logger().warning(MM.EPISODIC_QUERY_ERROR.format(error=e))
         return []
 
 
@@ -146,7 +147,7 @@ def prune_episodes(max_count: int, protect_after_timestamp: float) -> int:
         collection.delete(ids=to_delete)
         return len(to_delete)
     except Exception as e:
-        print(MM.EPISODIC_QUERY_ERROR.format(error=e))
+        get_global_logger().warning(MM.EPISODIC_QUERY_ERROR.format(error=e))
         return 0
 
 
@@ -166,7 +167,7 @@ def clear_episodic_collection() -> int:
             collection.delete(ids=ids)
         return len(ids)
     except Exception as e:
-        print(MM.EPISODIC_QUERY_ERROR.format(error=e))
+        get_global_logger().warning(MM.EPISODIC_QUERY_ERROR.format(error=e))
         return 0
 
 
@@ -206,7 +207,7 @@ def get_episodes_since(since_timestamp: float, limit: int = 200) -> list:
         return episodes[:limit]
 
     except Exception as e:
-        print(MM.EPISODIC_QUERY_ERROR.format(error=e))
+        get_global_logger().warning(MM.EPISODIC_QUERY_ERROR.format(error=e))
         return []
 
 
@@ -241,5 +242,5 @@ def get_recent_episodes(limit: int = 20) -> list:
         return episodes[:limit]
 
     except Exception as e:
-        print(MM.EPISODIC_QUERY_ERROR.format(error=e))
+        get_global_logger().warning(MM.EPISODIC_QUERY_ERROR.format(error=e))
         return []

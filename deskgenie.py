@@ -230,8 +230,9 @@ if __name__ == '__main__':
         # Verify critical bundled imports without making any LLM or network calls.
         # Used by CI smoke test to confirm PyInstaller packaged everything correctly.
         try:
-            import chromadb          # noqa: F401
+            import chromadb.api.rust  # noqa: F401
             import onnxruntime       # noqa: F401
+            import tokenizers        # noqa: F401
             from agents.langgraphagent import LangGraphAgent  # noqa: F401
         except ImportError as exc:
             sys.stderr.write(f"Smoke test failed: {exc}\n") if sys.stderr else None

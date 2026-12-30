@@ -7,6 +7,7 @@ a timed job, or a manual /distill-memory command.
 
 from resources.log_strings import MemoryMessages as MM
 from resources.system_prompt import get_distillation_prompt
+from utils.log_streamer import get_global_logger
 
 
 def run_distillation(last_distilled_at: float = 0.0) -> bool:
@@ -58,7 +59,7 @@ def run_distillation(last_distilled_at: float = 0.0) -> bool:
         return True
 
     except Exception as e:
-        print(MM.SEMANTIC_DISTILL_ERROR.format(error=e))
+        get_global_logger().warning(MM.SEMANTIC_DISTILL_ERROR.format(error=e))
         return False
 
 
@@ -80,5 +81,5 @@ def _call_llm(prompt: str) -> str:
         llm = build_chat_model(get_role_config("agent")["primary"], temperature=0.3)
         return extract_text_from_content(llm.invoke([HumanMessage(content=prompt)]).content)
     except Exception as e:
-        print(MM.SEMANTIC_DISTILL_ERROR.format(error=e))
+        get_global_logger().warning(MM.SEMANTIC_DISTILL_ERROR.format(error=e))
         return ""
