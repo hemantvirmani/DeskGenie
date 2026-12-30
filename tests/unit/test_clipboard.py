@@ -12,10 +12,12 @@ from PIL import Image
 from tools.custom_tools import read_clipboard, write_clipboard
 from utils import clipboard
 
-# A process on its own window station has its own clipboard
+# A process on another window station does not use the user's clipboard. Browsers put their sandboxes on
+# the same one, and can hold its clipboard open.
+_IN_USE = 3
 _ON_OWN_CLIPBOARD = """
 import io, json, struct, sys
-import win32clipboard as wc, win32con, win32service
+import pywintypes, win32clipboard as wc, win32con, win32service
 from PIL import Image
 station = win32service.CreateWindowStation(None, 0, win32con.MAXIMUM_ALLOWED, None)
 station.SetProcessWindowStation()
@@ -29,7 +31,10 @@ def put(*formats):
 
 picture = io.BytesIO(); Image.new("RGB", (20, 10), "red").save(picture, "BMP")
 picture = (wc.CF_DIB, picture.getvalue()[14:])
-put()  # it may outlive the process, so an earlier run can have left something
+try:
+    put()  # it may outlive the process, so an earlier run can have left something
+except pywintypes.error:
+    sys.exit(3)
 results = {"empty": clipboard.read()}
 for name, text in (("words", "नमस्ते 🎉\\nsecond line"), ("long", "x" * 300_000), ("blank", "")):
     clipboard.write(text)
@@ -51,6 +56,8 @@ print(json.dumps(results))
 def test_real_clipboard():
     result = subprocess.run([sys.executable, "-c", _ON_OWN_CLIPBOARD], capture_output=True, encoding="utf-8",
                             cwd=Path(__file__).parents[2])
+    if result.returncode == _IN_USE:
+        pytest.skip("a browser is using the other clipboard")
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {
         "empty": None, "words": True, "long": True, "blank": True, "text_with_picture": "a\nb", "picture": [20, 10],
