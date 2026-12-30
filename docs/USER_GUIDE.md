@@ -169,6 +169,7 @@ A **skill** is a set of steps you save under a name, then run whenever you want.
 
 - Works with **any MCP server**, including Home Assistant.
 - **Gmail, Google Calendar and other Google services** work through Google's own servers. Follow the [setup steps](CONFIGURATION.md#gmail-calendar-and-other-google-services) once, then sign in with your browser when DeskGenie asks. It asks you before it sends an email or invites anyone.
+- DeskGenie **asks before risky actions** in other apps, such as unlocking a door. You choose [what it may do without asking](CONFIGURATION.md#risky-actions).
 - Uses the **same format as Claude Code**: paste an `mcpServers` block into `config.json`.
 
 ---

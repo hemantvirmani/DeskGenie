@@ -102,6 +102,7 @@
       "stdio servers: 'command' + 'args' launch a local process.",
       "  Use 'env' to pass secrets (merged on top of os.environ).",
       "  Use 'tools' to whitelist specific tools (omit to expose all).",
+      "  Use 'runWithoutAsking' for risky tools that need no yes from you. See docs/CONFIGURATION.md, 'Risky actions'.",
       "",
       "streamable_http and sse servers: 'url' points to a running MCP endpoint.",
       "  Example: { 'transport': 'sse', 'url': 'http://localhost:3000/sse' }",
@@ -128,7 +129,12 @@
         "label_thread",
         "unlabel_thread",
         "trash_thread"
-      ]
+      ],
+      "$comment_runWithoutAsking": "Removing a label is harmless, and Google asks by itself before moving things to the trash.",
+      "runWithoutAsking": {
+        "unlabel_thread": true,
+        "trash_thread": true
+      }
     },
 
     "google_calendar": {
@@ -167,19 +173,21 @@
         "Remove the 'tools' key entirely to expose every tool from this server."
       ],
       "tools": [
+        "ha_search",
         "ha_get_state",
-        "ha_get_states",
-        "ha_call_service",
-        "ha_search_entities",
-        "ha_get_overview",
-        "ha_config_list_areas",
-        "ha_get_history",
-        "ha_bulk_control",
         "ha_get_entity",
+        "ha_get_overview",
+        "ha_get_history",
+        "ha_get_logs",
         "ha_list_services",
-        "ha_get_logbook",
+        "ha_list_floors_areas",
+        "ha_call_service",
         "ha_restart"
-      ]
+      ],
+      "$comment_runWithoutAsking": "Lights and switches need no yes. Everything else that changes something does, such as locks.",
+      "runWithoutAsking": {
+        "ha_call_service": { "domain": ["light", "switch"], "ws_command": null }
+      }
     }
   },
 

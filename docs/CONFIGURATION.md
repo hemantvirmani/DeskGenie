@@ -89,10 +89,28 @@ DeskGenie can load tools from any MCP-compatible server. Add entries under `mcpS
 | `url`, `headers` | A server that is already running (`"transport": "streamable_http"` or `"sse"`) |
 | `oauth` | A server at a `url` that you sign in to with your browser |
 | `tools` | Only these tools. Leave it out to get all of them |
+| `runWithoutAsking` | Risky tools that DeskGenie may run without asking you. See [Risky actions](#risky-actions) |
 
 The agent sees each tool under its server's name, such as `gmail_reply`. Keep the `tools` lists short: every tool is described to the model on every step, which costs tokens and makes the right tool harder to pick.
 
 DeskGenie loads the tool lists when it starts and checks for new tools at most every 10 minutes, in the background. A change to a server's settings applies to your next message.
+
+### Risky actions
+
+MCP servers mark tools that can delete or overwrite something as *destructive*. DeskGenie asks you before it runs one, and shows what it is about to do. Scheduled tasks cannot run them, because nobody is there to say yes.
+
+Some servers mark a tool that you use all the time, such as Home Assistant's `ha_call_service`, which controls lights but also locks. Use `runWithoutAsking` to say what is fine:
+
+```json
+"runWithoutAsking": {
+  "ha_call_service": { "domain": ["light", "switch"], "ws_command": null }
+}
+```
+
+- `"tool_name": true` never asks for that tool.
+- With conditions, DeskGenie skips the question only if **all** of them match. Here, `domain` must be `light` or `switch`, and `ws_command` must be left out. Anything else asks first, such as unlocking a door.
+
+This relies on the server's own marking. If a server does not mark its tools, DeskGenie does not ask, so leave tools that you do not trust out of its `tools` list.
 
 ### Gmail, Calendar and other Google services
 
@@ -122,7 +140,7 @@ Other products work the same way. Give each its own entry:
 | Tasks | `https://tasksmcp.googleapis.com/mcp/v1` | `tasks` |
 | Contacts | `https://people.googleapis.com/mcp/v1` | `contacts.readonly` |
 
-**What asks first:** Google's servers decide. Sending email to someone else, inviting people, sharing and moving things to the trash need your yes in DeskGenie every time. Reading, drafts, labels and changes to your own private events do not. Scheduled tasks can read, but cannot do anything that needs your approval.
+**What asks first:** Google's servers ask for approval themselves. Sending email to someone else, inviting people, sharing and moving things to the trash need your yes in DeskGenie every time. Reading, drafts, adding labels and changes to your own private events do not. DeskGenie also asks before deleting an event, as for any [risky action](#risky-actions). Scheduled tasks can read, but cannot do anything that needs your approval.
 
 **Signing out:** Remove DeskGenie's access in your [Google Account](https://myaccount.google.com/connections). Your sign-ins are saved on this computer in the `mcp` folder next to `config.json`, unencrypted like the keys in `config.json`.
 

@@ -73,7 +73,9 @@ class _FakeGoogle(BaseHTTPRequestHandler):
                       "cacheScope": "public"}
         elif method == "tools/list":
             self.server.listed += 1
-            result = {"tools": [{"name": n, "description": n, "inputSchema": _ARGS} for n in self.server.tools],
+            result = {"tools": [{"name": n, "description": n, "inputSchema": _ARGS,
+                                 **({"annotations": self.server.hints[n]} if n in self.server.hints else {})}
+                                for n in self.server.tools],
                       "ttlMs": 0, "cacheScope": "public"}
         elif method == "tools/call":
             if self.server.token is None or self.headers.get("Authorization") != f"Bearer {self.server.token}":
@@ -86,6 +88,7 @@ class _FakeGoogle(BaseHTTPRequestHandler):
 
     def _call(self, params):
         if params["name"] != "send_message":
+            self.server.called.append(params["name"])
             return self.server.result
         answer = params.get("inputResponses", {}).get("approval_choice")
         if answer is None:
@@ -114,7 +117,7 @@ def google(tmp_path):
     server.tools = ["search_threads", "send_message"]
     server.result = {"content": [{"type": "text", "text": "2 threads"}]}
     server.form = _APPROVAL_FORM
-    server.listed = 0
+    server.hints, server.listed, server.called = {}, 0, []
     server.sign_in_answer = {"code": "code-1"}
     server.token, server.token_requests, server.sign_ins, server.sent = None, [], [], []
     server.config = {
@@ -210,6 +213,51 @@ class TestKeepingTheTools:
         with patch("tools.mcp_tools._open_transport", side_effect=OSError("down")):
             assert get_mcp_tools_list() == []
         _wait_until(lambda: len(get_mcp_tools_list()) == 2)
+
+
+class TestRiskyActions:
+    """search_threads stands in for any tool that its server calls destructive."""
+
+    @pytest.fixture(autouse=True)
+    def destructive(self, google, questions):
+        _call("gmail_search_threads")  # sign in
+        google.hints["search_threads"] = {"destructiveHint": True}
+        google.config["$comment"] = "changed, so that the tools load again"
+        google.called.clear()
+        questions.clear()
+
+    def test_yes_runs_it(self, google, questions):
+        assert _call("gmail_search_threads", to="front door") == "2 threads"
+        assert len(questions) == 1
+        assert all(text in questions[0] for text in ("Gmail", "search_threads", "to: front door"))
+
+    @pytest.mark.parametrize("answer, message", [(False, TE.MCP_DECLINED), (None, TE.MCP_NOBODY_TO_ASK)])
+    def test_without_a_yes_it_does_not_run(self, google, answer, message):
+        set_asker(None if answer is None else lambda _question: answer)
+        assert _call("gmail_search_threads") == message
+        assert google.called == []
+
+    @pytest.mark.parametrize("hints", [{"destructiveHint": False}, {"readOnlyHint": True}, {}])
+    def test_other_tools_do_not_ask(self, google, questions, hints):
+        google.hints["search_threads"] = hints
+        assert _call("gmail_search_threads") == "2 threads"
+        assert questions == []
+
+    @pytest.mark.parametrize("rule, arguments, asks", [
+        (True, {}, False),
+        (False, {}, True),
+        ({"to": ["light", "switch"]}, {"to": "light"}, False),
+        ({"to": ["light", "switch"]}, {"to": "lock"}, True),
+        ({"to": ["light", "switch"]}, {}, True),
+        ({"to": "light"}, {"to": "light"}, False),
+        ({"to": "light"}, {"to": "l"}, True),
+        ({"to": ["light"], "raw": [None]}, {"to": "light"}, False),
+        ({"to": ["light"], "raw": [None]}, {"to": "light", "raw": "unlock"}, True),
+    ])
+    def test_run_without_asking(self, google, questions, rule, arguments, asks):
+        google.config["runWithoutAsking"] = {"search_threads": rule}
+        assert _call("gmail_search_threads", **arguments) == "2 threads"
+        assert len(questions) == asks
 
 
 class TestSignIn:

@@ -4,6 +4,9 @@ Loads LangChain-compatible tools from all configured MCP servers defined in
 the ``mcpServers`` section of config.json.
 Adding a new MCP server requires only a single config.json entry — tools are
 auto-discovered at startup, and kept because every message needs them.
+
+Servers mark their tools that can delete or overwrite something as "destructive".
+DeskGenie asks the user before it runs one.
 """
 
 import asyncio
@@ -93,6 +96,30 @@ def _get_approval(schema: Dict[str, Any]) -> Dict[str, Any] | None:
     return {name: _APPROVE_ONCE} if _APPROVE_ONCE in field.get("enum", []) else None
 
 
+def _is_risky(cfg: Dict[str, Any], tool: Tool, arguments: Dict[str, Any]) -> bool:
+    """True if the server calls the tool destructive and ``runWithoutAsking`` in config.json does not cover the call."""
+    if not (tool.annotations and tool.annotations.destructive_hint):
+        return False
+    rule = cfg.get("runWithoutAsking", {}).get(tool.name, False)
+    if isinstance(rule, dict):
+        return not all(arguments.get(name) in (allowed if isinstance(allowed, list) else [allowed])
+                       for name, allowed in rule.items())
+    return rule is not True
+
+
+async def _refuse_risky(server_key: str, cfg: Dict[str, Any], tool: Tool, arguments: Dict[str, Any]) -> str:
+    """Ask the user before a risky action. Returns why it may not run, or nothing if it may."""
+    if not _is_risky(cfg, tool, arguments):
+        return ""
+    lines = [f"{name}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}"
+             for name, value in arguments.items() if value is not None]
+    approved = await asyncio.to_thread(ask_user, S.MCP_RISKY_QUESTION.format(
+        server=_friendly_server_name(server_key), tool=tool.name, arguments="\n".join(lines)))
+    if approved:
+        return ""
+    return TE.MCP_NOBODY_TO_ASK if approved is None else TE.MCP_DECLINED
+
+
 async def _call_tool(server_key: str, cfg: Dict[str, Any], tool_name: str, arguments: Dict[str, Any]) -> str:
     """Call a tool on a server. If the server wants approval first, ask the user."""
     refusal = ""
@@ -150,7 +177,8 @@ def _build_tool(server_key: str, cfg: Dict[str, Any], tool: Tool) -> StructuredT
 
     async def arun(**kwargs: Any) -> str:
         try:
-            return await _call_tool(server_key, cfg, tool.name, kwargs)
+            return (await _refuse_risky(server_key, cfg, tool, kwargs)
+                    or await _call_tool(server_key, cfg, tool.name, kwargs))
         except OAuthError as e:
             error = TE.MCP_TOOL_FAILED.format(error=e)
             get_global_logger().warning(error)

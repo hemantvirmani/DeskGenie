@@ -46,6 +46,7 @@ class AgentStrings:
     MCP_TOOLS_FAILED = "MCP tool loading failed: {error}"
     MCP_TOOL_CALLED = "MCP: {server} › {tool}"
     MCP_APPROVAL_QUESTION = "{server} needs your approval ({tool}):"
+    MCP_RISKY_QUESTION = "Allow this action in {server}?\n\n{tool}\n{arguments}"
     MCP_SIGN_IN_QUESTION = "You need to sign in to use {server}. Open your browser now?"
     MCP_SIGN_IN_WAITING = "Waiting for you to sign in to {server} in your browser..."
 
