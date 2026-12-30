@@ -28,6 +28,7 @@ Be respectful and constructive in all interactions. We're all here to learn and 
 Before creating bug reports, please check the existing issues to avoid duplicates.
 
 When creating a bug report, include:
+
 - **Clear and descriptive title**
 - **Steps to reproduce** the issue
 - **Expected behavior**
@@ -38,6 +39,7 @@ When creating a bug report, include:
 ### Suggesting Enhancements
 
 Enhancement suggestions are welcome! Provide:
+
 - **Clear description** of the enhancement
 - **Motivation** for the enhancement
 - **Examples** of how it would work
@@ -49,23 +51,29 @@ We welcome pull requests! Here's how to contribute:
 
 1. **Fork the repository**
 2. **Create a branch** for your feature or bugfix:
+
    ```bash
    git checkout -b feature/your-feature-name
    # or
    git checkout -b fix/your-bugfix-name
    ```
+
 3. **Make your changes** following our coding standards
 4. **Test your changes** thoroughly
 5. **Commit your changes** with clear messages:
+
    ```bash
    git commit -m "feat: add PDF page rotation"
    # or
    git commit -m "fix: resolve HEIC conversion error"
    ```
+
 6. **Push to your fork**:
+
    ```bash
    git push origin feature/your-feature-name
    ```
+
 7. **Create a Pull Request** to the main repository
 
 ## Development Setup
@@ -80,23 +88,27 @@ We welcome pull requests! Here's how to contribute:
 ### Setting Up the Development Environment
 
 1. **Clone your fork**:
+
    ```bash
    git clone https://github.com/YOUR_USERNAME/DeskGenie.git
    cd DeskGenie
    ```
 
 2. **Create a virtual environment**:
+
    ```bash
    python -m venv .venv
    source .venv/bin/activate  # On Windows: .venv\Scripts\activate
    ```
 
 3. **Install Python dependencies**:
+
    ```bash
    pip install -r requirements.txt
    ```
 
 4. **Install frontend dependencies**:
+
    ```bash
    cd frontend
    npm install
@@ -104,19 +116,23 @@ We welcome pull requests! Here's how to contribute:
    ```
 
 5. **Set up environment variables**:
+
    ```bash
    export OPENROUTER_API_KEY="your_openrouter_api_key"
    ```
+
    Optional: to trace the agent's steps, see [Tracing](docs/CONFIGURATION.md#tracing).
 
 6. **Run the development servers**:
-   
+
    **Terminal 1 - Backend**:
+
    ```bash
    python deskgenie.py --server
    ```
-   
+
    **Terminal 2 - Frontend**:
+
    ```bash
    cd frontend
    npm run dev
@@ -133,6 +149,7 @@ We welcome pull requests! Here's how to contribute:
 - Use meaningful variable and function names
 
 Example:
+
 ```python
 def process_pdf(input_path: str, output_path: str) -> bool:
     """
@@ -162,6 +179,7 @@ def process_pdf(input_path: str, output_path: str) -> bool:
 - Add comments for complex logic
 
 Example:
+
 ```jsx
 function FileProcessor({ file, onComplete }) {
   const [processing, setProcessing] = useState(false);
@@ -199,12 +217,11 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/) specificatio
 - `chore:` - Maintenance tasks
 
 Examples:
-```
-feat: add support for AVIF image format
-fix: resolve memory leak in batch processing
-docs: update installation instructions
-refactor: improve agent tool selection logic
-```
+
+- feat: add support for AVIF image format
+- fix: resolve memory leak in batch processing
+- docs: update installation instructions
+- refactor: improve agent tool selection logic
 
 ## Testing
 
@@ -276,6 +293,7 @@ Describe how you tested your changes
 Add screenshots for UI changes
 
 ## Checklist
+
 - [ ] My code follows the style guidelines
 - [ ] I have performed a self-review
 - [ ] I have commented my code where needed
@@ -288,6 +306,7 @@ Add screenshots for UI changes
 Looking for ideas? Here are some areas where we need help:
 
 ### Tools & Features
+
 - Add more file format conversions (e.g., EPUB, MOBI)
 - Improve batch processing performance
 - Add video transcoding options
@@ -296,12 +315,14 @@ Looking for ideas? Here are some areas where we need help:
 - Create file encryption/decryption tools
 
 ### AI & Agent
+
 - Improve natural language understanding
 - Implement multi-step task planning
 - Add memory/context management
 - Improve tool selection logic
 
 ### UI/UX
+
 - Create native desktop UI (Electron, Tauri)
 - Add dark/light theme toggle
 - Implement drag-and-drop file upload
@@ -309,12 +330,14 @@ Looking for ideas? Here are some areas where we need help:
 - Improve mobile responsiveness
 
 ### Testing & Quality
+
 - Add comprehensive test suite
 - Implement automated testing
 - Add performance benchmarks
 - Improve error messages and user feedback
 
 ### Documentation
+
 - Write more usage examples
 - Create video tutorials
 - Add API documentation
@@ -334,6 +357,7 @@ When reporting issues, please:
 ## Questions?
 
 If you have questions about contributing:
+
 - Check existing issues and pull requests
 - Read the documentation
 - Open an issue with the "question" label
