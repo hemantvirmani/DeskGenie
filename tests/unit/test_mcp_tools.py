@@ -3,6 +3,7 @@
 A small local web server stands in for Google's MCP servers and Google's sign-in page.
 """
 
+import asyncio
 import json
 import sys
 import threading
@@ -18,6 +19,7 @@ import pytest
 from resources.error_strings import ToolErrors as TE
 from tools.custom_tools import _read_user_file
 from tools.mcp_tools import get_mcp_tools_list
+from utils import mcp_oauth
 from utils.confirmation import set_asker
 
 _ARGS = {"type": "object", "properties": {"to": {"type": "string"}}}
@@ -130,6 +132,7 @@ def google(tmp_path):
             page.read()
 
     with patch("tools.mcp_tools.get_mcp_servers", lambda: {"$comment": ["help"], "gmail": server.config}), \
+         patch("tools.mcp_tools._servers", {}), \
          patch("utils.data_dir.get_data_dir", return_value=tmp_path), \
          patch("webbrowser.open", open_browser), \
          patch("utils.mcp_oauth._REDIRECT_URI", "http://127.0.0.1:0/{issuer_hash}/callback"):
@@ -310,6 +313,28 @@ class TestSignIn:
 
         with ThreadPoolExecutor(3) as pool:
             assert list(pool.map(call, range(3))) == ["2 threads"] * 3
+        assert len(questions) == 1
+
+    def test_call_that_looks_just_after_another_signed_in(self, google, questions):
+        tool = get_mcp_tools_list()[0]
+        both_need_it, first_done, order = threading.Barrier(2), threading.Event(), []
+
+        async def one_after_the_other(*args):
+            order.append(threading.get_ident())
+            is_first = order[0] == threading.get_ident()
+            await asyncio.to_thread(both_need_it.wait, 10)
+            if not is_first:
+                await asyncio.to_thread(first_done.wait, 10)
+            await sign_in(*args)
+            first_done.set()
+
+        def call(_):
+            set_asker(lambda question: questions.append(question) or True)
+            return tool.invoke({})
+
+        sign_in = mcp_oauth._sign_in
+        with patch("utils.mcp_oauth._sign_in", one_after_the_other), ThreadPoolExecutor(2) as pool:
+            assert list(pool.map(call, range(2))) == ["2 threads"] * 2
         assert len(questions) == 1
 
     def test_saved_sign_in_is_private(self, google, questions, tmp_path):

@@ -5,6 +5,7 @@ The user signs in once in the browser. The tokens are saved and renewed from the
 
 import asyncio
 import threading
+from collections import Counter
 from typing import Any, Dict, Optional
 
 from mcp.client.oauth import (
@@ -22,6 +23,7 @@ _USER_ID = "local"
 _REDIRECT_URI = f"http://localhost:{config.OAUTH_CALLBACK_PORT}/{{issuer_hash}}/callback"
 
 _one_at_a_time = threading.Lock()  # tools can run in parallel, and only one can listen on the port
+_sign_ins: Counter[str] = Counter()  # how often the user signed in to each server
 
 
 class SignInRefused(OAuthError):
@@ -52,8 +54,10 @@ def get_auth(server: str, url: str, oauth: Dict[str, Any]) -> UserAuth:
         authorization_params={"access_type": "offline", "prompt": "consent"},
     )
 
+    sign_ins_before = _sign_ins[url]
+
     async def sign_in(auth: UserAuth, challenge: Optional[Challenge]) -> None:
-        await _sign_in(server, auth, challenge)
+        await _sign_in(server, url, sign_ins_before, auth, challenge)
 
     # Not encrypted, like the keys in config.json in the same folder
     store = FileOAuthStore(get_sign_ins_dir(), encryption_key=None)
@@ -62,18 +66,19 @@ def get_auth(server: str, url: str, oauth: Dict[str, Any]) -> UserAuth:
     return app.auth(url, user_id=_USER_ID)
 
 
-async def _sign_in(server: str, auth: UserAuth, challenge: Optional[Challenge]) -> None:
+async def _sign_in(
+        server: str, url: str, sign_ins_before: int, auth: UserAuth, challenge: Optional[Challenge]) -> None:
     """Ask the user, then sign in with the browser."""
-    old_tokens = await auth.get_tokens()
     await asyncio.to_thread(_one_at_a_time.acquire)
     try:
-        if await auth.get_tokens() != old_tokens:
-            return  # another tool signed in while this one waited
+        if _sign_ins[url] != sign_ins_before:
+            return  # another tool signed in since this one started
         approved = await asyncio.to_thread(ask_user, S.MCP_SIGN_IN_QUESTION.format(server=server))
         if not approved:
             message = TE.MCP_SIGN_IN_NOBODY_TO_ASK if approved is None else TE.MCP_SIGN_IN_DECLINED
             raise SignInRefused(message.format(server=server), reason="access_denied")
         get_global_logger().info(S.MCP_SIGN_IN_WAITING.format(server=server))
         await authorize_in_browser(auth, challenge, timeout=config.CONFIRMATION_TIMEOUT)
+        _sign_ins[url] += 1
     finally:
         _one_at_a_time.release()
