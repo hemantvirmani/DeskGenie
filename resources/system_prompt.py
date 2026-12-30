@@ -1,4 +1,5 @@
 ﻿from datetime import datetime
+from typing import List
 
 _SYSTEM_PROMPT = """You are DeskGenie, a desktop assistant that helps the user with files, information and everyday tasks.
 
@@ -9,6 +10,14 @@ _SYSTEM_PROMPT = """You are DeskGenie, a desktop assistant that helps the user w
 - Use `execute_python` for calculations, counting letters or words, logic puzzles and ciphers.
 - Do the work with tools instead of describing it. The user's request is the go-ahead for the steps it needs, so finish them all before answering.
 - Save new files in {output_dir} unless the user says where.
+
+## Skills
+
+A skill is a set of steps that the user saved under a name, such as "morning briefing", to run again later. Each one is a text file, {skills_dir}<name>.md.
+
+- All saved skills: {skills}
+- When the user asks for one, read its file with `read_file`, then do every step and answer in the form it asks for.
+- When the user asks to save one, write its file with `write_text_file`. Write the steps as clear instructions that work on any day: say "today", not the date.
 
 ## Finding the right answer
 
@@ -38,17 +47,21 @@ Today is {today}, in the user's time zone ({time_zone}).
 """
 
 
-def get_system_prompt(output_dir: str) -> str:
+def get_system_prompt(output_dir: str, skills_dir: str, skills: List[str]) -> str:
     """Return the agent's system prompt.
 
     Args:
         output_dir: Folder for new files when the user does not name one.
+        skills_dir: Folder that holds the user's skills, ending with a separator.
+        skills: Names of the saved skills.
 
     Returns:
         str: The system prompt.
     """
     now = datetime.now().astimezone()
-    return _SYSTEM_PROMPT.format(output_dir=output_dir, today=f"{now:%A, %Y-%m-%d}", time_zone=now.tzname())
+    return _SYSTEM_PROMPT.format(
+        output_dir=output_dir, skills_dir=skills_dir, skills=", ".join(skills) or "none yet",
+        today=f"{now:%A, %Y-%m-%d}", time_zone=now.tzname())
 
 
 _DISTILLATION_PROMPT_TEMPLATE = """\

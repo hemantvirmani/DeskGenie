@@ -56,6 +56,15 @@ def get_config_path() -> Path:
     return get_data_dir() / "config.json"
 
 
+def get_skills_dir() -> Path:
+    """Get the folder that holds the user's skills, one text file each.
+
+    Returns:
+        Path to the folder, which may not exist yet
+    """
+    return get_data_dir() / "skills"
+
+
 def get_sign_ins_dir() -> Path:
     """Get the folder that holds the user's sign-ins to MCP servers.
 

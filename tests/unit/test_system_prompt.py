@@ -8,10 +8,18 @@ from resources.system_prompt import get_distillation_prompt, get_system_prompt
 
 class TestGetSystemPrompt:
     def test_names_the_output_folder(self):
-        assert "D:/Out {x}" in get_system_prompt("D:/Out {x}")
+        assert "D:/Out {x}" in get_system_prompt("D:/Out {x}", "skills/", [])
 
     def test_says_what_day_it_is(self):
-        assert f"Today is {datetime.now():%A, %Y-%m-%d}" in get_system_prompt("out")
+        assert f"Today is {datetime.now():%A, %Y-%m-%d}" in get_system_prompt("out", "skills/", [])
+
+    def test_names_the_skills(self):
+        prompt = get_system_prompt("out", "C:/Skills/", ["morning briefing", "weekly {cleanup}"])
+        assert "C:/Skills/<name>.md" in prompt
+        assert "All saved skills: morning briefing, weekly {cleanup}\n" in prompt
+
+    def test_no_skills_yet(self):
+        assert "All saved skills: none yet\n" in get_system_prompt("out", "skills/", [])
 
 
 class TestGetDistillationPrompt:

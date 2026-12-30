@@ -9,6 +9,7 @@
 | 💬 | [**What to ask**](#examples) |
 | ✨ | [**Features**](#features) |
 | 🧠 | [**Memory**](#memory) |
+| 🪄 | [**Skills**](#skills) |
 | 🔌 | [**Connect other apps (MCP)**](#mcp) |
 | 🧩 | [**Optional extras**](#extras) |
 | 🛠️ | [**Troubleshooting**](#troubleshooting) |
@@ -104,6 +105,7 @@ A new chat shows a few examples. Click one to put it in the message box, then ch
 | 🎬 **Audio and video** | **Extract audio** from a video<br>**Compress** a video to a target size<br>Show **details** such as duration, resolution and codec<br>**Transcribe** MP3 recordings, using Google's speech service |
 | 🔎 **Web and research** | **Search** the web with DuckDuckGo<br>Look things up on **Wikipedia, arXiv and YouTube**<br>**Read** web pages and **download** files<br>Call web APIs (GET, POST and DELETE) |
 | ⏰ **Reminders** | **Remind** you once, at a time or after some minutes, with a Windows notification<br>**List** and **cancel** them<br>DeskGenie must be running, in the tray is enough. A reminder missed while it was closed shows at the next start |
+| 🪄 **Skills** | **Save** a set of steps under a name, such as "morning briefing", and run it by name. See [Skills](#skills). |
 | 📅 **Scheduled tasks** | Run a list of requests at **set times**, such as a morning briefing<br>Each result appears as a **new chat** with a blue dot. See [Configuration](CONFIGURATION.md#scheduled-tasks). |
 | 🧠 **Memory** | Remembers your chats and preferences. See [Memory](#memory). |
 | 🔌 **Other apps** | Connects to Gmail, Google Calendar, Google Drive, Home Assistant and more. See [MCP](#mcp). |
@@ -137,6 +139,25 @@ Type one of these in the chat:
 | **`/clear-episodic`** | Past questions and answers | Facts about you |
 | **`/clear-semantic`** | Facts about you | Past questions and answers |
 | **`/clear-memory`** | **Both** (full reset) | Nothing |
+
+---
+
+<a name="skills"></a>
+
+## 🪄 Skills
+
+A **skill** is a set of steps you save under a name, then run whenever you want.
+
+| | Say |
+| --- | --- |
+| 💾 **Save** | "Create a skill called morning briefing: today's weather in Seattle, my calendar for today, then unread email from people I know"<br>"Save what we just did as a skill called weekly report" |
+| ▶️ **Run** | "Morning briefing" or "Run my weekly report" |
+| ✏️ **Change** | "Add one cricket headline to my morning briefing" |
+| 📋 **See or remove** | "What skills do I have?"<br>"Delete the weekly report skill" |
+
+- Each skill is a plain text file in `%LOCALAPPDATA%\DeskGenie\skills`, so you can also edit it yourself.
+- DeskGenie asks before it replaces or deletes a skill.
+- To run one **on a schedule**, put a line such as `Run my morning briefing` in a [task file](CONFIGURATION.md#scheduled-tasks).
 
 ---
 

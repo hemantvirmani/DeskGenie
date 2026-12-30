@@ -22,7 +22,7 @@ from tools.custom_tools import get_custom_tools_list
 from resources.system_prompt import get_system_prompt
 from utils.utils import cleanup_answer, extract_text_from_content
 from app import config
-from utils.data_dir import resolve_path_alias
+from utils.data_dir import get_skills_dir, resolve_path_alias
 from utils.user_config import get_role_config, get_inference_config, get_preference
 from agents.llm_factory import LLMClientFactory
 from resources.log_strings import LLMFactoryMessages as FM
@@ -112,7 +112,10 @@ class LangGraphAgent:
 
         # Build system prompt — semantic facts first, then episodic episodes
         output_dir = get_preference("default_output_dir", "downloads")
-        system_content = get_system_prompt(str(resolve_path_alias(output_dir) or output_dir))
+        skills_dir = get_skills_dir()
+        skills = sorted(file.stem for file in skills_dir.glob("*.md"))
+        system_content = get_system_prompt(
+            str(resolve_path_alias(output_dir) or output_dir), os.path.join(skills_dir, ""), skills)
         semantic = state.get(SK.SEMANTIC_CONTEXT, "")
         if semantic:
             system_content += f"\n\n{S.MEMORY_SEMANTIC_HEADER}\n{semantic}"

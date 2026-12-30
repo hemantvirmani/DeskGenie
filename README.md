@@ -27,6 +27,7 @@ Ask in plain English, and DeskGenie does the work on your computer.
 | 📊 **Data** | "What is the total for the West region in sales.csv?" |
 | 🎬 **Audio and video** | "Extract the audio from interview.mp4 as MP3" |
 | 🔎 **Research** | "Summarize this YouTube video: (link)" |
+| 🪄 **Skills** | "Create a skill called morning briefing: the weather, my calendar, then unread email" |
 | 📧 **Email and calendar** | "Reply to John that Friday at 3pm works" (through Google's MCP servers) |
 | 🏠 **Connected apps** | "Turn off the living room lights" (needs the Home Assistant MCP server) |
 
@@ -164,7 +165,6 @@ DeskGenie/
 
 ## Roadmap
 
-- [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
 - [ ] Memory — incremental distillation output (partly done): instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
 - [ ] Multiple subagents (see the [plan](docs/MULTI_AGENT_PLAN.md))
 - [ ] Better evals — more benchmark tasks, with results tracked over time

@@ -1,5 +1,6 @@
 """Unit tests for the retry and fallback logic in agents/langgraphagent.py."""
 
+import os
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -63,3 +64,14 @@ def test_fallback_used_when_retries_run_out():
     primary = SimpleNamespace(invoke=MagicMock(side_effect=_HTTPError(503)))
     backup = _llm(AIMessage(content="from backup"))
     assert _run_agent(primary, [("backup", backup)]) == "from backup"
+
+
+def test_agent_is_told_about_saved_skills(tmp_path):
+    (tmp_path / "morning briefing.md").write_text("Say hello", encoding="utf-8")
+    (tmp_path / "notes.txt").write_text("not a skill", encoding="utf-8")
+    llm = _llm(AIMessage(content="done"))
+    with patch("agents.langgraphagent.get_skills_dir", return_value=tmp_path):
+        _run_agent(llm)
+    system_prompt = llm.invoke.call_args.args[0][0].content
+    assert "All saved skills: morning briefing\n" in system_prompt
+    assert f"{tmp_path}{os.sep}<name>.md" in system_prompt
