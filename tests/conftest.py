@@ -88,7 +88,7 @@ def sample_results():
 # ---------------------------------------------------------------------------
 
 @pytest.fixture
-def api_client(tmp_chats_dir):
+def api_client(tmp_chats_dir, tmp_dir):
     """TestClient with scheduler and heavy imports mocked out."""
     from fastapi.testclient import TestClient
 
@@ -96,6 +96,7 @@ def api_client(tmp_chats_dir):
 
     with patch("app.genie_api.get_scheduler", return_value=mock_scheduler), \
          patch("app.genie_api.load_jobs"), \
+         patch("utils.reminders.get_data_dir", return_value=tmp_dir), \
          patch("app.genie_api.set_global_logger"):
         from app.genie_api import app
         with TestClient(app) as client:

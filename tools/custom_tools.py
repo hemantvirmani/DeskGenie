@@ -19,14 +19,14 @@ from pytube import extract
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool
 from tools.core.files import document_text
-from utils import clipboard
+from utils import clipboard, reminders
 from utils.confirmation import refuse_replacing
 from utils.data_dir import get_config_path
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import log_tool_call, get_global_logger
 from utils.python_runner import run_python
 from utils.utils import extract_text_from_content
-from resources.ui_strings import ToolStrings as S
+from resources.ui_strings import ReminderStrings as RS, ToolStrings as S
 from resources.log_strings import ToolLogging as L
 from resources.state_strings import ToolReturns as TR
 from resources.error_strings import ToolErrors as TE
@@ -677,6 +677,74 @@ def write_text_file(file_path: str, content: str) -> str:
     return _save_text(file_path, content)
 
 @tool
+@track_tool_call("set_reminder")
+@log_tool_call(S.SET_REMINDER_CALLED)
+def set_reminder(text: str, date_time: str = "", in_minutes: float = 0) -> str:
+    """Remind the user of something once, with a notification on their screen.
+
+    Give the time in one of two ways. It is the user's local time.
+
+    Args:
+        text: What to remind them of, such as 'Call the bank'.
+        date_time: 'YYYY-MM-DD HH:MM', or 'HH:MM' (24-hour) for the next time the clock shows that.
+        in_minutes: Minutes from now, for requests such as 'in half an hour'.
+
+    Returns:
+        str: When the reminder will show, or an error message.
+    """
+    now = datetime.datetime.now()
+    if in_minutes > 0:
+        time = now + datetime.timedelta(minutes=in_minutes)
+    elif not date_time.strip():
+        return TE.REMINDER_NO_TIME
+    else:
+        try:
+            if len(date_time.strip()) <= len("HH:MM"):
+                time = datetime.datetime.combine(now, datetime.datetime.strptime(date_time.strip(), "%H:%M").time())
+                time += datetime.timedelta(days=time <= now)
+            else:
+                time = datetime.datetime.fromisoformat(date_time.strip()).astimezone().replace(tzinfo=None)
+        except ValueError:
+            return TE.REMINDER_BAD_TIME.format(time=date_time)
+        if time <= now:
+            return TE.REMINDER_PAST.format(time=date_time, now=f"{now:%A %Y-%m-%d %H:%M}")
+    reminders.add_reminder(text, time)
+    return TR.REMINDER_SET.format(time=reminders.format_time(time))
+
+
+@tool
+@track_tool_call("list_reminders")
+@log_tool_call(S.LIST_REMINDERS_CALLED)
+def list_reminders() -> str:
+    """List the user's coming reminders, with the ID that cancel_reminder needs.
+
+    Returns:
+        str: One reminder per line, soonest first.
+    """
+    lines = [RS.LINE.format(id=r["id"], text=r["text"],
+                            time=reminders.format_time(datetime.datetime.fromisoformat(r["time"])))
+             for r in reminders.list_reminders()]
+    return "\n".join(lines) or TR.REMINDER_NONE
+
+
+@tool
+@track_tool_call("cancel_reminder")
+@log_tool_call(S.CANCEL_REMINDER_CALLED)
+def cancel_reminder(reminder_id: str) -> str:
+    """Cancel a reminder.
+
+    Args:
+        reminder_id: ID from list_reminders.
+
+    Returns:
+        str: Confirmation, or an error message.
+    """
+    if reminders.cancel_reminder(reminder_id.strip()):
+        return TR.REMINDER_CANCELED
+    return TE.REMINDER_NOT_FOUND.format(id=reminder_id)
+
+
+@tool
 @track_tool_call("read_clipboard")
 @log_tool_call(S.READ_CLIPBOARD_CALLED)
 def read_clipboard(start: int = 0) -> str:
@@ -791,6 +859,9 @@ def get_custom_tools_list() -> list:
         ask_advisor,
         http_request,
         download_file,
+        set_reminder,
+        list_reminders,
+        cancel_reminder,
         read_clipboard,
         write_clipboard,
     ]

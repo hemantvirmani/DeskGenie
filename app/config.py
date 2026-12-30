@@ -19,6 +19,7 @@ DESKTOP_APP_PORT = 41955       # Preferred port for the desktop app (uncommon to
 # =============================================================================
 
 AGENT_TIMEOUT_SECONDS = 180  # 3 minutes max per question
+REMINDER_CHECK_SECONDS = 5  # How late a reminder can be
 CONFIRMATION_TIMEOUT = 300  # Seconds to wait for the user to answer yes or no; no answer means no
 
 FILES_DIR = "files"

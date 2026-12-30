@@ -93,6 +93,9 @@ class ToolStrings:
     WRITE_TEXT_FILE_CALLED = "Write File"
     PARSE_AUDIO_CALLED = "Audio File"
     DOWNLOAD_FILE_CALLED = "Download File"
+    SET_REMINDER_CALLED = "Setting Reminder"
+    LIST_REMINDERS_CALLED = "Listing Reminders"
+    CANCEL_REMINDER_CALLED = "Canceling Reminder"
     READ_CLIPBOARD_CALLED = "Reading Clipboard"
     WRITE_CLIPBOARD_CALLED = "Copying to Clipboard"
 
@@ -160,6 +163,17 @@ class DesktopToolStrings:
     # Opening Things
     OPEN_ITEM = "Opening"
     CONFIRM_OPEN_PROGRAM = "Run this program?\n{path}"
+
+
+class ReminderStrings:
+    """Strings for reminders and notifications."""
+
+    CHAT_NAME = "Reminder"
+    CHAT_REQUEST = "Remind me on {time}: {text}"
+    CHAT_ANSWER = "⏰ {text}"
+    NOTIFICATION_TITLE = "Reminder"
+    TASK_READY = "Your result is ready. Click to open DeskGenie."
+    LINE = "{id}: {time} - {text}"
 
 
 class APIStrings:

@@ -112,12 +112,13 @@ def list_unread_chats() -> list[dict]:
     return sorted((c for c in chats if c and c.get("unread")), key=lambda c: c.get("createdAt", 0), reverse=True)
 
 
-def save_scheduled_run(task_name: str, steps: list[dict]) -> bool:
+def save_scheduled_run(task_name: str, steps: list[dict], limit: Optional[int] = _KEEP_UNREAD_RUNS) -> bool:
     """Save the answers of a scheduled task as a new unread chat, and drop its oldest unread ones.
 
     Args:
         task_name: Name of the task
         steps: Dicts with the 'user' request and the 'assistant' answer, in order
+        limit: How many unread runs of this task to keep, or None for all
 
     Returns:
         True if saved successfully, False otherwise
@@ -135,7 +136,7 @@ def save_scheduled_run(task_name: str, steps: list[dict]) -> bool:
         "unread": True,
     })
     runs = [c for c in list_unread_chats() if re.fullmatch(rf"{re.escape(prefix)}\d+", c["id"])]
-    for chat in runs[_KEEP_UNREAD_RUNS:]:
+    for chat in runs[limit:] if limit else []:
         delete_chat(chat["id"])
     return saved
 

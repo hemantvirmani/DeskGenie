@@ -94,10 +94,10 @@ function App() {
     loadChats()
   }, [])
 
-  // Add the results of scheduled tasks that finished since the last check
+  // Add reminders and the results of scheduled tasks that came since the last check
   useEffect(() => {
     if (!isLoaded) return
-    const timer = setInterval(async () => {
+    const addUnread = async () => {
       try {
         const { chats } = await (await fetch('/api/chats/unread')).json()
         setChatGroups(prev => {
@@ -107,8 +107,16 @@ function App() {
       } catch (err) {
         Logger.error('CHAT_LOAD_FAILED', { error: err.message })
       }
-    }, UNREAD_CHECK_MS)
-    return () => clearInterval(timer)
+    }
+    const timer = setInterval(addUnread, UNREAD_CHECK_MS)
+    // A click on a notification opens the window, so its chat should be there at once
+    window.addEventListener('focus', addUnread)
+    document.addEventListener('visibilitychange', addUnread)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', addUnread)
+      document.removeEventListener('visibilitychange', addUnread)
+    }
   }, [isLoaded])
 
   // Save chat to API

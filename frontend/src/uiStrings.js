@@ -19,7 +19,7 @@ export const UIStrings = {
   NEW_CHAT_BUTTON: "New Chat",
   RENAME_CHAT: "Rename",
   DELETE_CHAT: "Delete",
-  UNREAD_CHAT: "New result from a scheduled task",
+  UNREAD_CHAT: "New reminder or scheduled task result",
 
   // ChatInput.jsx strings
   INPUT_PLACEHOLDER: "Ask a question or give a command...",

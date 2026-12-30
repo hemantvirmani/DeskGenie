@@ -49,6 +49,12 @@ class ToolErrors:
     DOWNLOAD_FILE_FAILED = "Error: Failed to download file from {url}: {error}"
     DOWNLOAD_FILE_TRAVERSAL = "Error: path traversal not allowed in file_name"
 
+    # Reminders
+    REMINDER_BAD_TIME = "Error: Could not read the time '{time}'. Use YYYY-MM-DD HH:MM or HH:MM (24-hour)."
+    REMINDER_PAST = "Error: {time} has passed. It is now {now}."
+    REMINDER_NO_TIME = "Error: Say when, with either date_time or in_minutes."
+    REMINDER_NOT_FOUND = "Error: There is no reminder with ID '{id}'. Use list_reminders to find it."
+
     # Clipboard
     CLIPBOARD_FAILED = "Error: Could not use the clipboard: {error}"
     CLIPBOARD_BUSY = "another program is using it. Try again"

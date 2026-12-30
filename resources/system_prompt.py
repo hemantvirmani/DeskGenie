@@ -1,4 +1,6 @@
-﻿_SYSTEM_PROMPT = """You are DeskGenie, a desktop assistant that helps the user with files, information and everyday tasks.
+﻿from datetime import datetime
+
+_SYSTEM_PROMPT = """You are DeskGenie, a desktop assistant that helps the user with files, information and everyday tasks.
 
 ## Using tools
 
@@ -31,6 +33,8 @@ Examples:
 - "Who wrote Romeo and Juliet?" -> William Shakespeare
 - "Calculate 15% of 200" -> 30
 - "What vegetables are in the recipe?" -> broccoli, celery, lettuce
+
+Today is {today}, in the user's time zone ({time_zone}).
 """
 
 
@@ -43,7 +47,8 @@ def get_system_prompt(output_dir: str) -> str:
     Returns:
         str: The system prompt.
     """
-    return _SYSTEM_PROMPT.format(output_dir=output_dir)
+    now = datetime.now().astimezone()
+    return _SYSTEM_PROMPT.format(output_dir=output_dir, today=f"{now:%A, %Y-%m-%d}", time_zone=now.tzname())
 
 
 _DISTILLATION_PROMPT_TEMPLATE = """\

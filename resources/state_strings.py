@@ -46,6 +46,9 @@ class ToolReturns:
 
     # Files
     FILE_WRITTEN = "Wrote {count} characters to {path}"
+    REMINDER_SET = "Reminder set for {time}. It shows while DeskGenie is running. If DeskGenie is closed then, it shows the next time DeskGenie starts."
+    REMINDER_NONE = "There are no reminders."
+    REMINDER_CANCELED = "Reminder canceled."
     CLIPBOARD_EMPTY = "The clipboard is empty."
     CLIPBOARD_FILES = "The user copied these files:\n{paths}"
     CLIPBOARD_PICTURE = "The user copied a picture. It is saved at {path}. Use analyze_image to look at it."

@@ -293,6 +293,7 @@ class SchedulerMessages:
     UNKNOWN_TRIGGER = "[SCHEDULER] Unknown trigger '{trigger}' for job '{job_id}' — skipping"
     STARTED = "[SCHEDULER] Started with {count} job(s)"
     STOPPED = "[SCHEDULER] Stopped"
+    REMINDERS_FAILED = "[SCHEDULER] Could not check the reminders: {error}"
     TASK_FILE_MISSING_KEY = "[SCHEDULER] Job '{job_id}' has action 'run_task_file' but no 'taskFile' key — skipping"
     TASK_FILE_NOT_FOUND = "[SCHEDULER] Task file not found: {path}"
     TASK_FILE_EMPTY = "[SCHEDULER] Task file has no runnable steps: {path}"

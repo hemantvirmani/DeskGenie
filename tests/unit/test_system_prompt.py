@@ -1,5 +1,7 @@
 """Unit tests for resources/system_prompt.py — pure string construction."""
 
+from datetime import datetime
+
 import pytest
 from resources.system_prompt import get_distillation_prompt, get_system_prompt
 
@@ -7,6 +9,9 @@ from resources.system_prompt import get_distillation_prompt, get_system_prompt
 class TestGetSystemPrompt:
     def test_names_the_output_folder(self):
         assert "D:/Out {x}" in get_system_prompt("D:/Out {x}")
+
+    def test_says_what_day_it_is(self):
+        assert f"Today is {datetime.now():%A, %Y-%m-%d}" in get_system_prompt("out")
 
 
 class TestGetDistillationPrompt:

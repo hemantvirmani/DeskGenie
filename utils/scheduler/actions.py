@@ -23,7 +23,9 @@ def _action_run_task_file(task_file_path: str) -> None:
     """
     from resources.log_strings import SchedulerMessages as SM
     from agents.agents import DeskGenieAgent
+    from resources.ui_strings import ReminderStrings as S
     from utils.chat_storage import save_scheduled_run
+    from utils.notifications import notify
     from utils.memory import MemoryManager
 
     path = os.path.expanduser(task_file_path)
@@ -52,7 +54,9 @@ def _action_run_task_file(task_file_path: str) -> None:
             failed += 1
             print(SM.TASK_FILE_STEP_FAILED.format(step=step, error=answer))
         history.append({"user": step, "assistant": answer})
-    save_scheduled_run(Path(path).stem.replace("_", " ").capitalize(), history)
+    name = Path(path).stem.replace("_", " ").capitalize()
+    save_scheduled_run(name, history)
+    notify(name, S.TASK_READY)
 
     if failed:
         print(SM.TASK_FILE_DONE_WITH_ERRORS.format(failed=failed, total=len(steps), path=path))

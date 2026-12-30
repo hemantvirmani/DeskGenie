@@ -29,6 +29,7 @@ from utils.confirmation import ChatAsker, set_asker
 from utils.chat_storage import list_chats, list_unread_chats, get_chat, save_chat, delete_chat
 from utils.user_config import get_memory_config
 from utils.memory import MemoryManager
+from utils.reminders import watch_reminders
 from utils.scheduler import get_scheduler, load_jobs
 from resources.ui_strings import APIStrings as S
 from resources.log_strings import APIMessages as API
@@ -46,6 +47,8 @@ async def lifespan(app: FastAPI):
     scheduler.start()
     # Set global logger to LogStreamer for UI mode (no console output)
     set_global_logger(LogStreamer(task_id="global", console_output=False))
+    reminders = asyncio.create_task(watch_reminders())
+    _background_tasks.add(reminders)
     yield
     # Cleanup on shutdown
     print(API.SERVER_SHUTTING_DOWN)
