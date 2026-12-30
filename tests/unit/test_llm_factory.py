@@ -78,6 +78,8 @@ class TestBuildProviderTypes:
             _make_factory().build("local", temperature=0.0)
             MockOllama.assert_called_once()
             assert MockOllama.call_args.kwargs["base_url"] == "http://localhost:11434"
+            # The instructions and tools alone need over 6,000 tokens
+            assert MockOllama.call_args.kwargs["num_ctx"] >= 16_000
 
     def test_unknown_type_raises(self):
         cfg = {"type": "unknown-provider", "model": "some-model"}

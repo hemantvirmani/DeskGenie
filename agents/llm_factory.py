@@ -13,6 +13,7 @@ from typing import Any, List, Optional, Tuple
 from langchain_ollama import ChatOllama
 from langchain_openrouter import ChatOpenRouter
 
+from app import config
 from resources.state_strings import ModelProviders as MP
 from resources.log_strings import LLMFactoryMessages as FM
 from utils.user_config import get_inference_config, get_role_config, get_model_config, get_fallback_providers
@@ -64,7 +65,7 @@ def build_chat_model(
             model=cfg["model"],
             base_url=cfg.get("baseUrl", "http://127.0.0.1:11434"),
             temperature=temperature,
-            num_ctx=4096,
+            num_ctx=config.OLLAMA_CONTEXT_TOKENS,
             num_predict=max_tokens,
             callbacks=get_llm_callbacks(),
         )

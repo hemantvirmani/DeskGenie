@@ -22,6 +22,7 @@ AGENT_TIMEOUT_SECONDS = 180  # 3 minutes max per question
 CONFIRMATION_TIMEOUT = 300  # Seconds to wait for the user to answer yes or no; no answer means no
 
 FILES_DIR = "files"
+OLLAMA_CONTEXT_TOKENS = 32_768  # The instructions and tools alone need over 6,000. Ollama silently drops what does not fit
 MAX_READ_FILE_BYTES = 200_000  # read_file puts the whole file in the prompt
 
 # API Timeouts (in seconds)
