@@ -150,6 +150,8 @@ class DesktopToolErrors:
     FILE_DUPLICATES = "Error finding duplicates: {error}"
 
     # Document Operations
+    CREATE_FAILED = "Error: Could not create '{path}': {error}"
+    CREATE_NO_SHEETS = "Error: Give at least one sheet with rows."
     DOCX_TO_PDF = "Error converting Word to PDF: {error}"
 
     # OCR

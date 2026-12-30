@@ -77,6 +77,7 @@ A new chat shows a few examples. Click one to put it in the message box, then ch
 | 🚀 **Opening** | "Open the newest PDF in Downloads", or "Open Excel" |
 | 📋 **Clipboard** | "Summarize what I copied", or "Copy that to my clipboard" |
 | ⏰ **Reminders** | "Remind me at 5 to call the bank" |
+| 📝 **Documents** | "Make an Excel budget for a trip to Japan, with totals" |
 | 🗑️ **Deleting** | "Delete the .tmp files in Downloads" |
 | ✏️ **Renaming** | "Rename all files matching IMG_* to vacation_{n}.jpg" |
 | 👯 **Duplicates** | "Find duplicate files in my Documents folder" |
@@ -99,7 +100,7 @@ A new chat shows a few examples. Click one to put it in the message box, then ch
 | 🚀 **Opening things** | **Open** files, folders, web links and installed apps<br>Asks first before running a program or script. Opening apps by name works on Windows only |
 | 📋 **Clipboard** | **Read** the text, files or screenshot you copied, when you ask<br>**Copy** an answer, ready to paste<br>Won't read passwords that a password manager marks as private |
 | 📊 **Data** | **Answer questions** about Excel and CSV files<br>Run **Python** for calculations and data tasks |
-| 📝 **Documents** | **Read** Word files (.docx)<br>Convert **Word** to PDF (needs [Microsoft Word](#extras))<br>Save the text of an image or scan to a file (OCR, needs [Tesseract](#extras)) |
+| 📝 **Documents** | **Create** Word documents with headings, lists and tables<br>**Create** Excel workbooks with several sheets and formulas<br>**Read** Word files (.docx)<br>Convert **Word** to PDF (needs [Microsoft Word](#extras))<br>Save the text of an image or scan to a file (OCR, needs [Tesseract](#extras)) |
 | 🎬 **Audio and video** | **Extract audio** from a video<br>**Compress** a video to a target size<br>Show **details** such as duration, resolution and codec<br>**Transcribe** MP3 recordings, using Google's speech service |
 | 🔎 **Web and research** | **Search** the web with DuckDuckGo<br>Look things up on **Wikipedia, arXiv and YouTube**<br>**Read** web pages and **download** files<br>Call web APIs (GET, POST and DELETE) |
 | ⏰ **Reminders** | **Remind** you once, at a time or after some minutes, with a Windows notification<br>**List** and **cancel** them<br>DeskGenie must be running, in the tray is enough. A reminder missed while it was closed shows at the next start |

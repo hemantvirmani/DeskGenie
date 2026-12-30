@@ -21,7 +21,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 from langchain_core.tools import tool
 from utils.langfuse_tracking import track_tool_call
 from utils.confirmation import ask_user, list_items, refuse_replacing
@@ -38,6 +38,7 @@ from resources.error_strings import DesktopToolErrors as DTE
 from resources.state_strings import DesktopToolReturns as DTR
 from resources.ui_strings import DesktopToolStrings as DTS
 import tools.core.files as _core
+from tools.core import office
 
 
 # ============================================================================
@@ -368,6 +369,71 @@ def delete_files(paths: List[str]) -> str:
 # Document Tools
 # ============================================================================
 
+def _new_file_path(path: str, extension: str) -> str:
+    """Return the full path for a new file, with the extension it needs, or nothing if it is not a full path."""
+    full = _expand_path(path)
+    return full if not full or full.lower().endswith(extension) else full + extension
+
+
+@tool
+@track_tool_call("create_word_document")
+@log_tool_call(DTS.CREATE_WORD)
+def create_word_document(file_path: str, markdown: str) -> str:
+    """Create a Word document (.docx).
+
+    Args:
+        file_path: Full path for the new file.
+        markdown: The whole document in Markdown: headings, lists, tables, quotes, bold, italic and links.
+            A line with only \\newpage starts a new page.
+
+    Returns:
+        str: Where it was saved, or an error message.
+    """
+    path = _new_file_path(file_path, ".docx")
+    if not path:
+        return DTE.NOT_A_FULL_PATH.format(path=file_path)
+    if refusal := refuse_replacing([path]):
+        return refusal
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        office.create_word(path, markdown)
+    except Exception as e:
+        return DTE.CREATE_FAILED.format(path=path, error=e)
+    return DTR.CREATED.format(path=path)
+
+
+@tool
+@track_tool_call("create_excel_workbook")
+@log_tool_call(DTS.CREATE_EXCEL)
+def create_excel_workbook(file_path: str, sheets: Dict[str, List[List[office.Cell]]]) -> str:
+    """Create an Excel workbook (.xlsx) from rows that you write out.
+
+    For data that is already in a file, use execute_python with pandas instead.
+
+    Args:
+        file_path: Full path for the new file.
+        sheets: Rows for each sheet name, with the column names as the first row. Give numbers as numbers and
+            dates as 'YYYY-MM-DD'. Use formulas for totals, such as '=SUM(B2:B9)'. Excel works them out when
+            the file is opened.
+
+    Returns:
+        str: Where it was saved, or an error message.
+    """
+    path = _new_file_path(file_path, ".xlsx")
+    if not path:
+        return DTE.NOT_A_FULL_PATH.format(path=file_path)
+    if not sheets:
+        return DTE.CREATE_NO_SHEETS
+    if refusal := refuse_replacing([path]):
+        return refusal
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        office.create_excel(path, sheets)
+    except Exception as e:
+        return DTE.CREATE_FAILED.format(path=path, error=e)
+    return DTR.CREATED.format(path=path)
+
+
 @tool
 @track_tool_call("word_to_pdf")
 @log_tool_call(DTS.WORD_TO_PDF)
@@ -650,6 +716,8 @@ def get_desktop_tools_list() -> list:
         delete_files,
 
         # Document Tools
+        create_word_document,
+        create_excel_workbook,
         word_to_pdf,
         # Hidden unless Tesseract is installed; analyze_image also reads text in images
         *([ocr_image] if shutil.which("tesseract") else []),

@@ -80,6 +80,7 @@ class DesktopToolReturns:
     OPENED = "Opened: {item}"
 
     # Document Operations
+    CREATED = "Created {path}"
     DOCX_TO_PDF_SUCCESS = "Successfully converted '{input_docx}' to '{output_pdf}'"
     OCR_SUCCESS = "Successfully extracted text to '{output_txt}' ({char_count} characters)"
 

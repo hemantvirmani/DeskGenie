@@ -148,6 +148,8 @@ class DesktopToolStrings:
     MORE_ITEMS = "... and {count} more"
 
     # Document Tools
+    CREATE_WORD = "Creating Word Document"
+    CREATE_EXCEL = "Creating Excel Workbook"
     WORD_TO_PDF = "Converting Word to PDF"
     OCR_IMAGE = "Extracting Text via OCR"
 

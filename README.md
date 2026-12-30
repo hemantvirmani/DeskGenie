@@ -23,6 +23,7 @@ Ask in plain English, and DeskGenie does the work on your computer.
 | 📁 **Files** | "Find duplicate files in my Documents folder" |
 | 🚀 **Opening things** | "Open the newest PDF in Downloads" |
 | ⏰ **Reminders** | "Remind me at 5 to call the bank" |
+| 📝 **Documents** | "Write a one-page packing list for a ski trip as a Word file" |
 | 📊 **Data** | "What is the total for the West region in sales.csv?" |
 | 🎬 **Audio and video** | "Extract the audio from interview.mp4 as MP3" |
 | 🔎 **Research** | "Summarize this YouTube video: (link)" |
@@ -164,7 +165,6 @@ DeskGenie/
 
 **Everyday tools**
 
-- [ ] Create Word and Excel files
 - [ ] Email and calendar through MCP servers
 
 **Assistant**
