@@ -63,9 +63,14 @@ python -m benchmarks.run --models deepseek gemini-flash
 # One group, or named tasks (use --list to see them)
 python -m benchmarks.run --models deepseek --group everyday
 python -m benchmarks.run --models deepseek --tasks csv_total merge_pdfs
+
+# Earlier results, and which tasks were ever wrong. Free, and works with the options above
+python -m benchmarks.run --history
 ```
 
-It shows an estimated cost and starts right away. The estimate uses the price OpenRouter advertises, but the hosts it picks can charge several times more. The cost reported at the end, and the one `--budget` uses, is what OpenRouter charged. `--budget` (default $1) stops new tasks once that much is spent; tasks already running still finish. Memory, MCP servers and fallbacks are off during a run. If [Langfuse](CONFIGURATION.md#tracing) is set up, each task is traced as `Benchmark_<task>`. Answers are saved in `benchmarks/results/`.
+It shows an estimated cost and starts right away. The estimate uses the price OpenRouter advertises, but the hosts it picks can charge several times more. The cost reported at the end, and the one `--budget` uses, is what OpenRouter charged. `--budget` (default $1) stops new tasks once that much is spent; tasks already running still finish. Memory, MCP servers and fallbacks are off during a run. If [Langfuse](CONFIGURATION.md#tracing) is set up, each task is traced as `Benchmark_<task>`. Answers are saved in `benchmarks/results/`, with the commit they ran on (a `+` means there were uncommitted changes).
+
+The clipboard, reminders, skills and opened files are stand-ins during a run (`benchmarks/desktop.py`), so a model cannot touch yours. Nobody answers approval questions, so tasks can check that nothing is deleted or replaced without one.
 
 Each task in `benchmarks/tasks.py` creates its own files and checks the result. Do not add questions from published benchmarks such as GAIA, whose terms forbid resharing them.
 

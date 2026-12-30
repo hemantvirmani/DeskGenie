@@ -2,6 +2,7 @@
 
 Usage:
     python -m benchmarks.run --models deepseek gemini-flash
+    python -m benchmarks.run --history
 """
 
 import argparse
@@ -10,6 +11,7 @@ import json
 import os
 import re
 import statistics
+import subprocess
 import sys
 import tempfile
 import threading
@@ -18,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from unittest.mock import patch
 
 import requests
@@ -26,12 +28,14 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.outputs import LLMResult
 from langchain_core.tracers.context import register_configure_hook
 
+from benchmarks.desktop import DESKTOP
 from benchmarks.tasks import TASKS, Task
 from resources.state_strings import ModelProviders as MP
 from resources.ui_strings import BenchmarkStrings as S
 from utils import user_config
 
 RESULTS_DIR = Path(__file__).parent / "results"
+RESULT_NAME = "%Y-%m-%d_%H%M%S"
 PRICES_URL = "https://openrouter.ai/api/v1/models"
 MAX_STEPS = 20
 PARALLEL_TASKS = 4
@@ -186,10 +190,49 @@ def run_model(llm_name: str, tasks: List[Task], config: dict, budget: float,
             print(S.TASK_DONE.format(mark=S.PASS if result["correct"] else S.FAIL, model=llm_name,
                                      task=task.name, seconds=result["seconds"]))
 
-    with patch.object(user_config, "_load_config", lambda: benchmark_config(config, llm_name)):
+    model_config = benchmark_config(config, llm_name)
+    model_config["preferences"]["default_output_dir"] = str(workdir)
+    with patch.object(user_config, "_load_config", lambda: model_config), \
+         DESKTOP.use(Path(tempfile.mkdtemp(prefix="files_", dir=workdir))):
         with ThreadPoolExecutor(PARALLEL_TASKS) as pool:
             list(pool.map(_run, tasks))
     return results
+
+
+def _get_commit() -> str:
+    """Return the short hash of the code being tested, with a + if it has uncommitted changes."""
+    result = subprocess.run(["git", "describe", "--always", "--dirty=+", "--exclude=*"], cwd=Path(__file__).parent,
+                            capture_output=True, encoding="utf-8")
+    return result.stdout.strip()
+
+
+def _print_history(models: List[str], task_names: List[str]) -> None:
+    """Show each saved run, then the tasks that were ever wrong. No models means all of them."""
+    correct: Dict[Tuple[str, str], List[bool]] = {}
+    lines = []
+    for path in sorted(RESULTS_DIR.glob("*.json")):
+        run = datetime.strptime(path.stem, RESULT_NAME)
+        saved = [r for r in json.loads(path.read_text(encoding="utf-8")) if r["task"] in task_names]
+        for model in dict.fromkeys(r["model"] for r in saved):
+            if models and model not in models:
+                continue
+            rows = [r for r in saved if r["model"] == model]
+            for r in rows:
+                correct.setdefault((r["task"], model), []).append(r["correct"])
+            lines.append(S.HISTORY_ROW.format(
+                run=f"{run:%Y-%m-%d %H:%M}", commit=rows[0].get("commit", ""), model=model,
+                score=f"{sum(r['correct'] for r in rows)}/{len(rows)}", cost=sum(r["cost"] for r in rows),
+                seconds=statistics.median(r["seconds"] for r in rows),
+                wrong=", ".join(r["task"] for r in rows if not r["correct"])))
+    if not lines:
+        print(S.NO_HISTORY)
+        return
+    print("\n".join([S.HISTORY_HEADER, *lines]))
+    sometimes_wrong = [(key, outcomes) for key, outcomes in sorted(correct.items()) if not all(outcomes)]
+    if sometimes_wrong:
+        print(S.HISTORY_TASKS_HEADER)
+    for (task, model), outcomes in sometimes_wrong:
+        print(S.HISTORY_TASK_ROW.format(task=task, model=model, score=f"{sum(outcomes)}/{len(outcomes)}"))
 
 
 def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
@@ -200,6 +243,7 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     parser.add_argument("--tasks", nargs="+", choices=list(TASKS), metavar="TASK", help=S.HELP_TASKS)
     parser.add_argument("--budget", type=float, default=1.0, help=S.HELP_BUDGET)
     parser.add_argument("--list", action="store_true", help=S.HELP_LIST)
+    parser.add_argument("--history", action="store_true", help=S.HELP_HISTORY)
     return parser.parse_args(argv)
 
 
@@ -218,6 +262,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.list:
         for task in tasks:
             print(S.LIST_LINE.format(group=task.group, task=task.name))
+        return 0
+    if args.history:
+        _print_history(args.models, [t.name for t in tasks])
         return 0
 
     config = user_config.get_full_config()
@@ -256,8 +303,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(S.TABLE_ROW.format(model=name, score=f"{sum(r['correct'] for r in rows)}/{len(rows)}",
                                      seconds=statistics.median(r["seconds"] for r in rows),
                                      errors=sum(len(r["tool_errors"]) for r in rows), cost=sum(r["cost"] for r in rows)))
+    commit = _get_commit()
+    results = [{"commit": commit, **r} for r in results]
     RESULTS_DIR.mkdir(exist_ok=True)
-    path = RESULTS_DIR / f"{datetime.now():%Y-%m-%d_%H%M%S}.json"
+    path = RESULTS_DIR / f"{datetime.now().strftime(RESULT_NAME)}.json"
     path.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
     print(S.SAVED.format(path=path))
     return 0

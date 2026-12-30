@@ -167,7 +167,6 @@ DeskGenie/
 
 - [ ] Memory — incremental distillation output (partly done): instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
 - [ ] Multiple subagents (see the [plan](docs/MULTI_AGENT_PLAN.md))
-- [ ] Better evals — more benchmark tasks, with results tracked over time
 
 ---
 
