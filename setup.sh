@@ -67,18 +67,18 @@ fi
 # ---------------------------------------------------------------------------
 print_step "Creating virtual environment"
 
-if [ -d "venv" ]; then
-  print_warn "venv/ already exists — skipping creation"
+if [ -d ".venv" ]; then
+  print_warn ".venv/ already exists — skipping creation"
 else
-  $PYTHON -m venv venv
-  print_ok "Created venv/"
+  $PYTHON -m venv .venv
+  print_ok "Created .venv/"
 fi
 
 # Activate (path differs on Windows vs Unix)
 if [ "$OS" = "windows" ]; then
-  ACTIVATE="venv/Scripts/activate"
+  ACTIVATE=".venv/Scripts/activate"
 else
-  ACTIVATE="venv/bin/activate"
+  ACTIVATE=".venv/bin/activate"
 fi
 
 # shellcheck disable=SC1090
@@ -171,9 +171,9 @@ echo ""
 echo -e "  ${BOLD}Terminal 1 — Backend:${RESET}"
 
 if [ "$OS" = "windows" ]; then
-  echo "    source venv/Scripts/activate"
+  echo "    source .venv/Scripts/activate"
 else
-  echo "    source venv/bin/activate"
+  echo "    source .venv/bin/activate"
 fi
 
 if [ -f "$ENV_FILE" ]; then
