@@ -6,9 +6,9 @@ All settings live in `config.json`. The full schema with explanations is in `con
 
 | Platform | Path |
 | -------- | ---- |
-| Windows  | `%LOCALAPPDATA%\DeskGenie\config.json` |
-| macOS    | `~/Library/Application Support/DeskGenie/config.json` |
-| Linux    | `~/.local/share/DeskGenie/config.json` |
+| Windows | `%LOCALAPPDATA%\DeskGenie\config.json` |
+| macOS | `~/Library/Application Support/DeskGenie/config.json` |
+| Linux | `~/.local/share/DeskGenie/config.json` |
 
 ---
 
@@ -91,6 +91,8 @@ DeskGenie can load tools from any MCP-compatible server. Add entries under `mcpS
 | `tools` | Only these tools. Leave it out to get all of them |
 
 The agent sees each tool under its server's name, such as `gmail_reply`. Keep the `tools` lists short: every tool is described to the model on every step, which costs tokens and makes the right tool harder to pick.
+
+DeskGenie loads the tool lists when it starts and checks for new tools at most every 10 minutes, in the background. A change to a server's settings applies to your next message.
 
 ### Gmail, Calendar and other Google services
 

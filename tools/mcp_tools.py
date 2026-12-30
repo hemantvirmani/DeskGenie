@@ -3,15 +3,18 @@
 Loads LangChain-compatible tools from all configured MCP servers defined in
 the ``mcpServers`` section of config.json.
 Adding a new MCP server requires only a single config.json entry — tools are
-auto-discovered at startup.
+auto-discovered at startup, and kept because every message needs them.
 """
 
 import asyncio
 import contextlib
+import copy
 import json
 import logging
 import os
 import re
+import threading
+import time
 import traceback
 from typing import Any, AsyncIterator, Dict, List
 
@@ -162,8 +165,8 @@ def _build_tool(server_key: str, cfg: Dict[str, Any], tool: Tool) -> StructuredT
         name=name, description=tool.description or "", args_schema=tool.input_schema, func=run, coroutine=arun)
 
 
-async def _load_server_tools(server_key: str, cfg: Dict[str, Any]) -> List[StructuredTool]:
-    """Get one server's tools, or only those in its ``tools`` list if it has one. Empty if the server fails."""
+async def _load_server_tools(server_key: str, cfg: Dict[str, Any]) -> List[StructuredTool] | None:
+    """Get one server's tools, or only those in its ``tools`` list if it has one. None if the server fails."""
     try:
         tools: List[Tool] = []
         async with Client(_open_transport(server_key, cfg), client_info=_CLIENT_INFO) as client:
@@ -175,28 +178,74 @@ async def _load_server_tools(server_key: str, cfg: Dict[str, Any]) -> List[Struc
     except Exception as e:
         logger.warning(S.MCP_TOOLS_FAILED.format(error=f"{server_key}: {e}"))
         logger.warning(traceback.format_exc())
-        return []
+        return None
     whitelist = cfg.get("tools")
     return [_build_tool(server_key, cfg, t) for t in tools if whitelist is None or t.name in whitelist]
 
 
-async def _load_tools_async(servers: Dict[str, Dict[str, Any]]) -> List[StructuredTool]:
-    """Load the tools of all servers at the same time."""
-    loaded = await asyncio.gather(*(_load_server_tools(key, cfg) for key, cfg in servers.items()))
-    all_tools = [tool for tools in loaded for tool in tools]
-    logger.info(S.MCP_TOOLS_LOADED.format(count=len(all_tools), servers=len(servers)))
-    return all_tools
+class _ServerTools:
+    """One server's tools. Loads them in the background, and again when they are old or the server failed."""
+
+    def __init__(self, server_key: str, cfg: Dict[str, Any]) -> None:
+        self.cfg = copy.deepcopy(cfg)
+        self._server_key = server_key
+        self._tools: List[StructuredTool] = []
+        self._loaded_at = float("-inf")
+        self._tried = threading.Event()
+        self._loading = threading.Lock()
+        self._load_if_old()
+
+    def _load_if_old(self) -> None:
+        """Start loading if needed, unless that is already going on."""
+        if time.monotonic() - self._loaded_at > config.MCP_TOOLS_MAX_AGE and self._loading.acquire(blocking=False):
+            threading.Thread(target=self._load, daemon=True).start()
+
+    def _load(self) -> None:
+        """Load the tools. A server that fails keeps the tools it had."""
+        try:
+            tools = asyncio.run(_load_server_tools(self._server_key, self.cfg))
+            if tools is not None:
+                self._tools, self._loaded_at = tools, time.monotonic()
+        finally:
+            self._loading.release()
+            self._tried.set()
+
+    def get(self) -> List[StructuredTool]:
+        """Return the tools. Waits only for the first try."""
+        self._load_if_old()
+        self._tried.wait()
+        return self._tools
+
+
+_servers: Dict[str, _ServerTools] = {}
+_servers_lock = threading.Lock()
+
+
+def get_server_tools() -> List[_ServerTools]:
+    """Return every configured MCP server, and start loading the tools of new and changed ones.
+
+    Returns:
+        One entry per server. Its ``get`` returns the tools.
+    """
+    configured = {key: cfg for key, cfg in get_mcp_servers().items() if isinstance(cfg, dict)}  # skip "$comment"
+    with _servers_lock:
+        for key, cfg in configured.items():
+            if key not in _servers or _servers[key].cfg != cfg:
+                _servers[key] = _ServerTools(key, cfg)
+        return [_servers[key] for key in configured]
 
 
 def get_mcp_tools_list() -> List[StructuredTool]:
-    """Load LangChain-compatible tools from all configured MCP servers.
+    """Return LangChain-compatible tools from all configured MCP servers.
 
     Returns:
         List of LangChain tools auto-discovered from MCP servers.
         Returns empty list if no servers configured or if loading fails.
     """
-    servers = {key: cfg for key, cfg in get_mcp_servers().items() if isinstance(cfg, dict)}  # skip "$comment"
+    servers = get_server_tools()
     if not servers:
         logger.debug(S.MCP_TOOLS_NONE_CONFIGURED)
         return []
-    return asyncio.run(_load_tools_async(servers))
+    all_tools = [tool for server in servers for tool in server.get()]
+    logger.info(S.MCP_TOOLS_LOADED.format(count=len(all_tools), servers=len(servers)))
+    return all_tools

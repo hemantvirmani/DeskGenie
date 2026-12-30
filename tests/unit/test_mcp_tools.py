@@ -6,6 +6,7 @@ A small local web server stands in for Google's MCP servers and Google's sign-in
 import json
 import sys
 import threading
+import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -71,6 +72,7 @@ class _FakeGoogle(BaseHTTPRequestHandler):
             result = {"supportedVersions": ["2026-07-28"], "capabilities": {"tools": {}}, "ttlMs": 0,
                       "cacheScope": "public"}
         elif method == "tools/list":
+            self.server.listed += 1
             result = {"tools": [{"name": n, "description": n, "inputSchema": _ARGS} for n in self.server.tools],
                       "ttlMs": 0, "cacheScope": "public"}
         elif method == "tools/call":
@@ -112,6 +114,7 @@ def google(tmp_path):
     server.tools = ["search_threads", "send_message"]
     server.result = {"content": [{"type": "text", "text": "2 threads"}]}
     server.form = _APPROVAL_FORM
+    server.listed = 0
     server.sign_in_answer = {"code": "code-1"}
     server.token, server.token_requests, server.sign_ins, server.sent = None, [], [], []
     server.config = {
@@ -163,6 +166,50 @@ class TestLoading:
                    "gmail": google.config}
         with patch("tools.mcp_tools.get_mcp_servers", return_value=servers):
             assert len(get_mcp_tools_list()) == 2
+
+
+def _wait_until(condition):
+    """Wait for something that happens in the background."""
+    deadline = time.monotonic() + 10
+    while not condition():
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+
+class TestKeepingTheTools:
+    def test_asks_the_server_once(self, google):
+        assert [len(get_mcp_tools_list()) for _ in range(3)] == [2, 2, 2]
+        assert google.listed == 1
+
+    def test_changed_settings_load_again(self, google):
+        assert len(get_mcp_tools_list()) == 2
+        google.config["tools"] = ["search_threads"]
+        assert len(get_mcp_tools_list()) == 1
+
+    def test_removed_server(self, google):
+        assert len(get_mcp_tools_list()) == 2
+        with patch("tools.mcp_tools.get_mcp_servers", return_value={}):
+            assert get_mcp_tools_list() == []
+
+    def test_an_old_list_is_used_while_a_new_one_loads(self, google):
+        assert len(get_mcp_tools_list()) == 2
+        google.tools = ["search_threads"]
+        with patch("tools.mcp_tools.config.MCP_TOOLS_MAX_AGE", -1):
+            assert len(get_mcp_tools_list()) == 2
+            _wait_until(lambda: len(get_mcp_tools_list()) == 1)
+
+    def test_a_server_that_goes_down_keeps_its_tools(self, google):
+        assert len(get_mcp_tools_list()) == 2
+        with patch("tools.mcp_tools.config.MCP_TOOLS_MAX_AGE", -1), \
+             patch("tools.mcp_tools._open_transport", side_effect=OSError("down")) as connect:
+            get_mcp_tools_list()
+            _wait_until(lambda: connect.called)
+            assert len(get_mcp_tools_list()) == 2
+
+    def test_a_server_that_comes_back_is_found_without_waiting(self, google):
+        with patch("tools.mcp_tools._open_transport", side_effect=OSError("down")):
+            assert get_mcp_tools_list() == []
+        _wait_until(lambda: len(get_mcp_tools_list()) == 2)
 
 
 class TestSignIn:

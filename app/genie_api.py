@@ -23,6 +23,7 @@ import uuid
 import os
 
 from agents.agents import DeskGenieAgent
+from tools.mcp_tools import get_server_tools
 from utils.langfuse_tracking import track_session
 from utils.log_streamer import LogStreamer, create_logger, set_global_logger, get_global_logger
 from utils.confirmation import ChatAsker, set_asker
@@ -45,6 +46,7 @@ async def lifespan(app: FastAPI):
     scheduler = get_scheduler()
     load_jobs(scheduler)
     scheduler.start()
+    get_server_tools()  # starts loading the tools of MCP servers, so that the first message does not wait
     # Set global logger to LogStreamer for UI mode (no console output)
     set_global_logger(LogStreamer(task_id="global", console_output=False))
     reminders = asyncio.create_task(watch_reminders())

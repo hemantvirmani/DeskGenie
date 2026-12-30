@@ -35,6 +35,7 @@ WEBPAGE_TIMEOUT = 30
 # MCP servers
 MCP_CONNECT_TIMEOUT = 30
 MCP_READ_TIMEOUT = 300
+MCP_TOOLS_MAX_AGE = 600  # Seconds before a server's tool list is loaded again, in the background
 OAUTH_CALLBACK_PORT = 41956  # Users register this address with Google, so changing it breaks their sign-in
 
 WEB_USER_AGENT = "DeskGenie/1.0"  # Some sites, such as Wikipedia, refuse requests without one
