@@ -154,8 +154,6 @@ DeskGenie/
 | [docs/TESTING.md](docs/TESTING.md) | Test commands, coverage omit list, when tests run automatically |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | High-level architecture diagram and component descriptions |
 | [docs/MEMORY_ARCHITECTURE.md](docs/MEMORY_ARCHITECTURE.md) | Memory system design, data flow, guardrails |
-| [docs/LANGSMITH_MIGRATION.md](docs/LANGSMITH_MIGRATION.md) | Planned migration from Langfuse to LangSmith + eval learning path |
-| [docs/LITELLM_MIGRATION.md](docs/LITELLM_MIGRATION.md) | LiteLLM evaluation — parked (May 2026) |
 | [docs/MULTI_AGENT_PLAN.md](docs/MULTI_AGENT_PLAN.md) | Future multi-agent architecture plan |
 
 ---
