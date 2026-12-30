@@ -164,7 +164,6 @@ DeskGenie/
 **Everyday tools**
 
 - [ ] Create Word and Excel files
-- [ ] Read and write the clipboard
 - [ ] Reminders and desktop notifications
 - [ ] Email and calendar through MCP servers
 

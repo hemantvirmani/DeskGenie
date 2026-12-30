@@ -46,6 +46,10 @@ class ToolReturns:
 
     # Files
     FILE_WRITTEN = "Wrote {count} characters to {path}"
+    CLIPBOARD_EMPTY = "The clipboard is empty."
+    CLIPBOARD_FILES = "The user copied these files:\n{paths}"
+    CLIPBOARD_PICTURE = "The user copied a picture. It is saved at {path}. Use analyze_image to look at it."
+    CLIPBOARD_WRITTEN = "Copied {count} characters to the clipboard"
 
 
 class DesktopToolReturns:

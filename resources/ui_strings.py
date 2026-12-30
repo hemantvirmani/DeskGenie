@@ -93,6 +93,8 @@ class ToolStrings:
     WRITE_TEXT_FILE_CALLED = "Write File"
     PARSE_AUDIO_CALLED = "Audio File"
     DOWNLOAD_FILE_CALLED = "Download File"
+    READ_CLIPBOARD_CALLED = "Reading Clipboard"
+    WRITE_CLIPBOARD_CALLED = "Copying to Clipboard"
 
     # Image Analysis
     ANALYZE_IMAGE_CALLED = "Image Analysis"

@@ -49,6 +49,11 @@ class ToolErrors:
     DOWNLOAD_FILE_FAILED = "Error: Failed to download file from {url}: {error}"
     DOWNLOAD_FILE_TRAVERSAL = "Error: path traversal not allowed in file_name"
 
+    # Clipboard
+    CLIPBOARD_FAILED = "Error: Could not use the clipboard: {error}"
+    CLIPBOARD_BUSY = "another program is using it. Try again"
+    CLIPBOARD_PRIVATE = "a password manager marked what the user copied as private, so it was not read. Do not read it another way"
+
     # Python execution
     EXECUTE_PYTHON_TIMEOUT = "execute_python: code timed out after {timeout}s"
     EXECUTE_PYTHON_FAILED = "execute_python error: {error}"

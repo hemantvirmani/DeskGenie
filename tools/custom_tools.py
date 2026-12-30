@@ -19,6 +19,7 @@ from pytube import extract
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool
 from tools.core.files import document_text
+from utils import clipboard
 from utils.confirmation import refuse_replacing
 from utils.data_dir import get_config_path
 from utils.langfuse_tracking import track_tool_call
@@ -31,6 +32,7 @@ from resources.state_strings import ToolReturns as TR
 from resources.error_strings import ToolErrors as TE
 
 import json
+import tempfile
 import pandas as pd
 import speech_recognition as sr
 from pydub import AudioSegment
@@ -675,6 +677,56 @@ def write_text_file(file_path: str, content: str) -> str:
     return _save_text(file_path, content)
 
 @tool
+@track_tool_call("read_clipboard")
+@log_tool_call(S.READ_CLIPBOARD_CALLED)
+def read_clipboard(start: int = 0) -> str:
+    """Read what the user last copied: text, files or a picture such as a screenshot.
+
+    Use it only when the user mentions what they copied or the clipboard, since it can hold private things.
+
+    Args:
+        start: Character to continue from, when an earlier call returned only part of a long text.
+
+    Returns:
+        str: The text, the paths of the copied files, or the path of a file that holds the copied picture.
+    """
+    try:
+        content = clipboard.read()
+        if content is None:
+            return TR.CLIPBOARD_EMPTY
+        if isinstance(content, str):
+            return _text_part(content, start, "read_clipboard")
+        if isinstance(content, list):
+            return TR.CLIPBOARD_FILES.format(paths="\n".join(content))
+        with tempfile.NamedTemporaryFile(prefix="clipboard_", suffix=".png", delete=False) as f:
+            content.save(f, "PNG")
+        return TR.CLIPBOARD_PICTURE.format(path=f.name)
+    except Exception as e:
+        return TE.CLIPBOARD_FAILED.format(error=e)
+
+
+@tool
+@track_tool_call("write_clipboard")
+@log_tool_call(S.WRITE_CLIPBOARD_CALLED)
+def write_clipboard(text: str) -> str:
+    """Put text on the clipboard, so that the user can paste it. It replaces what they copied before.
+
+    Use it only when the user asks to copy something.
+
+    Args:
+        text: Exactly the text to paste.
+
+    Returns:
+        str: Confirmation, or an error message.
+    """
+    try:
+        clipboard.write(text)
+        return TR.CLIPBOARD_WRITTEN.format(count=len(text))
+    except Exception as e:
+        return TE.CLIPBOARD_FAILED.format(error=e)
+
+
+@tool
 @track_tool_call("download_file")
 @log_tool_call(S.DOWNLOAD_FILE_CALLED)
 def download_file(url: str, file_name: str) -> str:
@@ -739,5 +791,7 @@ def get_custom_tools_list() -> list:
         ask_advisor,
         http_request,
         download_file,
+        read_clipboard,
+        write_clipboard,
     ]
     return tools
