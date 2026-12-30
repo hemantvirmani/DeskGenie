@@ -12,9 +12,9 @@ warnings.filterwarnings('ignore', module='tf_keras')
 
 from typing import Any, TypedDict, Optional, Annotated
 import httpx
-from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langgraph.errors import GraphRecursionError
-from langgraph.graph import MessagesState, StateGraph, START, END
+from langgraph.graph import StateGraph, START, END
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import tools_condition
 from langgraph.prebuilt import ToolNode
@@ -23,7 +23,7 @@ from resources.system_prompt import get_system_prompt
 from utils.utils import cleanup_answer, extract_text_from_content
 from app import config
 from utils.data_dir import get_skills_dir, resolve_path_alias
-from utils.user_config import get_role_config, get_inference_config, get_preference
+from utils.user_config import get_role_config, get_preference
 from agents.llm_factory import LLMClientFactory
 from resources.log_strings import LLMFactoryMessages as FM
 
@@ -125,7 +125,7 @@ class LangGraphAgent:
             system_content += f"\n\n{S.MEMORY_EPISODIC_HEADER}\n{episodic}"
             self.logger.info(S.MEMORY_EPISODIC_RETRIEVED.format(count=episodic.count("[")))
 
-        messages = [SystemMessage(content=system_content)]
+        messages: list[BaseMessage] = [SystemMessage(content=system_content)]
 
         for pair in state.get(SK.CHAT_HISTORY, []):
             messages.append(HumanMessage(content=pair["user"]))

@@ -51,7 +51,7 @@
 | 🌐 **Web page** | `python deskgenie.py --server`, then open `http://localhost:8000` | Using your browser |
 | ⌨️ **Command line** | `python deskgenie.py --query "Merge all PDFs in my Downloads folder"` | One-off requests |
 
-**🖥️ About the desktop app**
+**🖥️ About the desktop app:**
 
 - Opens in its **own window**, with no browser tab or terminal.
 - The close button **minimizes it to the system tray**.
@@ -111,9 +111,9 @@ A new chat shows a few examples. Click one to put it in the message box, then ch
 | 🔌 **Other apps** | Connects to Gmail, Google Calendar, Google Drive, Home Assistant and more. See [MCP](#mcp). |
 
 > 🛡️ **Moving, copying, organizing, bulk renaming and converting a folder of images never replace an existing file.**
-
+>
 > ✏️ **Before any other tool replaces a file, DeskGenie asks you.** No answer within 5 minutes means no. Scheduled tasks can't replace files, so give their reports a new name each time, such as one with the date. A replaced file does not go to the Recycle Bin. Python code that DeskGenie writes also asks before it replaces files or starts another program, and it can't delete your files. The exceptions are files saved with the PyMuPDF or lxml libraries and changes to SQLite databases, which happen without asking.
-
+>
 > 🗑️ **Before deleting, DeskGenie shows you the list and waits for your yes.** No answer within 5 minutes means no. Scheduled tasks can't delete files, because nobody is there to approve. Drives without a Recycle Bin, such as network drives, are refused.
 
 ---

@@ -10,7 +10,6 @@ if str(_project_root) not in sys.path:
 
 import asyncio
 import json
-import signal
 import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
@@ -220,7 +219,8 @@ def _handle_memory_command(command: str) -> str:
     return S.UNKNOWN_COMMAND.format(command=command)
 
 
-async def run_agent_task(task_id: str, message: str, file_name: str = None, chat_id: str = None):
+async def run_agent_task(task_id: str, message: str, file_name: Optional[str] = None,
+                         chat_id: Optional[str] = None):
     """Run agent task in background."""
     logger = create_logger(task_id, streaming=True)
 

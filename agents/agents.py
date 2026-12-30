@@ -1,5 +1,7 @@
 """Agent wrapper module."""
 
+from typing import Optional
+
 from utils.log_streamer import ConsoleLogger, Logger
 from agents.langgraphagent import LangGraphAgent
 
@@ -10,7 +12,7 @@ from agents.langgraphagent import LangGraphAgent
 class DeskGenieAgent:
     """Wrapper class for the LangGraph agent."""
 
-    def __init__(self, logger: Logger = None):
+    def __init__(self, logger: Optional[Logger] = None):
         """Initialize the wrapper with the LangGraph agent.
 
         Args:
@@ -20,7 +22,7 @@ class DeskGenieAgent:
         self.logger = logger or ConsoleLogger()
         self.agent = LangGraphAgent(logger=self.logger)
 
-    def __call__(self, question: str, file_name: str = None, chat_history: list = None, episodic_context: str = None, semantic_context: str = None) -> str:
+    def __call__(self, question: str, file_name: Optional[str] = None, chat_history: Optional[list] = None, episodic_context: Optional[str] = None, semantic_context: Optional[str] = None) -> str:
         """Invoke the active agent with the given question.
 
         Args:

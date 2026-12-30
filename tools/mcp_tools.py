@@ -19,7 +19,7 @@ import re
 import threading
 import time
 import traceback
-from typing import Any, AsyncIterator, Dict, List
+from typing import Any, AsyncGenerator, Dict, List
 
 import httpx2
 from langchain_core.tools import StructuredTool
@@ -28,7 +28,9 @@ from mcp.client.oauth import OAuthError
 from mcp.client.sse import sse_client
 from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
-from mcp_types import CallToolResult, ElicitRequestFormParams, ElicitResult, Implementation, Tool
+from mcp_types import (
+    CallToolResult, ElicitRequestFormParams, ElicitResult, Implementation, TextResourceContents, Tool,
+)
 
 from app import config
 from resources.error_strings import ToolErrors as TE
@@ -48,7 +50,7 @@ _APPROVE_ONCE = "ALLOW_ONCE"  # The choice that Google's servers offer on every 
 
 
 @contextlib.asynccontextmanager
-async def _open_transport(server_key: str, cfg: Dict[str, Any]) -> AsyncIterator[Any]:
+async def _open_transport(server_key: str, cfg: Dict[str, Any]) -> AsyncGenerator[Any, None]:
     """Connect to a server the way its config.json entry says."""
     if "command" in cfg:
         # The library passes on only a few environment variables, so add them all (e.g. HOMEASSISTANT_URL).
@@ -124,7 +126,7 @@ async def _call_tool(server_key: str, cfg: Dict[str, Any], tool_name: str, argum
     """Call a tool on a server. If the server wants approval first, ask the user."""
     refusal = ""
 
-    async def answer_form(_context: Any, params: Any) -> ElicitResult:
+    async def answer_form(context: Any, params: Any) -> ElicitResult:
         nonlocal refusal
         approval = _get_approval(params.requested_schema) if isinstance(params, ElicitRequestFormParams) else None
         if approval is None:
@@ -155,7 +157,7 @@ def _get_result_text(result: CallToolResult) -> str:
     for block in result.content:
         if block.type == "text":
             parts.append(block.text)
-        elif block.type == "resource" and hasattr(block.resource, "text"):
+        elif block.type == "resource" and isinstance(block.resource, TextResourceContents):
             parts.append(block.resource.text)
         elif block.type == "resource_link":
             parts.append(str(block.uri))
