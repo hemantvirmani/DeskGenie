@@ -8,7 +8,9 @@ import socket
 import sys
 from typing import Optional
 
-_SENTINEL_PORT = 41956  # one above the app port
+from app import config
+
+_SENTINEL_PORT = config.SINGLE_INSTANCE_PORT
 _sentinel_socket: Optional[socket.socket] = None
 
 

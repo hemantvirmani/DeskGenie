@@ -201,7 +201,10 @@ class TestSignIn:
 
     def test_user_refuses_in_the_browser(self, google, questions):
         google.sign_in_answer = {"error": "access_denied"}
-        assert _call("gmail_search_threads").startswith("Error")
+        with patch("tools.mcp_tools.get_global_logger") as logger:
+            answer = _call("gmail_search_threads")
+        assert answer.startswith("Error")
+        logger.return_value.warning.assert_called_once_with(answer)
 
     def test_parallel_calls_sign_in_once(self, google, questions):
         tool = get_mcp_tools_list()[0]

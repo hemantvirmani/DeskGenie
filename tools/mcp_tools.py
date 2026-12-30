@@ -149,7 +149,9 @@ def _build_tool(server_key: str, cfg: Dict[str, Any], tool: Tool) -> StructuredT
         try:
             return await _call_tool(server_key, cfg, tool.name, kwargs)
         except OAuthError as e:
-            return TE.MCP_TOOL_FAILED.format(error=e)
+            error = TE.MCP_TOOL_FAILED.format(error=e)
+            get_global_logger().warning(error)
+            return error
 
     @track_tool_call(name)
     def run(**kwargs: Any) -> str:

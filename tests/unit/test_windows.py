@@ -79,6 +79,15 @@ class TestFindFreePort:
             assert result != occupied
             assert result > occupied
 
+    def test_keeps_the_sign_in_port_free(self):
+        from app import config
+        from windows.server import find_free_port
+        assert find_free_port(preferred=config.OAUTH_CALLBACK_PORT) > config.OAUTH_CALLBACK_PORT
+
+    def test_app_ports_differ(self):
+        from app import config
+        assert len({config.SINGLE_INSTANCE_PORT, config.DESKTOP_APP_PORT, config.OAUTH_CALLBACK_PORT}) == 3
+
     def test_returns_int(self):
         from windows.server import find_free_port
         assert isinstance(find_free_port(), int)

@@ -19,6 +19,8 @@ def find_free_port(preferred: int = config.DESKTOP_APP_PORT) -> int:
     """
     port = preferred
     while port < 65535:
+        if port == config.OAUTH_CALLBACK_PORT:  # signing in to Google needs it
+            port += 1
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
                 s.bind(('127.0.0.1', port))
