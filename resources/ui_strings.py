@@ -155,6 +155,10 @@ class DesktopToolStrings:
     GET_DIRECTORY = "Get Directory"
     LIST_DIRECTORY = "List Directory"
 
+    # Opening Things
+    OPEN_ITEM = "Opening"
+    CONFIRM_OPEN_PROGRAM = "Run this program?\n{path}"
+
 
 class APIStrings:
     """Strings for API operations."""

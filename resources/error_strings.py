@@ -126,6 +126,14 @@ class DesktopToolErrors:
     REPLACE_DECLINED = "The user did not approve replacing these files, so nothing was saved. Do not replace them another way. Offer to save under another name.\n{items}"
     REPLACE_NOBODY_TO_ASK = "Error: Nothing was saved, because these files already exist and nobody is there to approve replacing them. Do not replace them another way. Save under another name.\n{items}"
 
+    # Opening files, apps and links
+    OPEN_NOT_FOUND = "Error: '{target}' was not found. Use find_files to look for it."
+    OPEN_NO_APP = "Error: No installed app is called '{target}'."
+    OPEN_SEVERAL_APPS = "Nothing was opened, because several apps match '{target}'. Call again with the exact name of the right one:\n{names}"
+    OPEN_DECLINED = "The user did not approve running this program, so it was not opened. Do not run it another way."
+    OPEN_NOBODY_TO_ASK = "Error: Running a program needs the user's approval and nobody is there to give it. Do not run it another way."
+    OPEN_FAILED = "Error: Could not open '{target}': {error}"
+
     # File Operations
     FILE_ORGANIZE = "Error organizing files: {error}"
     FILE_DUPLICATES = "Error finding duplicates: {error}"

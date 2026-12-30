@@ -19,11 +19,13 @@ This is a hobbyist open-source project for educational purposes.
 import glob
 import os
 import shutil
+import subprocess
 from pathlib import Path
 from typing import List, Optional, Tuple
 from langchain_core.tools import tool
 from utils.langfuse_tracking import track_tool_call
 from utils.confirmation import ask_user, list_items, refuse_replacing
+from utils.launcher import installed_apps, is_program, open_link, open_path
 from utils.log_streamer import get_global_logger, log_tool_call
 from utils.recycle_bin import recycle
 from utils.data_dir import (
@@ -568,6 +570,57 @@ def list_directory(directory: str, recursive: bool = False, pattern: str = "*",
 
 
 # ============================================================================
+# Opening Things
+# ============================================================================
+
+@tool
+@track_tool_call("open_item")
+@log_tool_call(DTS.OPEN_ITEM)
+def open_item(target: str) -> str:
+    """Open a file, folder, installed app or web link on the user's screen.
+
+    Use it only when the user asks to open or start something. To read a file or web page yourself,
+    use read_file or get_webpage_content.
+
+    Args:
+        target: Full path or folder alias (e.g., 'downloads/report.pdf'), a link starting with https://,
+            or the name of an app (e.g., 'Excel').
+
+    Returns:
+        str: What was opened, or why it was not.
+    """
+    target = target.strip()
+    try:
+        if target.lower().startswith(("http://", "https://", "mailto:")):
+            open_link(target)
+            return DTR.OPENED.format(item=target)
+
+        path = _expand_path(target)
+        if path and os.path.exists(path):
+            if is_program(path):
+                approved = ask_user(DTS.CONFIRM_OPEN_PROGRAM.format(path=path))
+                if not approved:
+                    return DTE.OPEN_NOBODY_TO_ASK if approved is None else DTE.OPEN_DECLINED
+            open_path(path)
+            return DTR.OPENED.format(item=path)
+        if path or "/" in target or "\\" in target:
+            return DTE.OPEN_NOT_FOUND.format(target=target)
+
+        apps = installed_apps()
+        wanted = target.lower()
+        matches = ([name for name in apps if name.lower() == wanted]
+                   or [name for name in apps if all(word in name.lower() for word in wanted.split())])
+        if not wanted or not matches:
+            return DTE.OPEN_NO_APP.format(target=target)
+        if len(matches) > 1:
+            return DTE.OPEN_SEVERAL_APPS.format(target=target, names=list_items(matches))
+        open_path(apps[matches[0]])
+        return DTR.OPENED.format(item=matches[0])
+    except (OSError, subprocess.CalledProcessError) as e:
+        return DTE.OPEN_FAILED.format(target=target, error=e)
+
+
+# ============================================================================
 # Desktop Tools List
 # ============================================================================
 
@@ -609,4 +662,7 @@ def get_desktop_tools_list() -> list:
         # Directory Tools
         list_directory,
         get_directory,
+
+        # Opening Things
+        open_item,
     ]

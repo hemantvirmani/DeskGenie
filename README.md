@@ -21,6 +21,7 @@ Ask in plain English, and DeskGenie does the work on your computer.
 | 📄 **PDFs** | "Extract the last 3 pages of report.pdf and save them as summary.pdf" |
 | 🖼️ **Images** | "Convert all HEIC photos in iPhone_Backup to JPG" |
 | 📁 **Files** | "Find duplicate files in my Documents folder" |
+| 🚀 **Opening things** | "Open the newest PDF in Downloads" |
 | 📊 **Data** | "What is the total for the West region in sales.csv?" |
 | 🎬 **Audio and video** | "Extract the audio from interview.mp4 as MP3" |
 | 🔎 **Research** | "Summarize this YouTube video: (link)" |
@@ -163,7 +164,7 @@ DeskGenie/
 **Everyday tools**
 
 - [ ] Create Word and Excel files
-- [ ] Open files, apps and links; read and write the clipboard
+- [ ] Read and write the clipboard
 - [ ] Reminders and desktop notifications
 - [ ] Email and calendar through MCP servers
 

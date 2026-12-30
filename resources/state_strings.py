@@ -70,6 +70,7 @@ class DesktopToolReturns:
     # File Operations
     FILES_RECYCLED = "Moved to the Recycle Bin:\n{items}"
     FILE_NO_DUPLICATES = "No duplicate files found"
+    OPENED = "Opened: {item}"
 
     # Document Operations
     DOCX_TO_PDF_SUCCESS = "Successfully converted '{input_docx}' to '{output_pdf}'"
