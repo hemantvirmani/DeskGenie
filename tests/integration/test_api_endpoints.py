@@ -48,6 +48,15 @@ class TestChatsEndpoints:
         assert resp.status_code == 200
         assert resp.json()["id"] == "c-001"
 
+    def test_scheduled_result_is_unread_until_the_app_saves_it(self, api_client):
+        from utils.chat_storage import save_scheduled_run
+        save_scheduled_run("Morning briefing", [{"user": "news?", "assistant": "Rain"}])
+        [chat] = api_client.get("/api/chats/unread").json()["chats"]
+        assert [m["content"] for m in chat["messages"]] == ["news?", "Rain"]
+        assert chat in api_client.get("/api/chats").json()["chats"]
+        assert api_client.post("/api/chats", json={**chat, "unread": False}).status_code == 200
+        assert api_client.get("/api/chats/unread").json()["chats"] == []
+
     def test_get_chats_after_save(self, api_client):
         payload = {
             "id": "c-002",

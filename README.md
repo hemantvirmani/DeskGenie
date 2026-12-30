@@ -169,7 +169,6 @@ DeskGenie/
 
 **Assistant**
 
-- [ ] Show the results of scheduled tasks in the app
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
 - [ ] Memory — incremental distillation output (partly done): instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
 - [ ] Multiple subagents (see the [plan](docs/MULTI_AGENT_PLAN.md))

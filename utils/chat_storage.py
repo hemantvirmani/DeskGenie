@@ -4,10 +4,16 @@ Stores each chat group as a separate JSON file in the chats directory.
 """
 
 import json
+import re
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from resources.ui_strings import APIStrings as S
 from utils.data_dir import get_chats_dir
+
+_SCHEDULED_PREFIX = "scheduled_"
+_KEEP_UNREAD_RUNS = 10  # Per task. A task that runs every hour would otherwise fill the chat list
 
 
 def list_chats() -> list[dict]:
@@ -94,6 +100,44 @@ def delete_chat(chat_id: str) -> bool:
         return True
     except IOError:
         return False
+
+
+def list_unread_chats() -> list[dict]:
+    """List the scheduled task results that the user has not opened yet.
+
+    Returns:
+        List of chat group objects, newest first
+    """
+    chats = [get_chat(path.stem) for path in get_chats_dir().glob(f"{_SCHEDULED_PREFIX}*.json")]
+    return sorted((c for c in chats if c and c.get("unread")), key=lambda c: c.get("createdAt", 0), reverse=True)
+
+
+def save_scheduled_run(task_name: str, steps: list[dict]) -> bool:
+    """Save the answers of a scheduled task as a new unread chat, and drop its oldest unread ones.
+
+    Args:
+        task_name: Name of the task
+        steps: Dicts with the 'user' request and the 'assistant' answer, in order
+
+    Returns:
+        True if saved successfully, False otherwise
+    """
+    now = datetime.now()
+    created = int(now.timestamp() * 1000)
+    prefix = _SCHEDULED_PREFIX + re.sub(r"\W+", "_", task_name) + "_"
+    saved = save_chat({
+        "id": f"{prefix}{created}",
+        "name": S.SCHEDULED_CHAT_NAME.format(task=task_name, time=f"{now:%b} {now.day}, {now.hour % 12 or 12}:{now:%M %p}"),
+        "messages": [{"role": role, "content": step[role]} for step in steps for role in ("user", "assistant")],
+        "logs": [],
+        "createdAt": created,
+        "updatedAt": created,
+        "unread": True,
+    })
+    runs = [c for c in list_unread_chats() if re.fullmatch(rf"{re.escape(prefix)}\d+", c["id"])]
+    for chat in runs[_KEEP_UNREAD_RUNS:]:
+        delete_chat(chat["id"])
+    return saved
 
 
 def save_all_chats(chats: list[dict]) -> bool:

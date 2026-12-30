@@ -101,7 +101,7 @@ A new chat shows a few examples. Click one to put it in the message box, then ch
 | 📝 **Documents** | **Read** Word files (.docx)<br>Convert **Word** to PDF (needs [Microsoft Word](#extras))<br>Save the text of an image or scan to a file (OCR, needs [Tesseract](#extras)) |
 | 🎬 **Audio and video** | **Extract audio** from a video<br>**Compress** a video to a target size<br>Show **details** such as duration, resolution and codec<br>**Transcribe** MP3 recordings, using Google's speech service |
 | 🔎 **Web and research** | **Search** the web with DuckDuckGo<br>Look things up on **Wikipedia, arXiv and YouTube**<br>**Read** web pages and **download** files<br>Call web APIs (GET, POST and DELETE) |
-| ⏰ **Scheduled tasks** | Run a list of requests at **set times**, such as a morning briefing. See [Configuration](CONFIGURATION.md#scheduled-tasks). |
+| ⏰ **Scheduled tasks** | Run a list of requests at **set times**, such as a morning briefing<br>Each result appears as a **new chat** with a blue dot. See [Configuration](CONFIGURATION.md#scheduled-tasks). |
 | 🧠 **Memory** | Remembers your chats and preferences. See [Memory](#memory). |
 | 🔌 **Other apps** | Connects to Home Assistant, Gmail, Google Drive and more. See [MCP](#mcp). |
 

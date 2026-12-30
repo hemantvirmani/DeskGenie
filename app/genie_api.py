@@ -26,7 +26,7 @@ from agents.agents import DeskGenieAgent
 from utils.langfuse_tracking import track_session
 from utils.log_streamer import LogStreamer, create_logger, set_global_logger, get_global_logger
 from utils.confirmation import ChatAsker, set_asker
-from utils.chat_storage import list_chats, get_chat, save_chat, delete_chat
+from utils.chat_storage import list_chats, list_unread_chats, get_chat, save_chat, delete_chat
 from utils.user_config import get_memory_config
 from utils.memory import MemoryManager
 from utils.scheduler import get_scheduler, load_jobs
@@ -127,6 +127,7 @@ class ChatGroup(BaseModel):
     logs: list[ChatGroupLog]
     createdAt: int
     updatedAt: int
+    unread: bool = False
 
 # --- API Endpoints ---
 
@@ -377,6 +378,11 @@ async def get_all_chats():
     """Get all saved chat groups."""
     chats = list_chats()
     return {"chats": chats}
+
+@app.get("/api/chats/unread")
+async def get_unread_chats():
+    """Get the scheduled task results that the user has not opened yet."""
+    return {"chats": list_unread_chats()}
 
 @app.post("/api/chats")
 async def save_chat_group(chat: ChatGroup):

@@ -1,6 +1,7 @@
 """Action registry — maps action name strings from config.json to Python callables."""
 
 import os
+from pathlib import Path
 from typing import Callable, Dict, List
 
 
@@ -18,10 +19,11 @@ def _action_run_task_file(task_file_path: str) -> None:
     """Run each non-blank, non-heading line in a markdown task file as an agent query.
 
     Steps share one conversation, so a later step can use earlier answers. A failed step is
-    logged and kept in the history, and the remaining steps still run.
+    logged and kept in the history, and the remaining steps still run. The answers are saved as a chat.
     """
     from resources.log_strings import SchedulerMessages as SM
     from agents.agents import DeskGenieAgent
+    from utils.chat_storage import save_scheduled_run
     from utils.memory import MemoryManager
 
     path = os.path.expanduser(task_file_path)
@@ -50,6 +52,7 @@ def _action_run_task_file(task_file_path: str) -> None:
             failed += 1
             print(SM.TASK_FILE_STEP_FAILED.format(step=step, error=answer))
         history.append({"user": step, "assistant": answer})
+    save_scheduled_run(Path(path).stem.replace("_", " ").capitalize(), history)
 
     if failed:
         print(SM.TASK_FILE_DONE_WITH_ERRORS.format(failed=failed, total=len(steps), path=path))

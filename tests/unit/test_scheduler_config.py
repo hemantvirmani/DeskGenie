@@ -173,9 +173,15 @@ class TestSchedulerActions:
         with patch("os.path.isfile", return_value=True), \
              patch("builtins.open", mock_open(read_data=content)), \
              patch("utils.memory.MemoryManager", return_value=self._mock_memory()), \
+             patch("utils.chat_storage.save_scheduled_run") as self.saved, \
              patch.dict(sys.modules, {"agents.agents": mock_mod}):
-            _action_run_task_file("/some/task.md")
+            _action_run_task_file("/some/morning_briefing.md")
         return seen
+
+    def test_run_task_file_saves_the_answers_as_a_chat(self):
+        self._run_steps(["news", "Error: boom"])
+        self.saved.assert_called_once_with("Morning briefing", [
+            {"user": "step 0", "assistant": "news"}, {"user": "step 1", "assistant": "Error: boom"}])
 
     def test_run_task_file_later_steps_see_earlier_answers(self):
         seen = self._run_steps(["news", "weather", "saved"])
@@ -197,13 +203,13 @@ class TestSchedulerActions:
         out = capsys.readouterr().out
         assert len(seen) == 3
         assert SM.TASK_FILE_STEP_FAILED.format(step="step 1", error="Error: Agent failed - boom") in out
-        assert SM.TASK_FILE_DONE_WITH_ERRORS.format(failed=1, total=3, path="/some/task.md") in out
-        assert SM.TASK_FILE_DONE.format(path="/some/task.md") not in out
+        assert SM.TASK_FILE_DONE_WITH_ERRORS.format(failed=1, total=3, path="/some/morning_briefing.md") in out
+        assert SM.TASK_FILE_DONE.format(path="/some/morning_briefing.md") not in out
 
     def test_run_task_file_reports_success(self, capsys):
         from resources.log_strings import SchedulerMessages as SM
         self._run_steps(["news", "saved"])
-        assert SM.TASK_FILE_DONE.format(path="/some/task.md") in capsys.readouterr().out
+        assert SM.TASK_FILE_DONE.format(path="/some/morning_briefing.md") in capsys.readouterr().out
 
     def test_run_task_file_file_not_found_returns_early(self):
         import sys

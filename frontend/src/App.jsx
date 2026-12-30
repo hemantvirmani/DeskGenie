@@ -5,6 +5,8 @@ import ChatGroupList from './components/ChatGroupList'
 import { UIStrings } from './uiStrings'
 import { Logger } from './consoleStrings'
 
+const UNREAD_CHECK_MS = 30000
+
 // Helper functions for chat groups
 const generateGroupId = () => {
   return `group_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`
@@ -56,7 +58,7 @@ function App() {
             )
           }))
           setChatGroups(sanitized)
-          setActiveGroupId(sanitized[0].id)
+          setActiveGroupId((sanitized.find(chat => !chat.unread) ?? sanitized[0]).id)
         } else {
           // No saved chats, create a default one
           const newGroup = {
@@ -91,6 +93,23 @@ function App() {
 
     loadChats()
   }, [])
+
+  // Add the results of scheduled tasks that finished since the last check
+  useEffect(() => {
+    if (!isLoaded) return
+    const timer = setInterval(async () => {
+      try {
+        const { chats } = await (await fetch('/api/chats/unread')).json()
+        setChatGroups(prev => {
+          const added = chats.filter(chat => !prev.some(group => group.id === chat.id))
+          return added.length ? [...added, ...prev] : prev
+        })
+      } catch (err) {
+        Logger.error('CHAT_LOAD_FAILED', { error: err.message })
+      }
+    }, UNREAD_CHECK_MS)
+    return () => clearInterval(timer)
+  }, [isLoaded])
 
   // Save chat to API
   const saveChat = useCallback(async (chat) => {
@@ -194,6 +213,12 @@ function App() {
 
   const switchToGroup = (groupId) => {
     setActiveGroupId(groupId)
+    const group = chatGroups.find(g => g.id === groupId)
+    if (group?.unread) {
+      const read = { ...group, unread: false }
+      setChatGroups(prev => prev.map(g => g.id === groupId ? read : g))
+      saveChat(read)
+    }
   }
 
   // Message management for active group

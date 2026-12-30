@@ -1,8 +1,14 @@
 """Unit tests for utils/chat_storage.py — real file I/O in tmp dirs."""
 
 import json
+import re
+from datetime import datetime
+from unittest.mock import patch
+
 import pytest
-from utils.chat_storage import list_chats, get_chat, save_chat, delete_chat, save_all_chats
+from utils import chat_storage
+from utils.chat_storage import (list_chats, get_chat, save_chat, delete_chat, save_all_chats, list_unread_chats,
+                                save_scheduled_run)
 
 
 def _write_chat(chats_dir, chat: dict):
@@ -95,3 +101,33 @@ class TestSaveAllChats:
 
     def test_empty_list_returns_true(self, tmp_chats_dir):
         assert save_all_chats([]) is True
+
+
+class TestScheduledRuns:
+    STEPS = [{"user": "news?", "assistant": "Rain"}, {"user": "email?", "assistant": "None"}]
+
+    def _save(self, task, milliseconds):
+        with patch.object(chat_storage, "datetime") as clock:
+            clock.now.return_value = datetime.fromtimestamp(1_800_000_000 + milliseconds / 1000)
+            assert save_scheduled_run(task, self.STEPS)
+
+    def test_saved_as_an_unread_chat(self, tmp_chats_dir, sample_chat):
+        save_chat(sample_chat)
+        assert save_scheduled_run("Morning briefing: नमस्ते/2", self.STEPS)
+        [chat] = list_unread_chats()
+        assert re.fullmatch(r"\w{3} \d{1,2}, \d{1,2}:\d\d [AP]M - Morning briefing: नमस्ते/2", chat["name"])
+        assert [(m["role"], m["content"]) for m in chat["messages"]] == [
+            ("user", "news?"), ("assistant", "Rain"), ("user", "email?"), ("assistant", "None")]
+        assert len(list_chats()) == 2
+
+    def test_keeps_the_newest_unopened_runs_of_each_task(self, tmp_chats_dir):
+        self._save("Mail", 0)
+        self._save("Mail 2", 1)  # its ID starts like the other task's
+        opened = {**list_unread_chats()[1], "unread": False}
+        save_chat(opened)
+        for number in range(12):
+            self._save("Mail", 10 + number)
+        kept = [c["id"] for c in list_chats()]
+        assert opened["id"] in kept and "scheduled_Mail_2_1800000000001" in kept
+        assert sorted(set(kept) - {opened["id"], "scheduled_Mail_2_1800000000001"}) == [
+            f"scheduled_Mail_18000000000{number}" for number in range(12, 22)]

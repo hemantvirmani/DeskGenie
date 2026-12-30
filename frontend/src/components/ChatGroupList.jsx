@@ -91,9 +91,12 @@ function ChatGroupList({
             ) : (
               // Display mode
               <>
-                <span className="flex-1 text-sm text-slate-200 truncate">
+                <span title={group.name} className={`flex-1 text-sm truncate ${group.unread ? 'font-semibold text-white' : 'text-slate-200'}`}>
                   {group.name}
                 </span>
+                {group.unread && (
+                  <span title={UIStrings.UNREAD_CHAT} className="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0" />
+                )}
                 <div className="hidden group-hover:flex items-center gap-1">
                   <button
                     onClick={(e) => { e.stopPropagation(); startEditing(group) }}

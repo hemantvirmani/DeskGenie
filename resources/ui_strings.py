@@ -169,6 +169,9 @@ class APIStrings:
     API_TITLE = "DeskGenie API"
     SERVICE_NAME = "DeskGenie"
 
+    # Scheduled tasks
+    SCHEDULED_CHAT_NAME = "{time} - {task}"
+
     # Memory commands
     UNKNOWN_COMMAND = "Unknown command: {command}"
 
