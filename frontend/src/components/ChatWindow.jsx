@@ -6,6 +6,8 @@ import { LogStrings, formatLog } from '../logStrings'
 
 function ChatWindow({ messages, addMessage, updateLastMessage, addLog, setShowLogsPanel, onNewChat, activeGroupId }) {
   const [isLoading, setIsLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const textareaRef = useRef(null)
   const messagesEndRef = useRef(null)
 
   const scrollToBottom = () => {
@@ -15,6 +17,12 @@ function ChatWindow({ messages, addMessage, updateLastMessage, addLog, setShowLo
   useEffect(() => {
     scrollToBottom()
   }, [messages])
+
+  // Fill the message box without sending, so the user can change the example first
+  const fillExample = (request) => {
+    setMessage(request)
+    textareaRef.current?.focus()
+  }
 
   const handleSendMessage = async (content) => {
     const trimmed = content.trim()
@@ -150,22 +158,39 @@ function ChatWindow({ messages, addMessage, updateLastMessage, addLog, setShowLo
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center text-slate-500">
+          <div className="flex items-center justify-center min-h-full">
+            <div className="text-center text-slate-400 max-w-3xl">
               <p className="text-lg mb-2">{UIStrings.WELCOME_TITLE}</p>
               <p className="text-sm">{UIStrings.WELCOME_SUBTITLE}</p>
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3 mt-6 text-left">
+                {UIStrings.WELCOME_EXAMPLES.map(({ icon, title, request }) => (
+                  <button
+                    key={title}
+                    onClick={() => fillExample(request)}
+                    className="flex flex-col p-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors text-left"
+                  >
+                    <span className="font-medium text-slate-200 mb-1">{icon} {title}</span>
+                    <span className="text-sm">{request}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : (
-          messages.map((message, index) => (
-            <MessageBubble key={index} message={message} />
-          ))
+          <>
+            {messages.map((message, index) => (
+              <MessageBubble key={index} message={message} />
+            ))}
+            <div ref={messagesEndRef} />
+          </>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Input */}
       <ChatInput
+        message={message}
+        setMessage={setMessage}
+        textareaRef={textareaRef}
         onSendMessage={handleSendMessage}
         disabled={isLoading}
       />

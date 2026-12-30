@@ -1,11 +1,8 @@
-import { useState, useRef, useEffect } from 'react'
+import { useEffect } from 'react'
 import { Send } from 'lucide-react'
 import { UIStrings } from '../uiStrings'
 
-function ChatInput({ onSendMessage, disabled }) {
-  const [message, setMessage] = useState('')
-  const textareaRef = useRef(null)
-
+function ChatInput({ message, setMessage, textareaRef, onSendMessage, disabled }) {
   const handleSubmit = (e) => {
     e.preventDefault()
     if (message.trim() && !disabled) {
@@ -29,7 +26,7 @@ function ChatInput({ onSendMessage, disabled }) {
       textarea.style.height = 'auto'
       textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px'
     }
-  }, [message])
+  }, [message, textareaRef])
 
   return (
     <form onSubmit={handleSubmit} className="p-4 border-t border-slate-700">

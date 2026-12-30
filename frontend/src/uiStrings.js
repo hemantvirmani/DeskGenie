@@ -25,7 +25,15 @@ export const UIStrings = {
 
   // ChatWindow.jsx strings
   WELCOME_TITLE: "Welcome to DeskGenie!",
-  WELCOME_SUBTITLE: "Ask a question or give a command to get started.",
+  WELCOME_SUBTITLE: "Ask a question or give a command, or pick an example to edit and send.",
+  WELCOME_EXAMPLES: [
+    { icon: "📄", title: "PDFs", request: "Find the newest PDF in my Downloads folder and summarize it" },
+    { icon: "🖼️", title: "Images", request: "Combine all the images in my Downloads folder into one PDF" },
+    { icon: "📁", title: "Files", request: "Find duplicate files in my Documents folder" },
+    { icon: "📊", title: "Data", request: "Find the newest Excel or CSV file in my Downloads folder and tell me what is in it" },
+    { icon: "🔎", title: "Web", request: "What are today's top technology headlines?" },
+    { icon: "🚀", title: "Open", request: "Open my Downloads folder" },
+  ],
 
   // MessageBubble.jsx strings
   PROCESSING_TEXT: "Processing...",

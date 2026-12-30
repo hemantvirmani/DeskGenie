@@ -65,6 +65,8 @@
 
 ## 💬 What to ask
 
+A new chat shows a few examples. Click one to put it in the message box, then change it if you like and send it.
+
 | | Try asking |
 | --- | --- |
 | 📄 **PDFs** | "Extract the last 3 pages from report.pdf and save as summary.pdf" |
