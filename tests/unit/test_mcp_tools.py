@@ -5,6 +5,7 @@ A small local web server stands in for Google's MCP servers and Google's sign-in
 
 import asyncio
 import json
+import logging
 import sys
 import threading
 import time
@@ -180,6 +181,21 @@ def _wait_until(condition):
     while not condition():
         assert time.monotonic() < deadline
         time.sleep(0.02)
+
+
+class TestSecretAddress:
+    @pytest.mark.parametrize("server_works", [True, False])
+    def test_address_is_not_logged(self, google, questions, caplog, server_works):
+        google.config["url"] = f"{google.site}/private_secret"
+        if not server_works:
+            google.tools = None  # makes the list of tools fail
+        with caplog.at_level(logging.DEBUG):
+            if server_works:
+                assert _call("gmail_search_threads") == "2 threads"
+            else:
+                assert get_mcp_tools_list() == []
+        assert caplog.records
+        assert "private_secret" not in caplog.text
 
 
 class TestKeepingTheTools:

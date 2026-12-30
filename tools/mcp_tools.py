@@ -44,6 +44,10 @@ from utils.user_config import get_mcp_servers
 
 logger = logging.getLogger(__name__)
 
+# These log the full address of a server, which can be as secret as a password
+for _name in ("httpx2", "mcp.client.streamable_http", "mcp.client.sse"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
+
 _CLIENT_INFO = Implementation(name=APP_NAME, version="1.0")
 _MAX_TOOL_NAME_CHARS = 64  # Longest name that LLM providers accept
 _APPROVE_ONCE = "ALLOW_ONCE"  # The choice that Google's servers offer on every approval
