@@ -135,6 +135,8 @@ class DesktopToolStrings:
     CONFIRM_DELETE = "Move {count} to the Recycle Bin?\n{items}"
     CONFIRM_REPLACE_ONE = "Replace this file?"
     CONFIRM_REPLACE = "Replace these {count} files?"
+    CONFIRM_PYTHON_REPLACE = "Let Python code written by DeskGenie change files that already exist in this folder? Yes covers the whole folder until the code finishes.\n{folder}\nFirst file: {name}"
+    CONFIRM_PYTHON_RUN = "Let Python code written by DeskGenie run this command?\n{command}"
     ITEM_COUNT_ONE = "1 item"
     ITEM_COUNT = "{count} items"
     FOLDER_ITEM = "{path} (folder with {files} files)"

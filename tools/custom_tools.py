@@ -23,6 +23,7 @@ from utils.confirmation import refuse_replacing
 from utils.data_dir import get_config_path
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import log_tool_call, get_global_logger
+from utils.python_runner import run_python
 from utils.utils import extract_text_from_content
 from resources.ui_strings import ToolStrings as S
 from resources.log_strings import ToolLogging as L
@@ -30,8 +31,6 @@ from resources.state_strings import ToolReturns as TR
 from resources.error_strings import ToolErrors as TE
 
 import json
-import subprocess
-import sys
 import pandas as pd
 import speech_recognition as sr
 from pydub import AudioSegment
@@ -550,27 +549,20 @@ def execute_python(code: str) -> str:
         code (str): Valid Python 3 code. Use print() to produce output.
                     Pass encoding='utf-8' when opening text files.
                     Do not make network calls from within the code.
-                    Never delete files with it: use delete_files, which asks the user first.
+                    The user is asked before it replaces files or starts other programs.
+                    It cannot delete the user's files: use delete_files.
 
     Returns:
         str: stdout from the code, or an error message if execution failed.
     """
     timeout = 30
     try:
-        result = subprocess.run(
-            [sys.executable, "-c", code],
-            capture_output=True,
-            # Windows' default encoding cannot print most languages or emoji. The exe sets its own output encoding.
-            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-        )
-        if result.returncode == 0:
-            return result.stdout.strip() or "(no output)"
-        return f"Exit {result.returncode}:\n{result.stderr.strip()}"
-    except subprocess.TimeoutExpired:
-        return TE.EXECUTE_PYTHON_TIMEOUT.format(timeout=timeout)
+        exit_code, output, errors = run_python(code, timeout)
+        if exit_code is None:
+            return TE.EXECUTE_PYTHON_TIMEOUT.format(timeout=timeout)
+        if exit_code == 0:
+            return output.strip() or "(no output)"
+        return f"Exit {exit_code}:\n{errors.strip()}"
     except Exception as e:
         return TE.EXECUTE_PYTHON_FAILED.format(error=e)
 

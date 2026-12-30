@@ -325,9 +325,9 @@ class TestExecutePython:
         assert "ValueError" in result or "Exit" in result
 
     def test_timeout_returns_timeout_message(self):
-        with patch("tools.custom_tools.subprocess.run", side_effect=__import__("subprocess").TimeoutExpired("py", 30)):
+        with patch("tools.custom_tools.run_python", return_value=(None, "", "")):
             result = execute_python.invoke({"code": "import time; time.sleep(999)"})
-        assert "timeout" in result.lower() or "30" in result
+        assert "timed out" in result
 
 
 # ---------------------------------------------------------------------------

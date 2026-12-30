@@ -52,6 +52,9 @@ class ToolErrors:
     # Python execution
     EXECUTE_PYTHON_TIMEOUT = "execute_python: code timed out after {timeout}s"
     EXECUTE_PYTHON_FAILED = "execute_python error: {error}"
+    PYTHON_MUST_NOT_DELETE = "Python code cannot delete the user's files. Use delete_files, which asks the user: {target}"
+    PYTHON_DECLINED = "The user did not approve this, so it was not done. Do not do it another way: {target}"
+    PYTHON_NOBODY_TO_ASK = "This needs the user's approval and nobody is there to give it. Do not do it another way. Save files under a new name: {target}"
 
     # HTTP Request
     HTTP_REQUEST_FAILED = "http_request failed ({method} {url}): {error}"
