@@ -160,10 +160,6 @@ DeskGenie/
 
 ## Roadmap
 
-**Safety and reliability**
-
-- [ ] Scheduler — guard against accidental removal of built-in system jobs (e.g. `semantic_distillation`) from `config.json`
-
 **Everyday tools**
 
 - [ ] Create Word and Excel files
@@ -174,7 +170,6 @@ DeskGenie/
 **Assistant**
 
 - [ ] Show the results of scheduled tasks in the app
-- [ ] Scheduler — event-based triggers (`"trigger": "event", "event": "chat.completed"`) so jobs can fire after agent events, not just on a clock
 - [ ] Skills — reusable named workflows the agent can invoke by name (e.g. "morning briefing", "weekly cleanup")
 - [ ] Memory — incremental distillation output (partly done): instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
 - [ ] Multiple subagents (see the [plan](docs/MULTI_AGENT_PLAN.md))
