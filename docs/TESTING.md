@@ -82,7 +82,6 @@ These files are excluded from coverage measurement in `.coveragerc`:
 | `hooks/*` | Git hooks — not application code |
 | `windows/build.py` | Build infrastructure — not application code |
 | `windows/tray.py` | Requires a live system tray (pystray) — cannot unit test |
-| `tools/mcp_tools.py` | Requires MCP process to load — cannot unit test |
 | `deskgenie.py` | GUI entry point — requires a native window to start |
 | `utils/memory/distiller.py` | Requires a live LLM call — no offline substitute |
 | `utils/memory/backfill.py` | One-shot migration script — not part of the running app |

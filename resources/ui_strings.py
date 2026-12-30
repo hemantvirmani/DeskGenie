@@ -45,6 +45,9 @@ class AgentStrings:
     MCP_TOOLS_NONE_CONFIGURED = "No MCP servers configured — skipping MCP tool discovery"
     MCP_TOOLS_FAILED = "MCP tool loading failed: {error}"
     MCP_TOOL_CALLED = "MCP: {server} › {tool}"
+    MCP_APPROVAL_QUESTION = "{server} needs your approval ({tool}):"
+    MCP_SIGN_IN_QUESTION = "You need to sign in to use {server}. Open your browser now?"
+    MCP_SIGN_IN_WAITING = "Waiting for you to sign in to {server} in your browser..."
 
     # Results
     FINAL_ANSWER = "Final Answer: {answer}"

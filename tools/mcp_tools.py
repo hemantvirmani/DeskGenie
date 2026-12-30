@@ -8,62 +8,63 @@ auto-discovered at startup.
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
+import re
 import traceback
-from typing import List
+from typing import Any, AsyncIterator, Dict, List
 
-from langchain_core.tools import BaseTool, StructuredTool
-from langchain_mcp_adapters.client import MultiServerMCPClient
-import langchain_mcp_adapters.sessions as _mcp_sessions
-from mcp.client.stdio import stdio_client as _orig_stdio_client
+import httpx2
+from langchain_core.tools import StructuredTool
+from mcp import Client, StdioServerParameters
+from mcp.client.oauth import OAuthError
+from mcp.client.sse import sse_client
+from mcp.client.stdio import stdio_client
+from mcp.client.streamable_http import streamable_http_client
+from mcp_types import CallToolResult, ElicitRequestFormParams, ElicitResult, Implementation, Tool
 
-from utils.langfuse_tracking import track_tool_call
-from utils.user_config import get_mcp_servers
+from app import config
+from resources.error_strings import ToolErrors as TE
 from resources.ui_strings import AgentStrings as S
+from utils.confirmation import ask_user
+from utils.data_dir import APP_NAME
+from utils.langfuse_tracking import track_tool_call
+from utils.log_streamer import get_global_logger
+from utils.mcp_oauth import get_auth
+from utils.user_config import get_mcp_servers
 
 logger = logging.getLogger(__name__)
 
+_CLIENT_INFO = Implementation(name=APP_NAME, version="1.0")
+_MAX_TOOL_NAME_CHARS = 64  # Longest name that LLM providers accept
+_APPROVE_ONCE = "ALLOW_ONCE"  # The choice that Google's servers offer on every approval
+
 
 @contextlib.asynccontextmanager
-async def _quiet_stdio_client(server, **_kwargs):
-    """Wrap stdio_client to suppress MCP server startup banners (sent to stderr).
+async def _open_transport(server_key: str, cfg: Dict[str, Any]) -> AsyncIterator[Any]:
+    """Connect to a server the way its config.json entry says."""
+    if "command" in cfg:
+        # The library passes on only a few environment variables, so add them all (e.g. HOMEASSISTANT_URL).
+        # The entry's own ``env`` block comes last, so secrets saved in config.json win.
+        server = StdioServerParameters(
+            command=cfg["command"], args=cfg.get("args", []), env={**os.environ, **cfg.get("env", {})})
+        # Hide startup banners. This must be a real file on Windows, because the new process needs its fileno().
+        with open(os.devnull, "w") as devnull:
+            async with stdio_client(server, errlog=devnull) as streams:
+                yield streams
+        return
 
-    Uses os.devnull (a real file with fileno()) — required on Windows since
-    subprocess creation calls msvcrt.get_osfhandle(errlog.fileno()).
-    """
-    with open(os.devnull, "w") as devnull:
-        async with _orig_stdio_client(server, errlog=devnull) as result:
-            yield result
-
-
-# Patch langchain-mcp-adapters to use the quiet client
-_mcp_sessions.stdio_client = _quiet_stdio_client
-
-# MCP config keys that are DeskGenie-specific and must be stripped before
-# passing configs to MultiServerMCPClient.
-_DESKGENIE_KEYS = {"tools"}
-
-
-def _build_server_configs() -> dict:
-    """Build server configs for MultiServerMCPClient.
-
-    - Injects full os.environ into stdio server configs (MCP SDK's
-      get_default_environment() filters env vars and drops custom ones
-      like HOMEASSISTANT_URL).
-    - Strips DeskGenie-specific keys (e.g. "tools") not recognized by the library.
-    - Merges any ``env`` block from the server config on top of os.environ so
-      that secrets stored in config.json (e.g. HOMEASSISTANT_TOKEN) are passed
-      through even when they are not set as system environment variables.
-    """
-    servers = {}
-    for name, cfg in get_mcp_servers().items():
-        cfg = {k: v for k, v in cfg.items() if k not in _DESKGENIE_KEYS}
-        if cfg.get("transport") == "stdio":
-            custom_env = cfg.get("env", {})
-            cfg = {**cfg, "env": {**os.environ, **custom_env}}
-        servers[name] = cfg
-    return servers
+    url, headers = cfg["url"], cfg.get("headers")
+    auth = get_auth(_friendly_server_name(server_key), url, cfg["oauth"]) if "oauth" in cfg else None
+    if cfg.get("transport") == "sse":
+        async with sse_client(url, headers=headers, auth=auth) as streams:
+            yield streams
+        return
+    timeout = httpx2.Timeout(config.MCP_CONNECT_TIMEOUT, read=config.MCP_READ_TIMEOUT)
+    async with httpx2.AsyncClient(headers=headers, auth=auth, timeout=timeout, follow_redirects=True) as http_client:
+        async with streamable_http_client(url, http_client=http_client) as streams:
+            yield streams
 
 
 def _friendly_server_name(server_key: str) -> str:
@@ -71,101 +72,129 @@ def _friendly_server_name(server_key: str) -> str:
     return server_key.replace('_', ' ').title()
 
 
-def _add_sync_wrapper(async_tool: BaseTool, server_key: str) -> StructuredTool:
-    """Wrap an async-only MCP tool to support sync invocation and UI log emission."""
-    from utils.log_streamer import get_global_logger
-    display = S.MCP_TOOL_CALLED.format(
-        server=_friendly_server_name(server_key),
-        tool=async_tool.name,
-    )
+def _get_tool_name(server_key: str, tool_name: str) -> str:
+    """Add the server's name, since servers share names like 'search_files' with each other and with our tools."""
+    return re.sub(r"[^a-zA-Z0-9_-]", "_", f"{server_key}_{tool_name}")[:_MAX_TOOL_NAME_CHARS]
 
-    async def arun(**kwargs):
-        return await async_tool.ainvoke(kwargs)
 
-    @track_tool_call(async_tool.name)
-    def run(**kwargs):
+def _get_approval(schema: Dict[str, Any]) -> Dict[str, Any] | None:
+    """Fill in a server's approval form with a yes. None if the form asks for more than a yes or no."""
+    fields = schema.get("properties", {})
+    if not fields:
+        return {}
+    if len(fields) > 1:
+        return None
+    name, field = next(iter(fields.items()))
+    if field.get("type") == "boolean":
+        return {name: True}
+    return {name: _APPROVE_ONCE} if _APPROVE_ONCE in field.get("enum", []) else None
+
+
+async def _call_tool(server_key: str, cfg: Dict[str, Any], tool_name: str, arguments: Dict[str, Any]) -> str:
+    """Call a tool on a server. If the server wants approval first, ask the user."""
+    refusal = ""
+
+    async def answer_form(_context: Any, params: Any) -> ElicitResult:
+        nonlocal refusal
+        approval = _get_approval(params.requested_schema) if isinstance(params, ElicitRequestFormParams) else None
+        if approval is None:
+            refusal = TE.MCP_FORM_UNSUPPORTED
+            return ElicitResult(action="cancel")
+        titles = [field.get("title", "") for field in params.requested_schema.get("properties", {}).values()]
+        question = "\n\n".join([
+            S.MCP_APPROVAL_QUESTION.format(server=_friendly_server_name(server_key), tool=tool_name),
+            params.message.replace("**", ""),  # the question is shown as plain text
+            *filter(None, titles),
+        ])
+        approved = await asyncio.to_thread(ask_user, question)
+        if approved:
+            return ElicitResult(action="accept", content=approval)
+        refusal = TE.MCP_NOBODY_TO_ASK if approved is None else TE.MCP_DECLINED
+        return ElicitResult(action="cancel" if approved is None else "decline")
+
+    # Checking results against the tool's output schema would list all the tools again on every call
+    async with Client(_open_transport(server_key, cfg), client_info=_CLIENT_INFO, elicitation_callback=answer_form,
+                      validate_tool_results=False) as client:
+        result = await client.call_tool(tool_name, arguments)
+    return refusal or _get_result_text(result)
+
+
+def _get_result_text(result: CallToolResult) -> str:
+    """Convert a tool's result to text for the model."""
+    parts = []
+    for block in result.content:
+        if block.type == "text":
+            parts.append(block.text)
+        elif block.type == "resource" and hasattr(block.resource, "text"):
+            parts.append(block.resource.text)
+        elif block.type == "resource_link":
+            parts.append(str(block.uri))
+        else:
+            parts.append(TE.MCP_CONTENT_NOT_SHOWN.format(type=block.type))
+    text = "\n".join(parts)
+    if not text and result.structured_content is not None:
+        text = json.dumps(result.structured_content, ensure_ascii=False)
+    if len(text) > config.MAX_TOOL_TEXT_CHARS:
+        text = text[:config.MAX_TOOL_TEXT_CHARS] + TE.MCP_RESULT_CUT.format(
+            limit=config.MAX_TOOL_TEXT_CHARS, total=len(text))
+    return TE.MCP_TOOL_FAILED.format(error=text) if result.is_error else text
+
+
+def _build_tool(server_key: str, cfg: Dict[str, Any], tool: Tool) -> StructuredTool:
+    """Wrap an MCP tool as a LangChain tool that also shows its use in the log."""
+    display = S.MCP_TOOL_CALLED.format(server=_friendly_server_name(server_key), tool=tool.name)
+    name = _get_tool_name(server_key, tool.name)
+
+    async def arun(**kwargs: Any) -> str:
+        try:
+            return await _call_tool(server_key, cfg, tool.name, kwargs)
+        except OAuthError as e:
+            return TE.MCP_TOOL_FAILED.format(error=e)
+
+    @track_tool_call(name)
+    def run(**kwargs: Any) -> str:
         get_global_logger().tool_call(display)
         return asyncio.run(arun(**kwargs))
 
-    if async_tool.args_schema is not None:
-        return StructuredTool(
-            name=async_tool.name,
-            description=async_tool.description,
-            args_schema=async_tool.args_schema,
-            func=run,
-            coroutine=arun,
-        )
     return StructuredTool(
-        name=async_tool.name,
-        description=async_tool.description,
-        func=run,
-        coroutine=arun,
-    )
+        name=name, description=tool.description or "", args_schema=tool.input_schema, func=run, coroutine=arun)
 
 
-async def _load_tools_async() -> List:
-    """Async helper that connects to each MCP server independently and retrieves tools.
-
-    Filters per-server so a whitelist on one server does not affect tools
-    from other servers.
-    """
-    server_configs = _build_server_configs()
-    if not server_configs:
+async def _load_server_tools(server_key: str, cfg: Dict[str, Any]) -> List[StructuredTool]:
+    """Get one server's tools, or only those in its ``tools`` list if it has one. Empty if the server fails."""
+    try:
+        tools: List[Tool] = []
+        async with Client(_open_transport(server_key, cfg), client_info=_CLIENT_INFO) as client:
+            page = await client.list_tools()
+            tools.extend(page.tools)
+            while page.next_cursor:
+                page = await client.list_tools(cursor=page.next_cursor)
+                tools.extend(page.tools)
+    except Exception as e:
+        logger.warning(S.MCP_TOOLS_FAILED.format(error=f"{server_key}: {e}"))
+        logger.warning(traceback.format_exc())
         return []
+    whitelist = cfg.get("tools")
+    return [_build_tool(server_key, cfg, t) for t in tools if whitelist is None or t.name in whitelist]
 
-    all_tools: List = []
-    mcp_servers_cfg = get_mcp_servers()
 
-    for server_key, cfg in server_configs.items():
-        try:
-            client = MultiServerMCPClient({server_key: cfg})
-            server_tools = await client.get_tools()
-
-            # Apply this server's whitelist if one is configured
-            whitelist = mcp_servers_cfg.get(server_key, {}).get("tools")
-            if whitelist is not None:
-                whitelist_set = set(whitelist)
-                server_tools = [t for t in server_tools if t.name in whitelist_set]
-
-            for t in server_tools:
-                all_tools.append(_add_sync_wrapper(t, server_key))
-
-        except Exception as e:
-            logger.warning(S.MCP_TOOLS_FAILED.format(error=f"{server_key}: {e}"))
-            logger.warning(traceback.format_exc())
-
-    logger.info(S.MCP_TOOLS_LOADED.format(count=len(all_tools), servers=len(server_configs)))
+async def _load_tools_async(servers: Dict[str, Dict[str, Any]]) -> List[StructuredTool]:
+    """Load the tools of all servers at the same time."""
+    loaded = await asyncio.gather(*(_load_server_tools(key, cfg) for key, cfg in servers.items()))
+    all_tools = [tool for tools in loaded for tool in tools]
+    logger.info(S.MCP_TOOLS_LOADED.format(count=len(all_tools), servers=len(servers)))
     return all_tools
 
 
-def _log_error(e: Exception) -> None:
-    """Log exception with full traceback to expose sub-exceptions."""
-    logger.warning(S.MCP_TOOLS_FAILED.format(error=e))
-    logger.warning(traceback.format_exc())
-
-
-def get_mcp_tools_list() -> List:
+def get_mcp_tools_list() -> List[StructuredTool]:
     """Load LangChain-compatible tools from all configured MCP servers.
 
     Returns:
         List of LangChain tools auto-discovered from MCP servers.
         Returns empty list if no servers configured or if loading fails.
     """
-    if not get_mcp_servers():
+    servers = {key: cfg for key, cfg in get_mcp_servers().items() if isinstance(cfg, dict)}  # skip "$comment"
+    if not servers:
         logger.debug(S.MCP_TOOLS_NONE_CONFIGURED)
         return []
-
-    try:
-        return asyncio.run(_load_tools_async())
-    except RuntimeError:
-        # Already inside a running event loop (e.g. FastAPI) — use a thread
-        import concurrent.futures
-        try:
-            with concurrent.futures.ThreadPoolExecutor() as pool:
-                return pool.submit(asyncio.run, _load_tools_async()).result()
-        except Exception as e:
-            _log_error(e)
-            return []
-    except Exception as e:
-        _log_error(e)
-        return []
+    return asyncio.run(_load_tools_async(servers))

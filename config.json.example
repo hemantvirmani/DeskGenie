@@ -96,16 +96,62 @@
   "mcpServers": {
     "$comment": [
       "MCP server configuration. Same structure as Claude Code settings.json.",
-      "Each key is a server name. Supported transports: 'stdio' | 'sse'.",
+      "Each key is a server name. Supported transports: 'stdio' | 'streamable_http' | 'sse'.",
       "Set to {} to disable all MCP servers.",
       "",
       "stdio servers: 'command' + 'args' launch a local process.",
       "  Use 'env' to pass secrets (merged on top of os.environ).",
       "  Use 'tools' to whitelist specific tools (omit to expose all).",
       "",
-      "sse servers: 'url' points to a running HTTP/SSE MCP endpoint.",
-      "  Example: { 'transport': 'sse', 'url': 'http://localhost:3000/sse' }"
+      "streamable_http and sse servers: 'url' points to a running MCP endpoint.",
+      "  Example: { 'transport': 'sse', 'url': 'http://localhost:3000/sse' }",
+      "  Use 'headers' for a fixed key, or 'oauth' to sign in with the browser."
     ],
+
+    "gmail": {
+      "$comment": "Google's own server. Setup steps: docs/CONFIGURATION.md, 'Gmail, Calendar and other Google services'.",
+      "transport": "streamable_http",
+      "url": "https://gmailmcp.googleapis.com/mcp/v1",
+      "oauth": {
+        "issuer": "https://accounts.google.com",
+        "clientId": "YOUR_CLIENT_ID.apps.googleusercontent.com",
+        "clientSecret": "YOUR_CLIENT_SECRET",
+        "scopes": ["https://www.googleapis.com/auth/gmail.modify"]
+      },
+      "tools": [
+        "search_threads",
+        "get_thread",
+        "list_labels",
+        "create_draft",
+        "send_message",
+        "reply",
+        "label_thread",
+        "unlabel_thread",
+        "trash_thread"
+      ]
+    },
+
+    "google_calendar": {
+      "transport": "streamable_http",
+      "url": "https://calendarmcp.googleapis.com/mcp/v1",
+      "oauth": {
+        "issuer": "https://accounts.google.com",
+        "clientId": "YOUR_CLIENT_ID.apps.googleusercontent.com",
+        "clientSecret": "YOUR_CLIENT_SECRET",
+        "scopes": [
+          "https://www.googleapis.com/auth/calendar.events",
+          "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+        ]
+      },
+      "tools": [
+        "list_calendars",
+        "list_events",
+        "suggest_time",
+        "create_event",
+        "update_event",
+        "delete_event"
+      ]
+    },
 
     "home_assistant": {
       "$comment": "Home Assistant via ha-mcp. Requires `uvx` installed (part of uv).",

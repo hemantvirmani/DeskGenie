@@ -67,6 +67,16 @@ class ToolErrors:
     PYTHON_DECLINED = "The user did not approve this, so it was not done. Do not do it another way: {target}"
     PYTHON_NOBODY_TO_ASK = "This needs the user's approval and nobody is there to give it. Do not do it another way. Save files under a new name: {target}"
 
+    # MCP servers
+    MCP_TOOL_FAILED = "Error: {error}"
+    MCP_DECLINED = "The user did not approve this, so it was not done. Do not do it another way."
+    MCP_NOBODY_TO_ASK = "Error: This was not done, because it needs the user's approval and nobody is there to give it. Do not do it another way."
+    MCP_FORM_UNSUPPORTED = "Error: This was not done, because the server asked for details that DeskGenie cannot ask the user for."
+    MCP_SIGN_IN_DECLINED = "The user chose not to sign in to {server}, so this was not done."
+    MCP_SIGN_IN_NOBODY_TO_ASK = "The user is not signed in to {server}, and nobody is there to sign in. They can sign in by asking about {server} in the chat."
+    MCP_CONTENT_NOT_SHOWN = "[{type} content, which cannot be shown here]"
+    MCP_RESULT_CUT = "\n\n[Cut at {limit} of {total} characters. Ask for less, for example fewer items.]"
+
     # HTTP Request
     HTTP_REQUEST_FAILED = "http_request failed ({method} {url}): {error}"
     HTTP_REQUEST_BAD_JSON = "http_request: invalid JSON for {param}: {error}"
@@ -91,6 +101,7 @@ class ToolErrors:
     FILE_NOT_FOUND = "File not found: {path}"
     FILE_TOO_LARGE = "Error: {path} is too large to read whole ({size_kb} KB, limit {limit_kb} KB). Use execute_python to read or summarize only what you need."
     CONFIG_FILE_PRIVATE = "DeskGenie's own config.json holds API keys and cannot be read."
+    SIGN_INS_PRIVATE = "DeskGenie's saved sign-ins cannot be read."
     IMAGE_TYPE_UNSUPPORTED = "Only these image types are supported: {types}. Convert other image formats first."
 
 

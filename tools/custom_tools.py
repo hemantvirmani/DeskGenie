@@ -21,7 +21,7 @@ from langchain_core.tools import tool
 from tools.core.files import document_text
 from utils import clipboard, reminders
 from utils.confirmation import refuse_replacing
-from utils.data_dir import get_config_path
+from utils.data_dir import get_config_path, get_sign_ins_dir
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import log_tool_call, get_global_logger
 from utils.python_runner import run_python
@@ -33,6 +33,7 @@ from resources.error_strings import ToolErrors as TE
 
 import json
 import tempfile
+from pathlib import Path
 import pandas as pd
 import speech_recognition as sr
 from pydub import AudioSegment
@@ -163,6 +164,8 @@ def _read_user_file(file_name: str, mode: str = 'binary') -> Tuple[bool, Union[b
         return False, TE.FILE_NOT_FOUND.format(path=path)
     if os.path.exists(get_config_path()) and os.path.samefile(path, get_config_path()):
         return False, TE.CONFIG_FILE_PRIVATE
+    if get_sign_ins_dir().resolve() in Path(path).resolve().parents:
+        return False, TE.SIGN_INS_PRIVATE
     if mode == 'binary':
         with open(path, 'rb') as f:
             return True, f.read()

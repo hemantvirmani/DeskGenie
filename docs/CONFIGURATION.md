@@ -83,6 +83,49 @@ DeskGenie can load tools from any MCP-compatible server. Add entries under `mcpS
 }
 ```
 
+| Setting | Used for |
+| ------- | -------- |
+| `command`, `args`, `env` | A server that DeskGenie starts on this computer (`"transport": "stdio"`) |
+| `url`, `headers` | A server that is already running (`"transport": "streamable_http"` or `"sse"`) |
+| `oauth` | A server at a `url` that you sign in to with your browser |
+| `tools` | Only these tools. Leave it out to get all of them |
+
+The agent sees each tool under its server's name, such as `gmail_reply`. Keep the `tools` lists short: every tool is described to the model on every step, which costs tokens and makes the right tool harder to pick.
+
+### Gmail, Calendar and other Google services
+
+Google runs its own MCP servers, one per product. You create one sign-in client in Google Cloud, which takes a few minutes, and use it for all of them.
+
+1. Open Google's [personal mode setup](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true) and sign in with the account you want to use.
+2. Create a new project, or pick an existing personal one.
+3. Check that the application type is **Web application** and that **Use this client for an AI-powered agent** is selected.
+4. Under **Authorized redirect URIs**, add exactly this address:
+
+   ```text
+   http://localhost:41956/89a8000a68d759c68bfaeab5056d6734/callback
+   ```
+
+5. Accept the policy, click **Continue**, and copy the **Client ID** and **Client Secret**.
+6. Copy the `gmail` and `google_calendar` entries from [`config.json.example`](../config.json.example) into your `config.json`, and fill in the ID and secret in both.
+7. Ask DeskGenie something, such as "Do I have unread emails?". It asks to open your browser so that you can sign in. This happens once per product.
+
+Other products work the same way. Give each its own entry:
+
+| Product | `url` | `scopes` (each starts with `https://www.googleapis.com/auth/`) |
+| ------- | ----- | -------- |
+| Drive | `https://drivemcp.googleapis.com/mcp/v1` | `drive.readonly` to read, `drive` to change files |
+| Docs | `https://docsmcp.googleapis.com/mcp/v1` | `documents` |
+| Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` | `spreadsheets` |
+| Slides | `https://slidesmcp.googleapis.com/mcp/v1` | `presentations` |
+| Tasks | `https://tasksmcp.googleapis.com/mcp/v1` | `tasks` |
+| Contacts | `https://people.googleapis.com/mcp/v1` | `contacts.readonly` |
+
+**What asks first:** Google's servers decide. Sending email to someone else, inviting people, sharing and moving things to the trash need your yes in DeskGenie every time. Reading, drafts, labels and changes to your own private events do not. Scheduled tasks can read, but cannot do anything that needs your approval.
+
+**Signing out:** Remove DeskGenie's access in your [Google Account](https://myaccount.google.com/connections). Your sign-ins are saved on this computer in the `mcp` folder next to `config.json`, unencrypted like the keys in `config.json`.
+
+If Google answers `invalid token` right after you sign in, the AI-powered agent setting from step 3 is missing. If it says `redirect_uri_mismatch`, the address from step 4 is different.
+
 ---
 
 ## Scheduled tasks

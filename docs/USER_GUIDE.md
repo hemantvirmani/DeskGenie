@@ -84,7 +84,7 @@ A new chat shows a few examples. Click one to put it in the message box, then ch
 | 🎬 **Video** | "Compress movie.mp4 to under 100MB" |
 | 🎵 **Audio** | "Extract audio from interview.mp4 as MP3" |
 | 🔎 **Research** | "What papers on arXiv are there about diffusion models this week?" |
-| 📧 **Email** | "Check my Gmail for unread messages from John this week" (needs a Gmail [MCP server](#mcp)) |
+| 📧 **Email and calendar** | "Check my Gmail for unread messages from John this week"<br>"Reply to John that Friday at 3pm works"<br>"What's on my calendar tomorrow?" (see [setup](#mcp)) |
 
 ---
 
@@ -106,7 +106,7 @@ A new chat shows a few examples. Click one to put it in the message box, then ch
 | ⏰ **Reminders** | **Remind** you once, at a time or after some minutes, with a Windows notification<br>**List** and **cancel** them<br>DeskGenie must be running, in the tray is enough. A reminder missed while it was closed shows at the next start |
 | 📅 **Scheduled tasks** | Run a list of requests at **set times**, such as a morning briefing<br>Each result appears as a **new chat** with a blue dot. See [Configuration](CONFIGURATION.md#scheduled-tasks). |
 | 🧠 **Memory** | Remembers your chats and preferences. See [Memory](#memory). |
-| 🔌 **Other apps** | Connects to Home Assistant, Gmail, Google Drive and more. See [MCP](#mcp). |
+| 🔌 **Other apps** | Connects to Gmail, Google Calendar, Google Drive, Home Assistant and more. See [MCP](#mcp). |
 
 > 🛡️ **Moving, copying, organizing, bulk renaming and converting a folder of images never replace an existing file.**
 
@@ -146,7 +146,8 @@ Type one of these in the chat:
 
 **MCP** (Model Context Protocol) is a standard way for AI apps to use other apps and services.
 
-- Works with **any MCP server**, including Home Assistant, Gmail and Google Drive.
+- Works with **any MCP server**, including Home Assistant.
+- **Gmail, Google Calendar and other Google services** work through Google's own servers. Follow the [setup steps](CONFIGURATION.md#gmail-calendar-and-other-google-services) once, then sign in with your browser when DeskGenie asks. It asks you before it sends an email or invites anyone.
 - Uses the **same format as Claude Code**: paste an `mcpServers` block into `config.json`.
 
 ---

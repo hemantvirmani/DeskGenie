@@ -31,6 +31,11 @@ FETCH_TIMEOUT = 15
 SUBMIT_TIMEOUT = 60
 WEBPAGE_TIMEOUT = 30
 
+# MCP servers
+MCP_CONNECT_TIMEOUT = 30
+MCP_READ_TIMEOUT = 300
+OAUTH_CALLBACK_PORT = 41956  # Users register this address with Google, so changing it breaks their sign-in
+
 WEB_USER_AGENT = "DeskGenie/1.0"  # Some sites, such as Wikipedia, refuse requests without one
 # Wikipedia allows 10 API requests a minute without contact details and 200 with them; one wiki_search makes about 11
 WIKIPEDIA_USER_AGENT = f"{WEB_USER_AGENT} (https://github.com/hemantvirmani/DeskGenie)"

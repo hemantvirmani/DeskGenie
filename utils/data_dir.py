@@ -56,6 +56,15 @@ def get_config_path() -> Path:
     return get_data_dir() / "config.json"
 
 
+def get_sign_ins_dir() -> Path:
+    """Get the folder that holds the user's sign-ins to MCP servers.
+
+    Returns:
+        Path to the folder, which may not exist yet
+    """
+    return get_data_dir() / "mcp"
+
+
 def get_memory_dir() -> Path:
     """Get the memory storage directory (ChromaDB + semantic_memory.md).
 
