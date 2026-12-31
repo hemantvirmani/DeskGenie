@@ -65,38 +65,6 @@ class TestExtractTextFromContent:
 
 
 # ---------------------------------------------------------------------------
-# cleanup_answer
-# ---------------------------------------------------------------------------
-
-class TestCleanupAnswer:
-    def _clean(self, answer):
-        from utils.utils import cleanup_answer
-        return cleanup_answer(answer)
-
-    def test_strips_whitespace(self):
-        assert self._clean("  hello  ") == "hello"
-
-    def test_strips_trailing_dot(self):
-        assert self._clean("hello.") == "hello"
-
-    def test_number_with_comma_removed(self):
-        assert self._clean("1,000") == "1000"
-
-    def test_comma_in_sentence_unchanged(self):
-        result = self._clean("hello, world")
-        assert "," in result
-
-    def test_converts_int(self):
-        assert self._clean(42) == "42"
-
-    def test_empty_string(self):
-        assert self._clean("") == ""
-
-    def test_only_whitespace(self):
-        assert self._clean("   ") == ""
-
-
-# ---------------------------------------------------------------------------
 # retry_with_backoff
 # ---------------------------------------------------------------------------
 

@@ -122,32 +122,3 @@ def extract_text_from_content(content: Any) -> str:
     # Fallback for other types
     else:
         return str(content)
-
-
-def cleanup_answer(answer: Any) -> str:
-    """
-    Clean up the agent answer to ensure it's in plain text format.
-
-    This function:
-    - Converts answer to string
-    - Removes comma separators from numbers (e.g., "1,000" -> "1000")
-    - Strips whitespace and trailing punctuation
-    - Logs warnings for verbose or malformatted answers
-
-    Args:
-        answer: The raw answer from the agent (can be str, dict, list, etc.)
-
-    Returns:
-        str: Cleaned up answer as plain text
-    """
-    # Convert to string and strip whitespace
-    answer = str(answer).strip()
-
-    # Remove comma separators from numbers (e.g., "1,000" -> "1000")
-    if ',' in answer and answer.replace(',', '').replace('.', '').isdigit():
-        answer = answer.replace(',', '')
-
-    # Ensure no trailing/leading whitespace or punctuation
-    answer = answer.strip().rstrip('.')
-
-    return answer

@@ -20,7 +20,7 @@ from langgraph.prebuilt import tools_condition
 from langgraph.prebuilt import ToolNode
 from tools.custom_tools import get_custom_tools_list
 from resources.system_prompt import get_system_prompt
-from utils.utils import cleanup_answer, extract_text_from_content
+from utils.utils import extract_text_from_content
 from app import config
 from utils.data_dir import get_skills_dir, resolve_path_alias
 from utils.user_config import get_role_config, get_preference
@@ -330,10 +330,7 @@ class LangGraphAgent:
                 return AE.NO_ANSWER
 
             # Use utility function to extract text from various content formats
-            answer = extract_text_from_content(answer)
-
-            # Clean up the answer using utility function (includes stripping)
-            answer = cleanup_answer(answer)
+            answer = extract_text_from_content(answer).strip()
 
             truncated_ans = f"{answer[:200]}..." if len(answer) > 200 else answer
             self.logger.result(S.FINAL_ANSWER.format(answer=truncated_ans))
