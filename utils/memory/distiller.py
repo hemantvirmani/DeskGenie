@@ -41,9 +41,10 @@ def run_distillation(last_distilled_at: float = 0.0) -> bool:
         if not episodes:
             return False
 
+        # Oldest first, so the LLM can tell which of two contradicting facts is newer
         episode_text = "\n\n".join(
             f"[{ep['metadata'].get('chat_name', 'Chat')}]\n{ep['text']}"
-            for ep in episodes
+            for ep in reversed(episodes)
         )
         existing = read_semantic_memory()
 

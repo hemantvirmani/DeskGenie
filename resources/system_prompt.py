@@ -69,7 +69,7 @@ _DISTILLATION_PROMPT_TEMPLATE = """\
 You are a memory distiller for a personal AI assistant called DeskGenie.
 Your job is to extract durable facts about the user from their recent interactions.
 
-## Recent interactions
+## Recent interactions (oldest first)
 {episodes}
 
 ## Existing facts (may be empty)
