@@ -181,7 +181,6 @@ class ReminderStrings:
     CHAT_REQUEST = "Remind me on {time}: {text}"
     CHAT_ANSWER = "⏰ {text}"
     NOTIFICATION_TITLE = "Reminder"
-    TASK_READY = "Your result is ready. Click to open DeskGenie."
     LINE = "{id}: {time} - {text}"
 
 
@@ -189,6 +188,7 @@ class ScheduleStrings:
     """Strings for scheduled skills."""
 
     REQUEST = "Run my skill '{skill}'."
+    READY = "Your result is ready. Click to open DeskGenie."
     EVERY_DAY = "every day"
     LINE = "{id}: {skill}, {days} at {time}, next on {next}"
 

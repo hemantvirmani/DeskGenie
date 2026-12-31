@@ -161,7 +161,7 @@ A **skill** is a set of steps you save under a name, then run whenever you want.
 
 - Each skill is a plain text file in `%LOCALAPPDATA%\DeskGenie\skills`, so you can also edit it yourself.
 - DeskGenie asks before it replaces or deletes a skill.
-- Each **scheduled run** appears as a new chat with a blue dot, and a notification tells you when it is ready.
+- Each **scheduled run** appears as a new chat with a blue dot, and a notification tells you when it is ready. The 10 newest unopened results of each skill are kept, and opened ones stay until you delete them.
 - DeskGenie must be running for that; in the tray is enough. If it was closed, the skill runs **once** when you start it.
 - A scheduled run can read your email and calendar, but **cannot do anything that needs your yes**, such as sending an email.
 

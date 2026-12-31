@@ -194,9 +194,6 @@ Each job requires:
 | ------ | ------------ |
 | `distill_memory` | Run semantic memory distillation — extract durable user facts from recent episodes into `semantic_memory.md` |
 | `prune_memory` | Evict oldest distilled episodes from ChromaDB when over `memory.episodic.maxEpisodes` |
-| `run_task_file` | Send each line of a text file to DeskGenie as a request, in order. Needs a `taskFile` path. Blank lines and lines starting with `#` are skipped. |
-
-**Results of `run_task_file`:** each run appears as a new chat with a blue dot, where you can also ask follow-up questions. The 10 newest unopened results of each task are kept. Once you open one, it stays until you delete it.
 
 The default config ships with two jobs:
 

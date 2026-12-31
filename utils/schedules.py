@@ -9,8 +9,9 @@ from typing import Any, Dict, List
 
 from resources.log_strings import SchedulerMessages as SM
 from resources.ui_strings import ScheduleStrings as S
+from utils.chat_storage import save_scheduled_run
 from utils.data_dir import get_data_dir, get_skills_dir, save_json
-from utils.scheduler.actions import run_requests
+from utils.notifications import notify
 from utils.scheduler.scheduler import keep_checking
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -92,6 +93,22 @@ def cancel_schedule(schedule_id: str) -> bool:
         return True
 
 
+def _run_skill(skill: str) -> None:
+    """Ask the agent to run a skill, save its answer as a new chat and notify the user."""
+    from agents.agents import DeskGenieAgent  # imported late, because the agent's tools import this file
+    from utils.memory import MemoryManager
+
+    request = S.REQUEST.format(skill=skill)
+    # User facts only: past episodes could make a regular run repeat stale answers.
+    _, semantic_context = MemoryManager().build_context(request, None)
+    answer = DeskGenieAgent()(request, semantic_context=semantic_context)
+    if answer.startswith("Error:"):
+        print(SM.SCHEDULE_FAILED.format(skill=skill, error=answer))
+    name = skill.capitalize()
+    save_scheduled_run(name, [{"user": request, "assistant": answer}])
+    notify(name, S.READY)
+
+
 def run_due_schedules() -> None:
     """Run each skill whose time has come, once even if it missed several times."""
     now = datetime.now()
@@ -106,7 +123,7 @@ def run_due_schedules() -> None:
         save_json(_path(), schedules)
     for schedule in due:
         try:
-            run_requests(schedule["skill"].capitalize(), [S.REQUEST.format(skill=schedule["skill"])])
+            _run_skill(schedule["skill"])
         except Exception as e:  # the others must still run
             print(SM.SCHEDULE_FAILED.format(skill=schedule["skill"], error=e))
 

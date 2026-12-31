@@ -274,8 +274,7 @@
       "",
       "Built-in actions:",
       "  'distill_memory' — run semantic memory distillation (extract user facts from recent episodes).",
-      "  'prune_memory'   — evict oldest episodes from ChromaDB when over memory.episodic.maxEpisodes.",
-      "  'run_task_file'  — run each line of a markdown task file as an agent query. Requires 'taskFile' key."
+      "  'prune_memory'   — evict oldest episodes from ChromaDB when over memory.episodic.maxEpisodes."
     ],
     "jobs": [
       {
@@ -294,16 +293,6 @@
         "minute": 0,
         "$comment": "Evict oldest episodes daily at 3am to keep the collection within maxEpisodes. Set enabled: false to disable.",
         "action": "prune_memory"
-      },
-      {
-        "id": "morning_briefing",
-        "enabled": false,
-        "trigger": "cron",
-        "hour": 8,
-        "minute": 0,
-        "$comment": "Run a task file as a scheduled agent workflow. Each non-blank, non-heading line in the file is sent to the agent as a query, in order; later lines can use earlier answers.",
-        "action": "run_task_file",
-        "taskFile": "~/tasks/morning_briefing.md"
       }
     ]
   }

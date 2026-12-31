@@ -1,7 +1,6 @@
 """APScheduler setup — loads jobs from config.json and manages the scheduler lifecycle."""
 
 import asyncio
-import functools
 from typing import Callable
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -49,13 +48,6 @@ def load_jobs(scheduler: AsyncIOScheduler) -> None:
         if fn is None:
             print(SM.UNKNOWN_ACTION.format(action=action_name, job_id=job_id))
             continue
-
-        if action_name == "run_task_file":
-            task_file = job.get("taskFile")
-            if task_file is None:
-                print(SM.TASK_FILE_MISSING_KEY.format(job_id=job_id))
-                continue
-            fn = functools.partial(fn, task_file)
 
         trigger = _build_trigger(job)
         if trigger is None:

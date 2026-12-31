@@ -24,7 +24,7 @@ def runs(tmp_dir):
     asked = []
     with patch.object(schedules, "get_data_dir", return_value=tmp_dir), \
          patch.object(schedules, "get_skills_dir", return_value=skills), \
-         patch.object(schedules, "run_requests", lambda name, requests: asked.append((name, requests))):
+         patch.object(schedules, "_run_skill", asked.append):
         yield asked
 
 
@@ -75,14 +75,14 @@ class TestRunning:
         _make_due(tmp_dir)
         schedules.run_due_schedules()
         schedules.run_due_schedules()
-        assert runs == [("Morning briefing", ["Run my skill 'Morning briefing'."])]
+        assert runs == ["Morning briefing"]
         assert schedules.list_schedules()[0]["next"] > datetime.now().isoformat()
 
     def test_a_failed_run_does_not_stop_the_next_one(self, runs, tmp_dir, capsys):
         for skill in ("Morning briefing", "weekly report"):
             schedules.add_schedule(skill, "08:00", [])
         _make_due(tmp_dir)
-        with patch.object(schedules, "run_requests", side_effect=[RuntimeError("no network"), 0]) as run:
+        with patch.object(schedules, "_run_skill", side_effect=[RuntimeError("no network"), None]) as run:
             schedules.run_due_schedules()
         assert run.call_count == 2 and "no network" in capsys.readouterr().out
         assert all(s["next"] > datetime.now().isoformat() for s in schedules.list_schedules())
@@ -95,4 +95,20 @@ class TestRunning:
             deadline = time.time() + 10
             while not runs and time.time() < deadline:
                 time.sleep(0.05)
-        assert [name for name, _ in runs] == ["Weekly report"]
+        assert runs == ["weekly report"]
+
+    @pytest.mark.parametrize("answer", ["Sunny", "Error: no credits"])
+    def test_the_answer_becomes_a_chat(self, answer, capsys):
+        with patch("agents.agents.DeskGenieAgent") as agent, \
+             patch("utils.memory.MemoryManager") as memory, \
+             patch.object(schedules, "save_scheduled_run") as save, \
+             patch.object(schedules, "notify") as notify:
+            agent.return_value.return_value = answer
+            memory.return_value.build_context.return_value = ("old episode", "Lives in Springfield")
+            schedules._run_skill("weekly report")
+        request = "Run my skill 'weekly report'."
+        # Without the old episode, which could bring back stale answers
+        agent.return_value.assert_called_once_with(request, semantic_context="Lives in Springfield")
+        save.assert_called_once_with("Weekly report", [{"user": request, "assistant": answer}])
+        assert notify.call_args.args[0] == "Weekly report"
+        assert ("Error: no credits" in capsys.readouterr().out) == (answer != "Sunny")
