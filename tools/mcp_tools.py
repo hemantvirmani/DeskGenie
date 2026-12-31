@@ -40,7 +40,7 @@ from utils.data_dir import APP_NAME
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import get_global_logger
 from utils.mcp_oauth import get_auth
-from utils.user_config import get_mcp_servers
+from utils.user_config import get_mcp_server_name, get_mcp_servers
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +68,7 @@ async def _open_transport(server_key: str, cfg: Dict[str, Any]) -> AsyncGenerato
         return
 
     url, headers = cfg["url"], cfg.get("headers")
-    auth = get_auth(_friendly_server_name(server_key), url, cfg["oauth"]) if "oauth" in cfg else None
+    auth = get_auth(get_mcp_server_name(server_key), url, cfg["oauth"]) if "oauth" in cfg else None
     if cfg.get("transport") == "sse":
         async with sse_client(url, headers=headers, auth=auth) as streams:
             yield streams
@@ -77,11 +77,6 @@ async def _open_transport(server_key: str, cfg: Dict[str, Any]) -> AsyncGenerato
     async with httpx2.AsyncClient(headers=headers, auth=auth, timeout=timeout, follow_redirects=True) as http_client:
         async with streamable_http_client(url, http_client=http_client) as streams:
             yield streams
-
-
-def _friendly_server_name(server_key: str) -> str:
-    """Convert a config key like 'home_assistant' to 'Home Assistant'."""
-    return server_key.replace('_', ' ').title()
 
 
 def _get_tool_name(server_key: str, tool_name: str) -> str:
@@ -120,7 +115,7 @@ async def _refuse_risky(server_key: str, cfg: Dict[str, Any], tool: Tool, argume
     lines = [f"{name}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}"
              for name, value in arguments.items() if value is not None]
     approved = await asyncio.to_thread(ask_user, S.MCP_RISKY_QUESTION.format(
-        server=_friendly_server_name(server_key), tool=tool.name, arguments="\n".join(lines)))
+        server=get_mcp_server_name(server_key), tool=tool.name, arguments="\n".join(lines)))
     if approved:
         return ""
     return TE.MCP_NOBODY_TO_ASK if approved is None else TE.MCP_DECLINED
@@ -138,7 +133,7 @@ async def _call_tool(server_key: str, cfg: Dict[str, Any], tool_name: str, argum
             return ElicitResult(action="cancel")
         titles = [field.get("title", "") for field in params.requested_schema.get("properties", {}).values()]
         question = "\n\n".join([
-            S.MCP_APPROVAL_QUESTION.format(server=_friendly_server_name(server_key), tool=tool_name),
+            S.MCP_APPROVAL_QUESTION.format(server=get_mcp_server_name(server_key), tool=tool_name),
             params.message.replace("**", ""),  # the question is shown as plain text
             *filter(None, titles),
         ])
@@ -178,7 +173,7 @@ def _get_result_text(result: CallToolResult) -> str:
 
 def _build_tool(server_key: str, cfg: Dict[str, Any], tool: Tool) -> StructuredTool:
     """Wrap an MCP tool as a LangChain tool that also shows its use in the log."""
-    display = S.MCP_TOOL_CALLED.format(server=_friendly_server_name(server_key), tool=tool.name)
+    display = S.MCP_TOOL_CALLED.format(server=get_mcp_server_name(server_key), tool=tool.name)
     name = _get_tool_name(server_key, tool.name)
 
     async def arun(**kwargs: Any) -> str:

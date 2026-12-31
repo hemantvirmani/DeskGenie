@@ -201,5 +201,8 @@ class TestSettingsEndpoints:
         assert answer.status_code == 400
         assert "C:/no/such/folder" in answer.json()["detail"]
         assert api_client.post("/api/settings/open-file").status_code == 400  # there is no file yet
+        for action in ("sign-in", "sign-out"):
+            answer = api_client.post(f"/api/settings/accounts/gmail/{action}")
+            assert answer.status_code == 400 and "gmail" in answer.json()["detail"]
         (tmp_config_dir / "config.json").write_text("{", encoding="utf-8")
         assert api_client.get("/api/settings").status_code == 400

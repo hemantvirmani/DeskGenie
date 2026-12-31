@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
+import Accounts from './Accounts'
 import { UIStrings } from '../uiStrings'
 
 const INPUT = 'w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500'
 const HELP = 'text-xs text-slate-400'
 const TITLE = 'font-medium text-slate-200'
+const BUTTON = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-50 whitespace-nowrap'
+const ACCOUNT_STYLES = { input: INPUT, help: HELP, title: TITLE, button: BUTTON }
 
 // Returns the answer, or throws an error with a message for the user
 const callSettings = async (path = '', body) => {
@@ -36,7 +39,7 @@ function Settings({ onClose }) {
     callSettings().then(
       settings => {
         setSaved(settings)
-        setForm({ ...settings, openrouterKey: '' })
+        setForm({ ...settings, openrouterKey: '', googleClient: { clientId: '', clientSecret: '' } })
       },
       err => setError(err.message)
     )
@@ -76,6 +79,9 @@ function Settings({ onClose }) {
     const roles = Object.entries(wanted.roles).filter(([role, llm]) => llm !== saved.roles[role])
     if (roles.length) changes.roles = Object.fromEntries(roles)
     if (wanted.openrouterKey.trim()) changes.openrouterKey = wanted.openrouterKey
+    if (wanted.googleClient.clientId.trim() || wanted.googleClient.clientSecret.trim()) {
+      changes.googleClient = wanted.googleClient
+    }
     setSaving(true)
     setError('')
     try {
@@ -143,6 +149,15 @@ function Settings({ onClose }) {
                 </div>
               ))}
             </section>
+
+            <Accounts
+              initial={saved}
+              client={form.googleClient}
+              onClientChange={(googleClient) => change({ googleClient })}
+              callSettings={callSettings}
+              onError={setError}
+              styles={ACCOUNT_STYLES}
+            />
 
             <section className="space-y-2">
               <h3 className={TITLE}>{UIStrings.SETTINGS_FOLDERS}</h3>

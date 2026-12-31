@@ -73,7 +73,8 @@ class ToolErrors:
     MCP_NOBODY_TO_ASK = "Error: This was not done, because it needs the user's approval and nobody is there to give it. Do not do it another way."
     MCP_FORM_UNSUPPORTED = "Error: This was not done, because the server asked for details that DeskGenie cannot ask the user for."
     MCP_SIGN_IN_DECLINED = "The user chose not to sign in to {server}, so this was not done."
-    MCP_SIGN_IN_NOBODY_TO_ASK = "The user is not signed in to {server}, and nobody is there to sign in. They can sign in by asking about {server} in the chat."
+    MCP_SIGN_IN_NOBODY_TO_ASK = "The user is not signed in to {server}, and nobody is there to sign in. They can sign in under Settings, or by asking about {server} in the chat."
+    MCP_SIGN_IN_BUSY = "another sign-in is waiting in your browser. Finish that one first."
     MCP_CONTENT_NOT_SHOWN = "[{type} content, which cannot be shown here]"
     MCP_RESULT_CUT = "\n\n[Cut at {limit} of {total} characters. Ask for less, for example fewer items.]"
 

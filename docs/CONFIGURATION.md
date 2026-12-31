@@ -1,6 +1,6 @@
 # DeskGenie Configuration
 
-Click the gear in DeskGenie to change your OpenRouter key, the model of each role, folder names, the default save folder and memory. For everything else, edit `config.json`, where all settings live. The full schema with explanations is in `config.json.example` at the repo root.
+Click the gear in DeskGenie to change your OpenRouter key, the model of each role, your Google sign-in, folder names, the default save folder and memory. For everything else, edit `config.json`, where all settings live. The full schema with explanations is in `config.json.example` at the repo root.
 
 ## Config file location
 
@@ -114,7 +114,7 @@ This relies on the server's own marking. If a server does not mark its tools, De
 
 ### Gmail, Calendar and other Google services
 
-Google runs its own MCP servers, one per product. You create one sign-in client in Google Cloud, which takes a few minutes, and use it for all of them.
+Google runs its own MCP servers, one per product. You create one sign-in client in Google Cloud, which takes a few minutes, and use it for all of them. **Accounts** in Settings shows these steps too, with a button to copy the address.
 
 1. Open Google's [personal mode setup](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true) and sign in with the account you want to use.
 2. Create a new project, or pick an existing personal one.
@@ -126,10 +126,10 @@ Google runs its own MCP servers, one per product. You create one sign-in client 
    ```
 
 5. Accept the policy, click **Continue**, and copy the **Client ID** and **Client Secret**.
-6. Copy the `gmail` and `google_calendar` entries from [`config.json.example`](../config.json.example) into your `config.json`, and fill in the ID and secret in both.
-7. Ask DeskGenie something, such as "Do I have unread emails?". It asks to open your browser so that you can sign in. This happens once per product.
+6. In DeskGenie, click the gear, paste both under **Accounts** and click **Connect**. This adds Gmail and Google Calendar to your `config.json`.
+7. Click **Sign in** next to each one. If you skip this, DeskGenie asks to open your browser when it first needs the account.
 
-Other products work the same way. Give each its own entry:
+Other products work the same way. Give each its own entry in `config.json`, like `gmail` in [`config.json.example`](../config.json.example). It then appears under **Accounts** as well:
 
 | Product | `url` | `scopes` (each starts with `https://www.googleapis.com/auth/`) |
 | ------- | ----- | -------- |
@@ -142,7 +142,7 @@ Other products work the same way. Give each its own entry:
 
 **What asks first:** Google's servers ask for approval themselves. Sending email to someone else, inviting people, sharing and moving things to the trash need your yes in DeskGenie every time. Reading, drafts, adding labels and changes to your own private events do not. DeskGenie also asks before deleting an event, as for any [risky action](#risky-actions). Scheduled tasks can read, but cannot do anything that needs your approval.
 
-**Signing out:** Remove DeskGenie's access in your [Google Account](https://myaccount.google.com/connections). Your sign-ins are saved on this computer in the `mcp` folder next to `config.json`, unencrypted like the keys in `config.json`.
+**Signing out:** Click **Sign out** under **Accounts** in Settings. DeskGenie forgets that sign-in. Google can only end the access of all products together, so that happens when you sign out of the last one, or when you remove DeskGenie in your [Google Account](https://myaccount.google.com/connections). Your sign-ins are saved on this computer in the `mcp` folder next to `config.json`, unencrypted like the keys in `config.json`.
 
 If Google answers `invalid token` right after you sign in, the AI-powered agent setting from step 3 is missing. If it says `redirect_uri_mismatch`, the address from step 4 is different.
 

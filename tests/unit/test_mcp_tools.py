@@ -22,6 +22,7 @@ from tools.custom_tools import _read_user_file
 from tools.mcp_tools import get_mcp_tools_list
 from utils import mcp_oauth
 from utils.confirmation import set_asker
+from utils.settings import SettingsError, _list_accounts, sign_in_account, sign_out_account
 
 _ARGS = {"type": "object", "properties": {"to": {"type": "string"}}}
 
@@ -49,6 +50,7 @@ class _FakeGoogle(BaseHTTPRequestHandler):
         if path == "/.well-known/oauth-authorization-server":
             return self._reply(200, {
                 "issuer": site, "authorization_endpoint": f"{site}/authorize", "token_endpoint": f"{site}/token",
+                "revocation_endpoint": f"{site}/revoke",
                 "response_types_supported": ["code"],
                 "token_endpoint_auth_methods_supported": ["client_secret_post", "client_secret_basic"],
                 "code_challenge_methods_supported": ["S256"]})
@@ -69,6 +71,9 @@ class _FakeGoogle(BaseHTTPRequestHandler):
             if asked["grant_type"] == "authorization_code":
                 token["refresh_token"] = "renew-me"
             return self._reply(200, token)
+        if self.path == "/revoke":
+            self.server.token = None  # like Google, which ends the access of all its products at once
+            return self._reply(200, {})
         message = json.loads(body)
         method, params = message["method"], message.get("params", {})
         if method == "server/discover":
@@ -358,6 +363,59 @@ class TestSignIn:
         saved = tmp_path / "mcp" / "oauth.sqlite3"
         assert saved.exists()
         assert _read_user_file(str(saved), "text") == (False, TE.SIGN_INS_PRIVATE)
+
+
+class TestAccounts:
+    """Signing in and out on the Settings screen."""
+
+    @pytest.fixture(autouse=True)
+    def two_products(self, google):
+        servers = {"gmail": google.config, "calendar": {**google.config, "url": f"{google.site}/calendar"}}
+        with patch("utils.settings.get_mcp_servers", lambda: servers):
+            yield
+
+    @staticmethod
+    def _signed_in():
+        return [account["key"] for account in asyncio.run(_list_accounts()) if account["signedIn"]]
+
+    def test_sign_in_then_use_a_tool(self, google, questions):
+        assert self._signed_in() == []
+        asyncio.run(sign_in_account("gmail"))
+        assert self._signed_in() == ["gmail"]
+        assert _call("gmail_search_threads") == "2 threads"
+        assert questions == [] and len(google.sign_ins) == 1
+
+    def test_only_the_last_sign_out_ends_the_access(self, google):
+        asyncio.run(sign_in_account("gmail"))
+        asyncio.run(sign_in_account("calendar"))
+        asyncio.run(sign_out_account("gmail"))
+        assert self._signed_in() == ["calendar"] and google.token
+        asyncio.run(sign_out_account("calendar"))
+        assert self._signed_in() == [] and google.token is None
+
+    def test_user_refuses_in_the_browser(self, google):
+        google.sign_in_answer = {"error": "access_denied"}
+        with pytest.raises(SettingsError, match="Gmail"):
+            asyncio.run(sign_in_account("gmail"))
+        assert self._signed_in() == []
+
+    def test_trying_again_after_closing_the_tab(self, google):
+        async def close_the_tab_then_try_again():
+            with patch("webbrowser.open") as opened:
+                first = asyncio.create_task(sign_in_account("gmail"))
+                while not opened.called:
+                    await asyncio.sleep(0.01)
+            await sign_in_account("gmail")
+            with pytest.raises(SettingsError):
+                await first
+
+        asyncio.run(asyncio.wait_for(close_the_tab_then_try_again(), 20))
+        assert self._signed_in() == ["gmail"]
+
+    def test_does_not_disturb_a_sign_in_of_the_chat(self, google):
+        with mcp_oauth._one_at_a_time, pytest.raises(SettingsError, match=TE.MCP_SIGN_IN_BUSY):
+            asyncio.run(sign_in_account("gmail"))
+        assert google.sign_ins == []
 
 
 class TestApproval:

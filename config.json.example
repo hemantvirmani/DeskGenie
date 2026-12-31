@@ -110,7 +110,7 @@
     ],
 
     "gmail": {
-      "$comment": "Google's own server. Setup steps: docs/CONFIGURATION.md, 'Gmail, Calendar and other Google services'.",
+      "$comment": "Google's own server. Set it up with the gear in DeskGenie. Details: docs/CONFIGURATION.md, 'Gmail, Calendar and other Google services'.",
       "transport": "streamable_http",
       "url": "https://gmailmcp.googleapis.com/mcp/v1",
       "oauth": {

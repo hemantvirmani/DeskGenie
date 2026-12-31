@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 
 from mcp.client.oauth import (
     Challenge, FileOAuthStore, OAuthApp, OAuthError, RegisteredClient, ServerSettings, UserAuth, authorize_in_browser,
+    issuer_hash,
 )
 
 from app import config
@@ -64,6 +65,64 @@ def get_auth(server: str, url: str, oauth: Dict[str, Any]) -> UserAuth:
     app = OAuthApp(APP_NAME, store=store, redirect_uri=_REDIRECT_URI, authorization_handler=sign_in,
                    server_settings={url: settings})
     return app.auth(url, user_id=_USER_ID)
+
+
+def get_redirect_uri(issuer: str) -> str:
+    """Return the address that the user must register with a service before signing in.
+
+    Args:
+        issuer: The service's ``issuer`` in config.json.
+
+    Returns:
+        Full address on this computer.
+    """
+    return _REDIRECT_URI.format(issuer_hash=issuer_hash(issuer))
+
+
+async def is_signed_in(server: str, url: str, oauth: Dict[str, Any]) -> bool:
+    """Tell whether there is a saved sign-in. Asks nobody, so it cannot tell if the service ended it.
+
+    Args:
+        server: Name to show the user.
+        url: Address of the MCP server.
+        oauth: The server's ``oauth`` section in config.json.
+
+    Returns:
+        True if the sign-in is there and can be renewed.
+    """
+    return (await get_auth(server, url, oauth).status()).state == "authorized"
+
+
+async def sign_in(server: str, url: str, oauth: Dict[str, Any]) -> None:
+    """Sign in with the browser now, instead of when a tool needs it.
+
+    Args:
+        server: Name to show the user.
+        url: Address of the MCP server.
+        oauth: The server's ``oauth`` section in config.json.
+
+    Raises:
+        OAuthError: If the user did not sign in, or a tool is waiting for a sign-in already.
+    """
+    if not _one_at_a_time.acquire(blocking=False):
+        raise OAuthError(TE.MCP_SIGN_IN_BUSY)
+    try:
+        await authorize_in_browser(get_auth(server, url, oauth), timeout=config.CONFIRMATION_TIMEOUT)
+        _sign_ins[url] += 1
+    finally:
+        _one_at_a_time.release()
+
+
+async def sign_out(server: str, url: str, oauth: Dict[str, Any], revoke: bool) -> None:
+    """Delete the saved sign-in.
+
+    Args:
+        server: Name to show the user.
+        url: Address of the MCP server.
+        oauth: The server's ``oauth`` section in config.json.
+        revoke: Also end DeskGenie's access at the service. Google then ends it for all its products.
+    """
+    await get_auth(server, url, oauth).delete_tokens(revoke=revoke)
 
 
 async def _sign_in(

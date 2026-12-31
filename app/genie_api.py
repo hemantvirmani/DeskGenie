@@ -27,7 +27,9 @@ from utils.langfuse_tracking import track_session
 from utils.log_streamer import LogStreamer, create_logger, set_global_logger, get_global_logger
 from utils.confirmation import ChatAsker, set_asker
 from utils.chat_storage import list_chats, list_unread_chats, get_chat, save_chat, delete_chat
-from utils.settings import SettingsError, get_settings, open_config_file, save_settings
+from utils.settings import (
+    SettingsError, get_settings, open_config_file, save_settings, sign_in_account, sign_out_account,
+)
 from utils.user_config import get_memory_config
 from utils.memory import MemoryManager
 from utils.reminders import watch_reminders
@@ -140,12 +142,18 @@ class FolderName(BaseModel):
     path: str
 
 
+class GoogleClient(BaseModel):
+    clientId: str
+    clientSecret: str
+
+
 class SettingsChanges(BaseModel):
     openrouterKey: Optional[str] = None
     roles: Optional[dict[str, str]] = None
     folders: Optional[list[FolderName]] = None
     defaultOutputDir: Optional[str] = None
     memoryEnabled: Optional[bool] = None
+    googleClient: Optional[GoogleClient] = None
 
 # --- API Endpoints ---
 
@@ -437,6 +445,24 @@ def change_settings(changes: SettingsChanges):
         return get_settings()
     except SettingsError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/settings/accounts/{key}/sign-in")
+async def sign_in(key: str):
+    """Open the browser to sign in to an account, and answer when that is done."""
+    try:
+        await sign_in_account(key)
+    except SettingsError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"success": True}
+
+@app.post("/api/settings/accounts/{key}/sign-out")
+async def sign_out(key: str):
+    """Sign out of an account."""
+    try:
+        await sign_out_account(key)
+    except SettingsError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"success": True}
 
 @app.post("/api/settings/open-file")
 def open_settings_file():

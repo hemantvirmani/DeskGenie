@@ -1,11 +1,13 @@
 """Unit tests for utils/settings.py — every test uses its own config.json."""
 
+import asyncio
 import json
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
-from utils.settings import SettingsError, get_settings, open_config_file, save_settings
+from utils.settings import SettingsError, get_settings, open_config_file, save_settings, sign_in_account
 from utils.user_config import get_folder_alias, get_model_config
 
 _MY_CONFIG = {
@@ -32,6 +34,12 @@ def config_file(tmp_config_dir):
     path = tmp_config_dir / "config.json"
     path.write_text(json.dumps(_MY_CONFIG), encoding="utf-8")
     return path
+
+
+@pytest.fixture(autouse=True)
+def own_sign_ins(tmp_path):
+    with patch("utils.mcp_oauth.get_sign_ins_dir", return_value=tmp_path / "mcp"):
+        yield
 
 
 def _saved(config_file):
@@ -141,6 +149,58 @@ class TestSaveSettings:
             save_settings({"memoryEnabled": False})
         assert config_file.read_bytes() == before
         assert list(config_file.parent.iterdir()) == [config_file]
+
+
+class TestGoogleClient:
+    _CLIENT = {"clientId": " new.apps.googleusercontent.com ", "clientSecret": "new-secret\n"}
+
+    def test_adds_gmail_and_calendar(self, config_file):
+        assert get_settings()["google"]["clientSaved"] is False
+        save_settings({"googleClient": self._CLIENT})
+        servers = _saved(config_file)["mcpServers"]
+        assert list(servers) == ["home", "gmail", "google_calendar"]
+        for key in ("gmail", "google_calendar"):
+            assert servers[key]["oauth"]["clientId"] == "new.apps.googleusercontent.com"
+            assert servers[key]["oauth"]["clientSecret"] == "new-secret"
+            assert servers[key]["url"].startswith("https://") and servers[key]["tools"]
+        settings = get_settings()
+        assert settings["google"]["clientSaved"] is True
+        assert settings["accounts"] == [{"key": "gmail", "name": "Gmail", "signedIn": False},
+                                        {"key": "google_calendar", "name": "Google Calendar", "signedIn": False}]
+        assert "new-secret" not in json.dumps(settings) and "new.apps" not in json.dumps(settings)
+
+    def test_changes_only_the_client_of_servers_that_are_there(self, config_file):
+        drive = {"url": "https://drive", "tools": ["a"], "oauth": {
+            "issuer": "https://accounts.google.com", "clientId": "YOUR_CLIENT_ID", "scopes": ["x"]}}
+        other = {"url": "https://other", "oauth": {"issuer": "https://other", "clientId": "theirs"}}
+        config_file.write_text(json.dumps({"mcpServers": {"drive": drive, "other": other}}), encoding="utf-8")
+        assert [account["key"] for account in get_settings()["accounts"]] == ["other"]  # drive has no client yet
+        save_settings({"googleClient": self._CLIENT})
+        drive["oauth"].update(clientId="new.apps.googleusercontent.com", clientSecret="new-secret")
+        assert _saved(config_file)["mcpServers"] == {"drive": drive, "other": other}
+
+    @pytest.mark.parametrize("client_id, secret", [("secret", "x.apps.googleusercontent.com"), ("", "s"),
+                                                   ("x.apps.googleusercontent.com", " ")])
+    def test_wrong_client_saves_nothing(self, config_file, client_id, secret):
+        with pytest.raises(SettingsError):
+            save_settings({"googleClient": {"clientId": client_id, "clientSecret": secret}})
+        assert _saved(config_file) == _MY_CONFIG
+
+    def test_redirect_address_is_the_one_in_the_guide(self, config_file):
+        guide = (Path(__file__).parents[2] / "docs" / "CONFIGURATION.md").read_text(encoding="utf-8")
+        assert get_settings()["google"]["redirectUri"] in guide
+
+    @pytest.mark.parametrize("oauth", [{"clientId": "no issuer"}, {"clientId": 5, "issuer": 5}])
+    def test_wrong_entry_does_not_hide_the_settings(self, config_file, oauth):
+        config_file.write_text(json.dumps({"mcpServers": {"$comment": "x", "bad": {"url": "https://x", "oauth": oauth}}}),
+                               encoding="utf-8")
+        assert get_settings()["accounts"] == [{"key": "bad", "name": "Bad", "signedIn": False}]
+        with pytest.raises(SettingsError):
+            asyncio.run(sign_in_account("bad"))
+
+    def test_unknown_account(self, config_file):
+        with pytest.raises(SettingsError):
+            asyncio.run(sign_in_account("home"))  # has no sign-in
 
 
 class TestOpenConfigFile:

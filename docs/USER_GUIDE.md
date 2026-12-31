@@ -38,7 +38,7 @@
 
 ### ⚙️ Settings
 
-Click the **gear** at the top right to change your key, the models, folder names, where new files are saved, and memory. Changes apply to your next message.
+Click the **gear** at the top right to change your key, the models, your Google sign-in, folder names, where new files are saved, and memory. Changes apply to your next message.
 
 > 💡 **Tip:** Your settings are saved in `%LOCALAPPDATA%\DeskGenie\config.json`. **Open config.json** in Settings opens it for everything else, which the [configuration guide](CONFIGURATION.md) explains. A `config.json` next to `DeskGenie.exe` is used only if that one does not exist.
 
@@ -171,7 +171,7 @@ A **skill** is a set of steps you save under a name, then run whenever you want.
 **MCP** (Model Context Protocol) is a standard way for AI apps to use other apps and services.
 
 - Works with **any MCP server**, including Home Assistant.
-- **Gmail, Google Calendar and other Google services** work through Google's own servers. Follow the [setup steps](CONFIGURATION.md#gmail-calendar-and-other-google-services) once, then sign in with your browser when DeskGenie asks. It asks you before it sends an email or invites anyone.
+- **Gmail, Google Calendar and other Google services** work through Google's own servers. Click the gear and follow the steps under **Accounts** once, then click **Sign in**. The [configuration guide](CONFIGURATION.md#gmail-calendar-and-other-google-services) has more details. DeskGenie asks you before it sends an email or invites anyone.
 - DeskGenie **asks before risky actions** in other apps, such as unlocking a door. You choose [what it may do without asking](CONFIGURATION.md#risky-actions).
 - Uses the **same format as Claude Code**: paste an `mcpServers` block into `config.json`.
 

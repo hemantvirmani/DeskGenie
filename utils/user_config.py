@@ -346,6 +346,18 @@ def get_mcp_servers() -> dict:
     return _load_config().get("mcpServers", {})
 
 
+def get_mcp_server_name(server_key: str) -> str:
+    """Return the name to show for an MCP server.
+
+    Args:
+        server_key: Key in config.json, such as ``"home_assistant"``.
+
+    Returns:
+        Name such as "Home Assistant".
+    """
+    return server_key.replace("_", " ").title()
+
+
 def get_log_level() -> int:
     """Return the Python ``logging`` level integer from config.json.
 

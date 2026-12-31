@@ -4,22 +4,33 @@ Saving changes only the settings on the screen. Everything else in the user's co
 such as comments and MCP servers, stays as it is.
 """
 
+import asyncio
 import json
+import logging
 import os
 import threading
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from resources.state_strings import ModelProviders as MP
 from resources.ui_strings import APIStrings as S
+from utils import mcp_oauth
 from utils.data_dir import resolve_path_alias
 from utils.launcher import open_path
 from utils.user_config import (
-    DEFAULT_CONFIG, get_config_file, get_inference_config, get_memory_config, get_preference, list_folder_aliases,
+    DEFAULT_CONFIG, get_config_file, get_inference_config, get_mcp_server_name, get_mcp_servers, get_memory_config,
+    get_preference, list_folder_aliases,
 )
 
+logger = logging.getLogger(__name__)
+
+_GOOGLE_ISSUER = "https://accounts.google.com"
+_GOOGLE_CLIENT_ID_END = ".apps.googleusercontent.com"
+_PLACEHOLDER = "YOUR_"  # How config.json.example marks what the user must fill in
+_EXAMPLE_FILE = Path(__file__).parent.parent / "config.json.example"  # The built app includes it too
 _ROLES = tuple(DEFAULT_CONFIG["inference"]["roles"])
 _saving = threading.Lock()
+_signing_in: Optional[asyncio.Task] = None
 
 
 class SettingsError(ValueError):
@@ -31,7 +42,8 @@ def get_settings() -> Dict[str, Any]:
 
     Returns:
         ``configFile``, ``keyStatus`` ("saved", "environment" or "missing"), ``llms``, ``roles``,
-        ``folders``, ``defaultOutputDir`` and ``memoryEnabled``.
+        ``folders``, ``defaultOutputDir``, ``memoryEnabled``, ``accounts`` (the MCP servers that need a
+        sign-in) and ``google`` (whether there is a client, and the address to register for it).
 
     Raises:
         SettingsError: If config.json cannot be read.
@@ -51,6 +63,11 @@ def get_settings() -> Dict[str, Any]:
         "folders": [{"name": name, "path": path} for name, path in list_folder_aliases().items()],
         "defaultOutputDir": get_preference("default_output_dir"),
         "memoryEnabled": get_memory_config()["enabled"],
+        "accounts": asyncio.run(_list_accounts()),
+        "google": {
+            "clientSaved": any(_is_google(cfg) for cfg in _get_accounts().values()),
+            "redirectUri": mcp_oauth.get_redirect_uri(_GOOGLE_ISSUER),
+        },
     }
 
 
@@ -58,8 +75,8 @@ def save_settings(changes: Dict[str, Any]) -> None:
     """Save changed settings to config.json. Saves nothing if one of them is wrong.
 
     Args:
-        changes: ``openrouterKey`` and any of ``roles``, ``folders``, ``defaultOutputDir`` and
-            ``memoryEnabled`` in the shape that ``get_settings`` returns.
+        changes: ``openrouterKey``, ``googleClient`` (with ``clientId`` and ``clientSecret``) and any of ``roles``,
+            ``folders``, ``defaultOutputDir`` and ``memoryEnabled`` in the shape that ``get_settings`` returns.
 
     Raises:
         SettingsError: If a setting is wrong, or config.json cannot be read or written.
@@ -82,7 +99,54 @@ def save_settings(changes: Dict[str, Any]) -> None:
             _check_output_dir(config)
         if "memoryEnabled" in changes:
             _get_section(config, "memory")["enabled"] = changes["memoryEnabled"]
+        if "googleClient" in changes:
+            _set_google_client(config, changes["googleClient"])
         _write_config_file(config)
+
+
+async def sign_in_account(key: str) -> None:
+    """Sign in to an account with the browser, and wait until that is done.
+
+    Doing this again starts over, for example after the user closed the browser tab.
+
+    Args:
+        key: The account's ``key`` from ``get_settings``.
+
+    Raises:
+        SettingsError: If the user did not sign in.
+    """
+    global _signing_in
+    account = _get_account(key)
+    if _signing_in and not _signing_in.done():
+        _signing_in.cancel()
+        await asyncio.wait([_signing_in])
+    task = _signing_in = asyncio.create_task(mcp_oauth.sign_in(*account))
+    await asyncio.wait([task])
+    if task.cancelled():
+        raise SettingsError(S.SIGN_IN_RESTARTED)
+    if error := task.exception():
+        raise SettingsError(S.SIGN_IN_FAILED.format(server=account[0], error=error)) from error
+
+
+async def sign_out_account(key: str) -> None:
+    """Sign out of an account.
+
+    Args:
+        key: The account's ``key`` from ``get_settings``.
+
+    Raises:
+        SettingsError: If the sign-in cannot be deleted.
+    """
+    account = _get_account(key)
+    issuer = account[2].get("issuer")
+    # Google ends the access of all its products at once, so do that only with the last one
+    others_need_it = issuer and any(
+        other["signedIn"] for other in await _list_accounts()
+        if other["key"] != key and _get_accounts()[other["key"]]["oauth"].get("issuer") == issuer)
+    try:
+        await mcp_oauth.sign_out(*account, revoke=not others_need_it)
+    except Exception as e:
+        raise SettingsError(S.SIGN_OUT_FAILED.format(server=account[0], error=e)) from e
 
 
 def open_config_file() -> None:
@@ -105,6 +169,61 @@ def _get_section(config: Dict[str, Any], *names: str) -> Dict[str, Any]:
     for name in names:
         config = config.setdefault(name, {})
     return config
+
+
+def _get_oauth_servers(servers: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """Return the MCP servers that need a sign-in."""
+    return {key: cfg for key, cfg in servers.items()
+            if isinstance(cfg, dict) and cfg.get("url") and isinstance(cfg.get("oauth"), dict)}
+
+
+def _get_accounts() -> Dict[str, Dict[str, Any]]:
+    """Return the MCP servers that the user can sign in to, so not those with a client ID left to fill in."""
+    return {key: cfg for key, cfg in _get_oauth_servers(get_mcp_servers()).items()
+            if not str(cfg["oauth"].get("clientId", "")).startswith(_PLACEHOLDER)}
+
+
+def _get_account(key: str) -> Tuple[str, str, Dict[str, Any]]:
+    """Return the name, address and ``oauth`` section of an account."""
+    cfg = _get_accounts().get(key)
+    if cfg is None:
+        raise SettingsError(S.ACCOUNT_UNKNOWN.format(name=key))
+    return get_mcp_server_name(key), cfg["url"], cfg["oauth"]
+
+
+async def _list_accounts() -> List[Dict[str, Any]]:
+    """List the accounts for the screen."""
+    accounts = []
+    for key in _get_accounts():
+        account = _get_account(key)
+        try:
+            signed_in = await mcp_oauth.is_signed_in(*account)
+        except Exception as e:  # one wrong entry in config.json must not hide all settings
+            logger.warning(S.SIGN_IN_FAILED.format(server=account[0], error=e))
+            signed_in = False
+        accounts.append({"key": key, "name": account[0], "signedIn": signed_in})
+    return accounts
+
+
+def _is_google(server: Dict[str, Any]) -> bool:
+    """True for a server that signs in with Google."""
+    return server["oauth"].get("issuer") == _GOOGLE_ISSUER
+
+
+def _set_google_client(config: Dict[str, Any], client: Dict[str, str]) -> None:
+    """Use a client for all of Google's servers. Adds those of config.json.example if there are none."""
+    client_id, client_secret = client["clientId"].strip(), client["clientSecret"].strip()
+    if not client_id.endswith(_GOOGLE_CLIENT_ID_END) or not client_secret:
+        raise SettingsError(S.GOOGLE_CLIENT_WRONG)
+    servers = _get_section(config, "mcpServers")
+    if not any(_is_google(cfg) for cfg in _get_oauth_servers(servers).values()):
+        examples = json.loads(_EXAMPLE_FILE.read_text(encoding="utf-8"))["mcpServers"]
+        for key, cfg in _get_oauth_servers(examples).items():
+            if _is_google(cfg):
+                servers.setdefault(key, cfg)
+    for cfg in _get_oauth_servers(servers).values():
+        if _is_google(cfg):
+            cfg["oauth"].update(clientId=client_id, clientSecret=client_secret)
 
 
 def _clean_path(path: str) -> str:

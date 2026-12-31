@@ -211,6 +211,11 @@ class APIStrings:
     FOLDER_BAD_NAME = "The folder name '{name}' can't start with $."
     FOLDER_DUPLICATE = "The folder name '{name}' is used twice."
     FOLDER_NOT_FOUND = "This folder does not exist: {path}"
+    GOOGLE_CLIENT_WRONG = "Paste both the client ID, which ends in .apps.googleusercontent.com, and the client secret."
+    ACCOUNT_UNKNOWN = "There is no account called '{name}' in config.json."
+    SIGN_IN_FAILED = "You are not signed in to {server}: {error}"
+    SIGN_IN_RESTARTED = "You started signing in again."
+    SIGN_OUT_FAILED = "You could not be signed out of {server}: {error}"
 
 
 class BenchmarkStrings:
