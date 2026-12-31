@@ -16,7 +16,7 @@ graph TB
     end
     
     subgraph "Backend Layer"
-        API[FastAPI REST API]
+        API[GenieApi]
         MainApp[Main Application]
     end
     
@@ -98,7 +98,7 @@ graph TB
 - **CLI Interface**: Command-line interface for direct interaction and batch processing
 
 ### Backend Layer
-- **FastAPI REST API**: Handles HTTP requests from web UI, manages task execution
+- **GenieApi**: The Python functions that the page calls directly through pywebview. There is no web server and no open port
 - **Main Application**: Orchestrates the overall application flow and configuration
 
 ### AI Agent Layer
@@ -134,7 +134,7 @@ graph TB
 ## Technology Stack
 
 - **Frontend**: React, Tailwind CSS, Vite
-- **Backend**: FastAPI, Python 3.11+
+- **Backend**: Python 3.11+, pywebview
 - **AI**: LangGraph, OpenRouter
 - **Media**: FFmpeg, Pillow, Tesseract OCR
 - **Development**: Python, Node.js

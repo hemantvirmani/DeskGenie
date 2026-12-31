@@ -51,7 +51,6 @@ Click the **gear** at the top right to change your key, the models, your Google 
 | Mode | Start it with | Best for |
 | --- | --- | --- |
 | 🖥️ **Desktop app** (recommended) | `DeskGenie.exe` | Everyday use |
-| 🌐 **Web page** | `python deskgenie.py --server`, then open `http://localhost:8000` | Using your browser |
 | ⌨️ **Command line** | `python deskgenie.py --query "Merge all PDFs in my Downloads folder"` | One-off requests |
 
 **🖥️ About the desktop app:**
@@ -215,16 +214,18 @@ Install these **only if you need the feature**:
 
 **Can I run DeskGenie without the desktop app?**
 
-Yes. Use the **web page** or the **command line**: see [Ways to run it](#running-modes).
+Yes. Use the **command line**: see [Ways to run it](#running-modes).
 
 **How do I see frontend code changes as I make them?**
 
-Run these in two terminals, then open `http://localhost:5173`:
+Run these in two terminals:
 
-```bash
-# Terminal 1
-python deskgenie.py --server
+```powershell
+# Terminal 1 — frontend
+cd frontend
+npm run dev
 
-# Terminal 2
-cd frontend && npm run dev
+# Terminal 2 — the app. Quit DeskGenie in the tray first, because only one copy runs at a time.
+$env:DESKGENIE_PAGE = "http://localhost:5173"     # Git Bash, Linux, macOS: export DESKGENIE_PAGE=http://localhost:5173
+python deskgenie.py
 ```

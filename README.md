@@ -71,26 +71,23 @@ See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for Windows exe download, running m
 python -m venv .venv
 source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cd frontend && npm install && cd ..
+cd frontend && npm install && npm run build && cd ..
 ```
 
 Copy `config.json.example` to the platform config path and fill in your values.
 
 ### Daily use on the same machine as development
 
-The exe (GUI mode) and the dev server use different ports and don't interfere with each other.
+Quit `DeskGenie.exe` in the system tray first, because only one copy runs at a time. Then run `python deskgenie.py`, or this to see frontend changes at once:
 
-**Daily driver** — keep `DeskGenie.exe` running in the system tray as normal.
+```powershell
+# Terminal 1 — frontend
+cd frontend
+npm run dev
 
-**Dev server** — run alongside the exe in a separate terminal:
-
-```bash
-# Terminal 1 — backend (port 8000)
-python deskgenie.py --server
-
-# Terminal 2 — frontend with hot reload (port 5173, proxies to 8000)
-cd frontend && npm run dev
-# Open http://localhost:5173
+# Terminal 2 — the app. Quit DeskGenie in the tray first, because only one copy runs at a time.
+$env:DESKGENIE_PAGE = "http://localhost:5173"     # Git Bash, Linux, macOS: export DESKGENIE_PAGE=http://localhost:5173
+python deskgenie.py
 ```
 
 Both read from the same `%LOCALAPPDATA%\DeskGenie\config.json` — API keys, aliases, memory, and chat history are shared.
@@ -131,7 +128,7 @@ Models run through [OpenRouter](https://openrouter.ai) by default, so one API ke
 
 ```
 DeskGenie/
-├── app/                    # FastAPI backend
+├── app/                    # What the page can call in Python
 ├── agents/                 # LangGraph agent
 ├── tools/
 │   ├── core/files.py       # File-ops logic
@@ -167,7 +164,7 @@ DeskGenie/
 
 **Next**
 
-- [ ] App window without a local web server (ready for testing in the `pywebview-bridge` branch)
+- [ ] New look for the main window and Settings, a Stop button, and typing ahead while DeskGenie works
 - [ ] Smarter memory: remember facts you mention only once, and change single facts instead of rewriting the whole list
 - [ ] Multiple subagents (see the [plan](docs/MULTI_AGENT_PLAN.md))
 

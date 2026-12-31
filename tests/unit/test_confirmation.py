@@ -19,12 +19,12 @@ def _ask_in_thread(asker, question="Delete?"):
     return thread, answers
 
 
-def _wait_for_question(asker, other_than=None):
+def _wait_for_question(shown, other_than=None):
     deadline = time.time() + 5
     while time.time() < deadline:
-        pending = asker.pending
-        if pending and pending["id"] != other_than:
-            return pending
+        question = shown[-1] if shown else None
+        if question and question["id"] != other_than:
+            return question
         time.sleep(0.005)
     raise AssertionError("no question appeared")
 
@@ -32,26 +32,28 @@ def _wait_for_question(asker, other_than=None):
 class TestChatAsker:
     @pytest.mark.parametrize("approved", [True, False])
     def test_waits_for_the_answer(self, approved):
-        asker = ChatAsker()
+        shown = []
+        asker = ChatAsker(shown.append)
         thread, answers = _ask_in_thread(asker)
-        question = _wait_for_question(asker)
+        question = _wait_for_question(shown)
         assert question["question"] == "Delete?" and answers == []
         assert asker.answer(question["id"], approved)
         thread.join(5)
-        assert answers == [approved] and asker.pending is None
+        assert answers == [approved] and shown == [question, None]
 
     def test_no_answer_in_time_means_no(self):
         with patch.object(config, "CONFIRMATION_TIMEOUT", 0.01):
-            assert ChatAsker()("Delete?") is False
+            assert ChatAsker(MagicMock())("Delete?") is False
 
     def test_a_late_click_cannot_approve_the_next_question(self):
-        asker = ChatAsker()
+        shown = []
+        asker = ChatAsker(shown.append)
         first, _ = _ask_in_thread(asker)
-        old = _wait_for_question(asker)
+        old = _wait_for_question(shown)
         asker.answer(old["id"], True)
         first.join(5)
         second, answers = _ask_in_thread(asker, "Delete more?")
-        new = _wait_for_question(asker, other_than=old["id"])
+        new = _wait_for_question(shown, other_than=old["id"])
         assert asker.answer(old["id"], True) is False
         assert answers == []
         asker.answer(new["id"], False)
@@ -59,9 +61,10 @@ class TestChatAsker:
         assert answers == [False]
 
     def test_closing_answers_no_now_and_later(self):
-        asker = ChatAsker()
+        shown = []
+        asker = ChatAsker(shown.append)
         thread, answers = _ask_in_thread(asker)
-        _wait_for_question(asker)
+        _wait_for_question(shown)
         asker.close()
         thread.join(5)
         assert answers == [False]

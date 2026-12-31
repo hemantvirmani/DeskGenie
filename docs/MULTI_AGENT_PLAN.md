@@ -225,7 +225,7 @@ If only one sub-agent ran, pass its result directly to synthesize (or skip synth
   the sub-agent will either fail or hallucinate. Mitigate with tight system prompts and
   a fallback to single-agent mode.
 - **Streaming logs** — two agents running in parallel will interleave their log output.
-  The `LogStreamer` SSE mechanism needs to handle concurrent writers (prefix logs with agent name).
+  The `LogStreamer` needs to handle concurrent writers (prefix logs with agent name).
 - **Memory context** — both sub-agents currently receive the full episodic/semantic context.
   Consider whether each sub-agent needs the full context or a filtered view.
 - **Cost** — three LLM calls (decompose, web agent loop, local agent loop, synthesize)

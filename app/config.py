@@ -13,7 +13,6 @@ need to touch: timeouts, retry logic, search limits, etc.
 # =============================================================================
 
 SINGLE_INSTANCE_PORT = 41954   # Held while the desktop app runs, so that a second copy does not start
-DESKTOP_APP_PORT = 41955       # Preferred port for the desktop app (uncommon to avoid conflicts)
 
 # =============================================================================
 # Internal Engine Constants

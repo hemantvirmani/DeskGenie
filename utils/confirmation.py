@@ -92,10 +92,16 @@ def ask_in_console(question: str) -> bool:
 
 
 class ChatAsker:
-    """Asks in the chat window. The window reads ``pending`` and sends the answer to ``answer``."""
+    """Asks in the chat window, which sends the answer to ``answer``."""
 
-    def __init__(self) -> None:
-        self.pending: Optional[Dict[str, str]] = None
+    def __init__(self, show: Callable[[Optional[Dict[str, str]]], None]) -> None:
+        """Create an asker.
+
+        Args:
+            show: Shows a question with its ``id`` and ``question``, or removes it when it gets None.
+        """
+        self._show = show
+        self._pending_id: Optional[str] = None
         self._one_at_a_time = threading.Lock()  # tools can run in parallel
         self._answered = threading.Event()
         self._approved = False
@@ -106,10 +112,12 @@ class ChatAsker:
         with self._one_at_a_time:
             self._approved = False
             self._answered.clear()
-            self.pending = {"id": str(uuid.uuid4()), "question": question}
+            self._pending_id = str(uuid.uuid4())
+            self._show({"id": self._pending_id, "question": question})
             if not self._closed:
                 self._answered.wait(config.CONFIRMATION_TIMEOUT)
-            self.pending = None
+            self._pending_id = None
+            self._show(None)
             return self._approved
 
     def answer(self, question_id: str, approved: bool) -> bool:
@@ -122,8 +130,7 @@ class ChatAsker:
         Returns:
             False if that question is no longer open.
         """
-        pending = self.pending
-        if not pending or pending["id"] != question_id:
+        if question_id != self._pending_id:
             return False
         self._approved = approved
         self._answered.set()

@@ -109,7 +109,7 @@ class TestShowing:
         reminders.show_due_reminders()
         assert len(shown) == 15 and len(list_unread_chats()) == 15
 
-    def test_app_shows_them_and_survives_a_damaged_file(self, shown, api_client, tmp_dir):
+    def test_app_shows_them_and_survives_a_damaged_file(self, shown, api, tmp_dir):
         import time
         with patch.object(config, "DUE_CHECK_SECONDS", 0.05):
             (tmp_dir / "reminders.json").write_text("not json")

@@ -1,14 +1,11 @@
-"""Unit tests for utils/log_streamer.py — no I/O, no SSE."""
+"""Unit tests for utils/log_streamer.py — no I/O."""
 
-import time
 import pytest
 from unittest.mock import MagicMock, patch
 from utils.log_streamer import (
-    LogEntry,
     LogLevel,
     LogStreamer,
     ConsoleLogger,
-    create_logger,
     log_tool_call,
     set_global_logger,
     get_global_logger,
@@ -16,155 +13,26 @@ from utils.log_streamer import (
 
 
 @pytest.fixture(autouse=True)
-def clean_streamer_registry():
-    """Clear the global streamer registry and global logger before each test."""
+def clean_global_logger():
+    """Clear the global logger before each test."""
     import utils.log_streamer as ls
-    LogStreamer._streamers.clear()
     ls._global_logger = None
     yield
-    LogStreamer._streamers.clear()
     ls._global_logger = None
 
 
 # ---------------------------------------------------------------------------
-# LogEntry
+# LogStreamer
 # ---------------------------------------------------------------------------
 
-class TestLogEntry:
-    def test_to_dict_contains_all_keys(self):
-        entry = LogEntry(timestamp=1.0, level=LogLevel.INFO, message="hello")
-        d = entry.to_dict()
-        assert set(d.keys()) == {"timestamp", "level", "message", "metadata"}
-
-    def test_to_dict_level_is_string_value(self):
-        entry = LogEntry(timestamp=1.0, level=LogLevel.ERROR, message="oops")
-        assert entry.to_dict()["level"] == "error"
-
-    def test_to_dict_metadata_preserved(self):
-        entry = LogEntry(timestamp=1.0, level=LogLevel.TOOL, message="t", metadata={"k": "v"})
-        assert entry.to_dict()["metadata"] == {"k": "v"}
-
-    def test_to_dict_empty_metadata_by_default(self):
-        entry = LogEntry(timestamp=1.0, level=LogLevel.INFO, message="x")
-        assert entry.to_dict()["metadata"] == {}
-
-
-# ---------------------------------------------------------------------------
-# LogStreamer — registration
-# ---------------------------------------------------------------------------
-
-class TestLogStreamerRegistry:
-    def test_init_registers_in_streamers(self):
-        s = LogStreamer("task-reg")
-        assert LogStreamer.get("task-reg") is s
-
-    def test_get_returns_none_for_unknown(self):
-        assert LogStreamer.get("no-such-task") is None
-
-    def test_create_or_get_returns_existing(self):
-        s1 = LogStreamer("task-cog")
-        s2 = LogStreamer.create_or_get("task-cog")
-        assert s1 is s2
-
-    def test_create_or_get_creates_when_missing(self):
-        s = LogStreamer.create_or_get("task-new")
-        assert s is not None
-        assert LogStreamer.get("task-new") is s
-
-    def test_close_removes_from_registry(self):
-        s = LogStreamer("task-close")
-        s.close()
-        assert LogStreamer.get("task-close") is None
-
-    def test_close_sets_closed_flag(self):
-        s = LogStreamer("task-flag")
-        s.close()
-        assert s._closed is True
-
-
-# ---------------------------------------------------------------------------
-# LogStreamer — log() and get_logs()
-# ---------------------------------------------------------------------------
-
-class TestLogStreamerLogs:
-    def test_log_appends_entry(self):
-        s = LogStreamer("task-l1", console_output=False)
-        s.log("hello")
-        logs = s.get_logs()
-        assert len(logs) == 1
-        assert logs[0]["message"] == "hello"
-
-    def test_log_default_level_is_info(self):
-        s = LogStreamer("task-l2", console_output=False)
-        s.log("hi")
-        assert s.get_logs()[0]["level"] == "info"
-
-    def test_log_with_explicit_level(self):
-        s = LogStreamer("task-l3", console_output=False)
-        s.log("boom", LogLevel.ERROR)
-        assert s.get_logs()[0]["level"] == "error"
-
-    def test_log_metadata_as_kwargs(self):
-        s = LogStreamer("task-l4", console_output=False)
-        s.log("msg", LogLevel.INFO, key="val")
-        assert s.get_logs()[0]["metadata"] == {"key": "val"}
-
-    def test_log_after_close_is_ignored(self):
-        s = LogStreamer("task-l5", console_output=False)
-        s.close()
-        s.log("should not appear")
-        # streamer is unregistered; access _logs directly
-        assert len(s._logs) == 0
-
-    def test_get_logs_since_filters_old(self):
-        s = LogStreamer("task-l6", console_output=False)
-        timestamps = iter([1000.0, 2000.0])
-        with patch("utils.log_streamer.time.time", side_effect=timestamps):
-            s.log("old")
-            s.log("new")
-        logs = s.get_logs(since=1500.0)
-        assert len(logs) == 1
-        assert logs[0]["message"] == "new"
-
-    def test_get_logs_since_zero_returns_all(self):
-        s = LogStreamer("task-l7", console_output=False)
-        s.log("a")
-        s.log("b")
-        assert len(s.get_logs(since=0)) == 2
-
-    def test_max_logs_respected(self):
-        s = LogStreamer("task-l8", max_logs=3, console_output=False)
-        for i in range(5):
-            s.log(f"msg{i}")
-        assert len(s.get_logs()) == 3
-
-    @pytest.mark.asyncio
-    async def test_subscriber_receives_log_entry(self):
-        s = LogStreamer("task-sub", console_output=False)
-        queue = await s.subscribe()
-        s.log("hello subscriber")
-        entry = queue.get_nowait()
-        assert entry.message == "hello subscriber"
-
-    @pytest.mark.asyncio
-    async def test_unsubscribe_removes_queue(self):
-        s = LogStreamer("task-unsub", console_output=False)
-        queue = await s.subscribe()
-        s.unsubscribe(queue)
-        s.log("not delivered")
-        assert queue.empty()
-
-    @pytest.mark.asyncio
-    async def test_close_notifies_subscribers_with_none(self):
-        s = LogStreamer("task-close-sub", console_output=False)
-        queue = await s.subscribe()
-        s.close()
-        assert queue.get_nowait() is None
-
-    def test_console_output_prints_level_prefix(self, capsys):
-        s = LogStreamer("task-console", console_output=True)
-        s.warning("careful")
-        assert "[WARNING] careful" in capsys.readouterr().out
+class TestLogStreamer:
+    def test_passes_entries_on_without_printing(self, capsys):
+        entries = []
+        streamer = LogStreamer(entries.append)
+        streamer.log("hello", detail="not needed")
+        streamer.log("boom", LogLevel.ERROR)
+        assert entries == [{"level": "info", "message": "hello"}, {"level": "error", "message": "boom"}]
+        assert capsys.readouterr().out == ""
 
 
 # ---------------------------------------------------------------------------
@@ -173,13 +41,14 @@ class TestLogStreamerLogs:
 
 class TestLogStreamerShortcuts:
     def setup_method(self):
-        self.s = LogStreamer("task-sc", console_output=False)
+        self.logs = []
+        self.s = LogStreamer(self.logs.append)
 
     def _last_level(self):
-        return self.s.get_logs()[-1]["level"]
+        return self.logs[-1]["level"]
 
     def _last_msg(self):
-        return self.s.get_logs()[-1]["message"]
+        return self.logs[-1]["message"]
 
     def test_info(self):
         self.s.info("x")
@@ -232,18 +101,6 @@ class TestLogStreamerShortcuts:
 # ---------------------------------------------------------------------------
 
 class TestConsoleLogger:
-    def test_get_logs_returns_empty_list(self):
-        c = ConsoleLogger("cli")
-        assert c.get_logs() == []
-
-    def test_get_logs_since_returns_empty(self):
-        c = ConsoleLogger("cli")
-        assert c.get_logs(since=9999) == []
-
-    def test_close_is_noop(self):
-        c = ConsoleLogger("cli")
-        c.close()  # should not raise
-
     def test_log_prints(self, capsys):
         c = ConsoleLogger("cli")
         c.log("hello world", LogLevel.INFO)
@@ -283,29 +140,6 @@ class TestConsoleLogger:
 
 
 # ---------------------------------------------------------------------------
-# create_logger factory
-# ---------------------------------------------------------------------------
-
-class TestCreateLogger:
-    def test_streaming_true_returns_log_streamer(self):
-        logger = create_logger("task-fac1", streaming=True)
-        assert isinstance(logger, LogStreamer)
-
-    def test_streaming_false_returns_console_logger(self):
-        logger = create_logger("task-fac2", streaming=False)
-        assert isinstance(logger, ConsoleLogger)
-
-    def test_streaming_default_no_console_output(self):
-        logger = create_logger("task-fac3")
-        assert isinstance(logger, LogStreamer)
-        assert logger.console_output is False
-
-    def test_console_output_override(self):
-        logger = create_logger("task-fac4", streaming=True, console_output=True)
-        assert logger.console_output is True
-
-
-# ---------------------------------------------------------------------------
 # set_global_logger / get_global_logger
 # ---------------------------------------------------------------------------
 
@@ -320,7 +154,7 @@ class TestGlobalLogger:
         assert get_global_logger() is c
 
     def test_set_global_logger_accepts_streamer(self):
-        s = LogStreamer("global-streamer", console_output=False)
+        s = LogStreamer(MagicMock())
         set_global_logger(s)
         assert get_global_logger() is s
 

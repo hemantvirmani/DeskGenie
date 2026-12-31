@@ -198,10 +198,6 @@ class ScheduleStrings:
 class APIStrings:
     """Strings for API operations."""
 
-    # API Identity
-    API_TITLE = "DeskGenie API"
-    SERVICE_NAME = "DeskGenie"
-
     # Scheduled tasks
     SCHEDULED_CHAT_NAME = "{time} - {task}"
 
@@ -211,7 +207,6 @@ class APIStrings:
     # Chat
     CHAT_COMPLETED_WITH_TIME = "Chat completed in {minutes}m {seconds}s"
     CHAT_FAILED = "Chat task failed: {error}"
-    TASK_NOT_FOUND = "Task not found"
     QUESTION_CLOSED = "This question is no longer open"
 
     # Settings

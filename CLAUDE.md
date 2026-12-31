@@ -10,9 +10,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Activate virtual environment (Windows)
 .venv\Scripts\activate
 
-# Run backend / web server (no window)
-python deskgenie.py --server
-
 # Run a single query (CLI)
 python deskgenie.py --query "your query here"
 
@@ -25,7 +22,7 @@ python -m compileall . -q
 ```bash
 cd frontend
 npm install       # install deps
-npm run dev       # dev server (port 5173, proxies API to port 8000)
+npm run dev       # dev server (port 5173), shown in the app window with DESKGENIE_PAGE, see below
 npm run build     # production build → frontend/dist
 ```
 
@@ -40,6 +37,9 @@ python deskgenie.py --query "your query here"
 
 # Enable DevTools (Edge inspector alongside the window)
 DESKGENIE_DEBUG=1 python deskgenie.py
+
+# Show the page of `npm run dev` in the window, to see frontend changes at once
+DESKGENIE_PAGE=http://localhost:5173 python deskgenie.py
 ```
 
 ### Production Build (exe)
@@ -49,10 +49,6 @@ DESKGENIE_DEBUG=1 python deskgenie.py
 python windows/build.py
 ```
 
-### Production (web server only)
-
-Build frontend first (`npm run build`), then `python deskgenie.py --server` serves both API and static files on port 8000.
-
 ## Architecture
 
 DeskGenie is a desktop AI assistant. The user sends natural language commands via a React UI or CLI. A LangGraph agent, using DeepSeek through OpenRouter by default, processes the request using 25+ tools (file ops, PDF, images, media, web search, HTTP requests, Python execution), streaming logs back to the UI in real time.
@@ -60,7 +56,7 @@ DeskGenie is a desktop AI assistant. The user sends natural language commands vi
 ```
 React UI / CLI
     ↓
-FastAPI (app/genie_api.py)  ←→  SSE log streaming
+GenieApi (app/genie_api.py)  ←  called directly by the page through pywebview, no web server
     ↓
 DeskGenieAgent (agents/agents.py)
     ↓
@@ -71,14 +67,14 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 
 ### Key flows
 
-- **Async chat**: POST `/api/chat` → returns `task_id` → frontend polls `/api/task/{id}` for result, streams logs via SSE at `/api/task/{id}/logs/stream`.
+- **Chat**: the page calls `api.send_message()` (`frontend/src/api.js`), which returns the answer. pywebview runs each call in its own thread. Meanwhile, Python sends logs and yes/no questions to `window.onDeskGenieEvent`.
 - **Agent loop**: LangGraphAgent builds a LangGraph state machine. State tracks `question`, `messages`, `answer`, `step_count`, `file_name`. Max 25 steps per iteration, recursion limit 100.
 
 ### Important files
 
 | File | Purpose |
 |------|---------|
-| `app/genie_api.py` | All REST endpoints, task store, SSE streaming |
+| `app/genie_api.py` | `GenieApi`: every function the page can call, and the background work |
 | `app/config.py` | Internal engine constants (timeouts, retry, limits, ports) |
 | `agents/langgraphagent.py` | Core LangGraph agent |
 | `agents/llm_factory.py` | Builds every LLM client from `config.json` (`build_chat_model`) |
@@ -91,7 +87,6 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 | `frontend/src/uiStrings.js` | All frontend-facing strings (no hardcoding) |
 | `resources/system_prompt.py` | Agent system prompt |
 | `deskgenie.py` | Desktop app entry point (GUI + CLI modes) |
-| `windows/server.py` | Port management and uvicorn server thread |
 | `windows/single_instance.py` | Sentinel socket for single-instance enforcement |
 | `windows/tray.py` | System tray icon (pystray) |
 | `windows/icon.py` | Runtime icon generation (Pillow, no external file) |

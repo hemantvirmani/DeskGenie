@@ -123,19 +123,20 @@ We welcome pull requests! Here's how to contribute:
 
    Optional: to trace the agent's steps, see [Tracing](docs/CONFIGURATION.md#tracing).
 
-6. **Run the development servers**:
+6. **Run the app**, with a frontend that shows your changes at once:
 
-   **Terminal 1 - Backend**:
-
-   ```bash
-   python deskgenie.py --server
-   ```
-
-   **Terminal 2 - Frontend**:
+   **Terminal 1 - Frontend**:
 
    ```bash
    cd frontend
    npm run dev
+   ```
+
+   **Terminal 2 - App** (in PowerShell, set the variable with `$env:DESKGENIE_PAGE = "http://localhost:5173"`):
+
+   ```bash
+   export DESKGENIE_PAGE=http://localhost:5173
+   python deskgenie.py
    ```
 
 ## Coding Standards

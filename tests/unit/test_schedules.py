@@ -87,24 +87,18 @@ class TestRunning:
         assert run.call_count == 2 and "no network" in capsys.readouterr().out
         assert all(s["next"] > datetime.now().isoformat() for s in schedules.list_schedules())
 
-    def test_switched_off_and_deleted_in_settings(self, runs, tmp_dir, api_client):
+    def test_switched_off_and_deleted_in_settings(self, runs, api):
         kept, off, gone = [schedules.add_schedule("weekly report", time, [])["id"] for time in ("08:00", "09:00", "10:00")]
-
-        def change(changes):
-            return api_client.post("/api/settings/schedules", json=changes).status_code
-
-        assert change({off: "off", gone: "deleted", "unknown": "deleted"}) == 200
-        assert [(s["id"], bool(s["next"])) for s in api_client.get("/api/settings").json()["schedules"]] \
-            == [(kept, True), (off, False)]
+        api.change_schedules({off: "off", gone: "deleted", "unknown": "deleted"})
+        assert [(s["id"], bool(s["next"])) for s in api.get_settings()["schedules"]] == [(kept, True), (off, False)]
         assert "every day at 09:00, switched off" in list_schedules.invoke({})
         schedules.run_due_schedules()
         assert runs == []
         # Switched on again, it waits for its next time instead of catching up
-        assert change({off: "on"}) == 200
+        api.change_schedules({off: "on"})
         assert all(s["next"] > datetime.now().isoformat() for s in schedules.list_schedules())
-        assert change({off: "maybe"}) == 422
 
-    def test_the_app_runs_them(self, runs, tmp_dir, api_client):
+    def test_the_app_runs_them(self, runs, tmp_dir, api):
         import time
         with patch.object(config, "DUE_CHECK_SECONDS", 0.05):
             schedules.add_schedule("weekly report", "08:00", [])

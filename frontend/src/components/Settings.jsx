@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import Accounts from './Accounts'
 import Schedules from './Schedules'
+import { api } from '../api'
 import { UIStrings } from '../uiStrings'
 
 const INPUT = 'w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500'
@@ -9,25 +10,6 @@ const HELP = 'text-xs text-slate-400'
 const TITLE = 'font-medium text-slate-200'
 const BUTTON = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-50 whitespace-nowrap'
 const SECTION_STYLES = { input: INPUT, help: HELP, title: TITLE, button: BUTTON }
-
-// Returns the answer, or throws an error with a message for the user
-const callSettings = async (path = '', body) => {
-  let response
-  try {
-    response = await fetch(`/api/settings${path}`, body && {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    })
-  } catch {
-    throw new Error(UIStrings.SETTINGS_UNREACHABLE)
-  }
-  const answer = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    throw new Error(typeof answer.detail === 'string' ? answer.detail : response.statusText)
-  }
-  return answer
-}
 
 function Settings({ onClose }) {
   const dialogRef = useRef(null)
@@ -37,7 +19,7 @@ function Settings({ onClose }) {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    callSettings().then(
+    api.get_settings().then(
       settings => {
         setSaved(settings)
         setForm({ ...settings, openrouterKey: '', googleClient: { clientId: '', clientSecret: '' }, scheduleChanges: {} })
@@ -63,7 +45,7 @@ function Settings({ onClose }) {
   const openFile = async () => {
     setError('')
     try {
-      await callSettings('/open-file', {})
+      await api.open_config_file()
     } catch (err) {
       setError(err.message)
     }
@@ -86,8 +68,8 @@ function Settings({ onClose }) {
     setSaving(true)
     setError('')
     try {
-      if (Object.keys(changes).length) await callSettings('', changes)
-      if (Object.keys(form.scheduleChanges).length) await callSettings('/schedules', form.scheduleChanges)
+      if (Object.keys(changes).length) await api.save_settings(changes)
+      if (Object.keys(form.scheduleChanges).length) await api.change_schedules(form.scheduleChanges)
       onClose()
     } catch (err) {
       setError(err.message)
@@ -156,7 +138,6 @@ function Settings({ onClose }) {
               initial={saved}
               client={form.googleClient}
               onClientChange={(googleClient) => change({ googleClient })}
-              callSettings={callSettings}
               onError={setError}
               styles={SECTION_STYLES}
             />

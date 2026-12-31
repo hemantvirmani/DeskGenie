@@ -84,7 +84,7 @@ User sends message in chat topic "PDF experiments"
                │
                ▼
       ┌─────────────────┐
-      │  genie_api.py   │  receives: message + chat_id + file_name
+      │  genie_api.py   │  receives: message + chat_id
       └────────┬────────┘
                │
                ▼
@@ -375,9 +375,9 @@ user opens the UI and sees the full history of past runs in the sidebar.
 
 ### What needs to change
 
-`run_agent_task` in `app/genie_api.py` has no concept of saving results — saving
-is done by the frontend after polling. Headless runs have no frontend, so
-`run_agent_task` needs a `save_result: bool = False` flag path that calls
+`_run_agent` in `app/genie_api.py` has no concept of saving results — saving
+is done by the frontend after the answer. Headless runs have no frontend, so
+`_run_agent` needs a `save_result: bool = False` flag path that calls
 `save_chat()` directly after the agent returns.
 
 `_extract_chat_history` already accepts a `chat_id` — a scheduled task passes
