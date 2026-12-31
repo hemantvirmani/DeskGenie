@@ -70,6 +70,15 @@ export const UIStrings = {
   GOOGLE_CLIENT_SECRET: "Client secret",
   GOOGLE_CONNECT: "Connect",
 
+  // Schedules.jsx strings
+  SCHEDULES_TITLE: "Scheduled skills",
+  SCHEDULES_HELP: "To add one, ask in the chat, such as \"Run my morning briefing every weekday at 8\".",
+  SCHEDULE_WHEN: "{days} at {time}",
+  SCHEDULE_NEXT: ", next on {day}",
+  SCHEDULE_EVERY_DAY: "Every day",
+  SCHEDULE_DAYS: { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" },
+  SCHEDULE_DELETE: "Delete the schedule",
+
   // ChatGroupList.jsx strings
   NEW_CHAT_BUTTON: "New Chat",
   RENAME_CHAT: "Rename",

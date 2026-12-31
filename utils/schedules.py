@@ -16,7 +16,8 @@ from utils.scheduler.scheduler import keep_checking
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
-Schedule = Dict[str, Any]  # {"id", "skill", "time" ("HH:MM", local), "days" (empty for every day), "next" (ISO)}
+Schedule = Dict[str, Any]  # {"id", "skill", "time" ("HH:MM", local), "days" (empty for every day),
+                           #  "next" (ISO, or None while it is switched off)}
 
 _lock = threading.Lock()
 
@@ -47,11 +48,11 @@ def list_schedules() -> List[Schedule]:
     """List the schedules.
 
     Returns:
-        Schedules, the one that runs next first.
+        Schedules, the one that runs next first and those that are switched off last.
     """
     if not _path().exists():
         return []
-    return sorted(json.loads(_path().read_text(encoding="utf-8")), key=lambda s: s["next"])
+    return sorted(json.loads(_path().read_text(encoding="utf-8")), key=lambda s: s["next"] or "off")
 
 
 def add_schedule(skill: str, time: str, days: List[str]) -> Schedule:
@@ -93,6 +94,23 @@ def cancel_schedule(schedule_id: str) -> bool:
         return True
 
 
+def change_schedules(changes: Dict[str, str]) -> None:
+    """Switch schedules on or off, or delete them.
+
+    Args:
+        changes: "on", "off" or "deleted" by schedule ID. IDs that are gone by now are ignored.
+    """
+    with _lock:
+        kept = [s for s in list_schedules() if changes.get(s["id"]) != "deleted"]
+        for schedule in kept:
+            change = changes.get(schedule["id"])
+            if change == "off":
+                schedule["next"] = None
+            elif change == "on" and not schedule["next"]:
+                schedule["next"] = _next_run(schedule["time"], schedule["days"], datetime.now()).isoformat()
+        save_json(_path(), kept)
+
+
 def _run_skill(skill: str) -> None:
     """Ask the agent to run a skill, save its answer as a new chat and notify the user."""
     from agents.agents import DeskGenieAgent  # imported late, because the agent's tools import this file
@@ -114,7 +132,7 @@ def run_due_schedules() -> None:
     now = datetime.now()
     with _lock:
         schedules = list_schedules()
-        due = [s for s in schedules if s["next"] <= now.isoformat()]
+        due = [s for s in schedules if s["next"] and s["next"] <= now.isoformat()]
         if not due:
             return
         # Saved before running, so that a skill that crashes the app does not run again at every start

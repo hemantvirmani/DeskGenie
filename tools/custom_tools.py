@@ -785,7 +785,8 @@ def list_schedules() -> str:
         str: One schedule per line, the next one first.
     """
     lines = [SS.LINE.format(id=s["id"], skill=s["skill"], time=s["time"], days=", ".join(s["days"]) or SS.EVERY_DAY,
-                            next=reminders.format_time(datetime.datetime.fromisoformat(s["next"])))
+                            next=SS.NEXT.format(time=reminders.format_time(datetime.datetime.fromisoformat(s["next"])))
+                            if s["next"] else SS.OFF)
              for s in schedules.list_schedules()]
     return "\n".join(lines) or TR.SCHEDULE_NONE
 

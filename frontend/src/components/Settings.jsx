@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import Accounts from './Accounts'
+import Schedules from './Schedules'
 import { UIStrings } from '../uiStrings'
 
 const INPUT = 'w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500'
 const HELP = 'text-xs text-slate-400'
 const TITLE = 'font-medium text-slate-200'
 const BUTTON = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-50 whitespace-nowrap'
-const ACCOUNT_STYLES = { input: INPUT, help: HELP, title: TITLE, button: BUTTON }
+const SECTION_STYLES = { input: INPUT, help: HELP, title: TITLE, button: BUTTON }
 
 // Returns the answer, or throws an error with a message for the user
 const callSettings = async (path = '', body) => {
@@ -39,7 +40,7 @@ function Settings({ onClose }) {
     callSettings().then(
       settings => {
         setSaved(settings)
-        setForm({ ...settings, openrouterKey: '', googleClient: { clientId: '', clientSecret: '' } })
+        setForm({ ...settings, openrouterKey: '', googleClient: { clientId: '', clientSecret: '' }, scheduleChanges: {} })
       },
       err => setError(err.message)
     )
@@ -86,6 +87,7 @@ function Settings({ onClose }) {
     setError('')
     try {
       if (Object.keys(changes).length) await callSettings('', changes)
+      if (Object.keys(form.scheduleChanges).length) await callSettings('/schedules', form.scheduleChanges)
       onClose()
     } catch (err) {
       setError(err.message)
@@ -156,7 +158,14 @@ function Settings({ onClose }) {
               onClientChange={(googleClient) => change({ googleClient })}
               callSettings={callSettings}
               onError={setError}
-              styles={ACCOUNT_STYLES}
+              styles={SECTION_STYLES}
+            />
+
+            <Schedules
+              schedules={form.schedules}
+              changes={form.scheduleChanges}
+              onChange={(scheduleChanges) => change({ scheduleChanges })}
+              styles={SECTION_STYLES}
             />
 
             <section className="space-y-2">

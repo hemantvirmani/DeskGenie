@@ -37,8 +37,9 @@ def config_file(tmp_config_dir):
 
 
 @pytest.fixture(autouse=True)
-def own_sign_ins(tmp_path):
-    with patch("utils.mcp_oauth.get_sign_ins_dir", return_value=tmp_path / "mcp"):
+def own_sign_ins_and_schedules(tmp_path):
+    with patch("utils.mcp_oauth.get_sign_ins_dir", return_value=tmp_path / "mcp"), \
+         patch("utils.schedules.get_data_dir", return_value=tmp_path):
         yield
 
 

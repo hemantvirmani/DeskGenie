@@ -38,7 +38,7 @@
 
 ### ⚙️ Settings
 
-Click the **gear** at the top right to change your key, the models, your Google sign-in, folder names, where new files are saved, and memory. Changes apply to your next message.
+Click the **gear** at the top right to change your key, the models, your Google sign-in, scheduled skills, folder names, where new files are saved, and memory. Changes apply to your next message.
 
 > 💡 **Tip:** Your settings are saved in `%LOCALAPPDATA%\DeskGenie\config.json`. **Open config.json** in Settings opens it for everything else, which the [configuration guide](CONFIGURATION.md) explains. A `config.json` next to `DeskGenie.exe` is used only if that one does not exist.
 
@@ -162,6 +162,7 @@ A **skill** is a set of steps you save under a name, then run whenever you want.
 - Each skill is a plain text file in `%LOCALAPPDATA%\DeskGenie\skills`, so you can also edit it yourself.
 - DeskGenie asks before it replaces or deletes a skill.
 - Each **scheduled run** appears as a new chat with a blue dot, and a notification tells you when it is ready. The 10 newest unopened results of each skill are kept, and opened ones stay until you delete them.
+- Click the gear to see your **scheduled skills**, switch them off for a while or delete them.
 - DeskGenie must be running for that; in the tray is enough. If it was closed, the skill runs **once** when you start it.
 - A scheduled run can read your email and calendar, but **cannot do anything that needs your yes**, such as sending an email.
 

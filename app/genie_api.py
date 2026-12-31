@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
-from typing import Optional
+from typing import Literal, Optional
 import uuid
 import os
 
@@ -33,7 +33,7 @@ from utils.settings import (
 from utils.user_config import get_memory_config
 from utils.memory import MemoryManager
 from utils.reminders import watch_reminders
-from utils.schedules import watch_schedules
+from utils.schedules import change_schedules, watch_schedules
 from utils.scheduler import get_scheduler, load_jobs
 from resources.ui_strings import APIStrings as S
 from resources.log_strings import APIMessages as API
@@ -463,6 +463,13 @@ async def sign_out(key: str):
     except SettingsError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"success": True}
+
+@app.post("/api/settings/schedules")
+def change_skill_schedules(changes: dict[str, Literal["on", "off", "deleted"]]):
+    """Switch scheduled skills on or off, or delete their schedules."""
+    change_schedules(changes)
+    return {}
+
 
 @app.post("/api/settings/open-file")
 def open_settings_file():

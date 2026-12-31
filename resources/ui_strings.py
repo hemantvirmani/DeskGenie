@@ -190,7 +190,9 @@ class ScheduleStrings:
     REQUEST = "Run my skill '{skill}'."
     READY = "Your result is ready. Click to open DeskGenie."
     EVERY_DAY = "every day"
-    LINE = "{id}: {skill}, {days} at {time}, next on {next}"
+    LINE = "{id}: {skill}, {days} at {time}, {next}"
+    NEXT = "next on {time}"
+    OFF = "switched off in Settings"
 
 
 class APIStrings:

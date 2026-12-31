@@ -17,6 +17,7 @@ from resources.ui_strings import APIStrings as S
 from utils import mcp_oauth
 from utils.data_dir import resolve_path_alias
 from utils.launcher import open_path
+from utils.schedules import list_schedules
 from utils.user_config import (
     DEFAULT_CONFIG, get_config_file, get_inference_config, get_mcp_server_name, get_mcp_servers, get_memory_config,
     get_preference, list_folder_aliases,
@@ -42,8 +43,8 @@ def get_settings() -> Dict[str, Any]:
 
     Returns:
         ``configFile``, ``keyStatus`` ("saved", "environment" or "missing"), ``llms``, ``roles``,
-        ``folders``, ``defaultOutputDir``, ``memoryEnabled``, ``accounts`` (the MCP servers that need a
-        sign-in) and ``google`` (whether there is a client, and the address to register for it).
+        ``folders``, ``defaultOutputDir``, ``memoryEnabled``, ``schedules``, ``accounts`` (the MCP servers that
+        need a sign-in) and ``google`` (whether there is a client, and the address to register for it).
 
     Raises:
         SettingsError: If config.json cannot be read.
@@ -63,6 +64,7 @@ def get_settings() -> Dict[str, Any]:
         "folders": [{"name": name, "path": path} for name, path in list_folder_aliases().items()],
         "defaultOutputDir": get_preference("default_output_dir"),
         "memoryEnabled": get_memory_config()["enabled"],
+        "schedules": list_schedules(),
         "accounts": asyncio.run(_list_accounts()),
         "google": {
             "clientSaved": any(_is_google(cfg) for cfg in _get_accounts().values()),
