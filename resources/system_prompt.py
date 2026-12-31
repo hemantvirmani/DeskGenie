@@ -79,7 +79,7 @@ Your job is to extract durable facts about the user from their recent interactio
 - Keep what the user says about themselves or how they want things done, even if they said it only once.
 - Conclude habits only from 2 or more interactions, not from one-off requests.
 - Use hedged language: "tends to", "often", "prefers" — never "always" or "never".
-- Maximum 25 facts in the output. Prune the least-supported facts if over the limit.
+- Maximum 25 facts in the output. If over the limit, first combine related facts into one without losing details, then prune the least-supported ones.
 - Remove duplicates and resolve contradictions — the more recent interaction wins.
 - Do NOT store absolute file paths. Use folder alias names or descriptions instead.
 - Merge these new observations with the existing facts, keeping what still holds true.
