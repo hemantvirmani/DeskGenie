@@ -24,7 +24,7 @@ from typing import Any, AsyncGenerator, Dict, List
 import httpx2
 from langchain_core.tools import StructuredTool
 from mcp import Client, StdioServerParameters
-from mcp.client.oauth import OAuthError
+from mcp.client.oauth import OAuthError, OAuthUnavailableError
 from mcp.client.sse import sse_client
 from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
@@ -194,16 +194,25 @@ def _build_tool(server_key: str, cfg: Dict[str, Any], tool: Tool) -> StructuredT
         name=name, description=tool.description or "", args_schema=tool.input_schema, func=run, coroutine=arun)
 
 
+async def _list_tools(server_key: str, cfg: Dict[str, Any]) -> List[Tool]:
+    """Ask a server for all its tools."""
+    tools: List[Tool] = []
+    async with Client(_open_transport(server_key, cfg), client_info=_CLIENT_INFO) as client:
+        page = await client.list_tools()
+        tools.extend(page.tools)
+        while page.next_cursor:
+            page = await client.list_tools(cursor=page.next_cursor)
+            tools.extend(page.tools)
+    return tools
+
+
 async def _load_server_tools(server_key: str, cfg: Dict[str, Any]) -> List[StructuredTool] | None:
     """Get one server's tools, or only those in its ``tools`` list if it has one. None if the server fails."""
     try:
-        tools: List[Tool] = []
-        async with Client(_open_transport(server_key, cfg), client_info=_CLIENT_INFO) as client:
-            page = await client.list_tools()
-            tools.extend(page.tools)
-            while page.next_cursor:
-                page = await client.list_tools(cursor=page.next_cursor)
-                tools.extend(page.tools)
+        try:
+            tools = await _list_tools(server_key, cfg)
+        except OAuthUnavailableError:  # temporary, such as reading the sign-in too slowly while the app starts
+            tools = await _list_tools(server_key, cfg)
     except Exception as e:
         logger.warning(S.MCP_TOOLS_FAILED.format(error=f"{server_key}: {e}"))
         logger.warning(traceback.format_exc())

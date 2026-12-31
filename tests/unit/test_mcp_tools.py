@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 
 import pytest
+from mcp.client.oauth import FileOAuthStore
 
 from resources.error_strings import ToolErrors as TE
 from tools.custom_tools import _read_user_file
@@ -178,6 +179,20 @@ class TestLoading:
                    "gmail": google.config}
         with patch("tools.mcp_tools.get_mcp_servers", return_value=servers):
             assert len(get_mcp_tools_list()) == 2
+
+
+@pytest.mark.parametrize("failures, tools", [(1, 2), (100, 0)])
+def test_sign_in_that_cannot_be_read_is_tried_again_once(google, failures, tools):
+    read, errors = FileOAuthStore.get, [TimeoutError()] * failures
+
+    async def get(*args):
+        if errors:
+            raise errors.pop()
+        return await read(*args)
+
+    with patch.object(FileOAuthStore, "get", get):
+        assert len(get_mcp_tools_list()) == tools
+    assert len(errors) == max(failures - 2, 0)
 
 
 def _wait_until(condition):
