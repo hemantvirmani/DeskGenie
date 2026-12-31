@@ -263,22 +263,6 @@ def _load_config() -> dict:
     return _deep_merge(DEFAULT_CONFIG, raw)
 
 
-def _save_config(config: dict) -> bool:
-    """Persist *config* to the default app-data path.
-
-    Returns:
-        True on success, False otherwise.
-    """
-    config_path = get_config_path()
-    try:
-        config_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(config_path, "w", encoding="utf-8") as fh:
-            json.dump(config, fh, indent=2, ensure_ascii=False)
-        return True
-    except IOError:
-        return False
-
-
 # ---------------------------------------------------------------------------
 # Public read helpers
 # ---------------------------------------------------------------------------
@@ -416,7 +400,7 @@ def get_observability_config() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Folder aliases (read/write)
+# Folder aliases
 # ---------------------------------------------------------------------------
 
 def get_folder_alias(alias: str) -> Optional[str]:
@@ -437,40 +421,6 @@ def get_folder_alias(alias: str) -> Optional[str]:
     return None
 
 
-def set_folder_alias(alias: str, path: str) -> bool:
-    """Set a folder alias.
-
-    Args:
-        alias: The alias name.
-        path: The path to associate with the alias.
-
-    Returns:
-        True if saved successfully.
-    """
-    config = _load_config()
-    config.setdefault("folder_aliases", {})[alias.lower()] = path
-    return _save_config(config)
-
-
-def remove_folder_alias(alias: str) -> bool:
-    """Remove a folder alias.
-
-    Args:
-        alias: The alias name to remove.
-
-    Returns:
-        True if removed and saved, False if alias didn't exist.
-    """
-    config = _load_config()
-    aliases = config.get("folder_aliases", {})
-    alias_lower = alias.lower()
-    key_to_remove = next((k for k in aliases if k.lower() == alias_lower), None)
-    if key_to_remove is None:
-        return False
-    del config["folder_aliases"][key_to_remove]
-    return _save_config(config)
-
-
 def list_folder_aliases() -> dict[str, str]:
     """Get all folder aliases.
 
@@ -482,7 +432,7 @@ def list_folder_aliases() -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Preferences (read/write)
+# Preferences
 # ---------------------------------------------------------------------------
 
 def get_preference(key: str, default: Any = None) -> Any:
@@ -496,21 +446,6 @@ def get_preference(key: str, default: Any = None) -> Any:
         The preference value or default.
     """
     return _load_config().get("preferences", {}).get(key, default)
-
-
-def set_preference(key: str, value: Any) -> bool:
-    """Set a preference value.
-
-    Args:
-        key: The preference key.
-        value: The value to set.
-
-    Returns:
-        True if saved successfully.
-    """
-    config = _load_config()
-    config.setdefault("preferences", {})[key] = value
-    return _save_config(config)
 
 
 def get_memory_config() -> dict:
@@ -540,7 +475,7 @@ def get_scheduler_config() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Full config access / reset
+# Full config access
 # ---------------------------------------------------------------------------
 
 def get_full_config() -> dict:
@@ -550,13 +485,3 @@ def get_full_config() -> dict:
         Complete configuration dictionary.
     """
     return _load_config()
-
-
-def reset_config() -> bool:
-    """Reset configuration to defaults.
-
-    Returns:
-        True if saved successfully.
-    """
-    import copy
-    return _save_config(copy.deepcopy(DEFAULT_CONFIG))
