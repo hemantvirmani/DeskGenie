@@ -103,7 +103,11 @@ async def watch_reminders() -> None:
     """
     while True:
         try:
-            await asyncio.to_thread(show_due_reminders)
+            check = asyncio.get_running_loop().run_in_executor(None, show_due_reminders)
+        except RuntimeError:  # Python starts no more threads, because the app is closing
+            return
+        try:
+            await check
         except Exception as e:  # one bad check must not stop later reminders
             print(SM.REMINDERS_FAILED.format(error=e))
         await asyncio.sleep(config.REMINDER_CHECK_SECONDS)

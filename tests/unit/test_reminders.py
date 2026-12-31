@@ -1,5 +1,6 @@
 """Unit tests for utils/reminders.py, the reminder tools and the tray notifications."""
 
+import asyncio
 import datetime
 import json
 import sys
@@ -117,6 +118,16 @@ class TestShowing:
             while not shown and time.time() < deadline:
                 time.sleep(0.05)
         assert shown == [("Reminder", "Hi")]
+
+    def test_stops_quietly_when_the_app_closes(self, shown, capsys):
+        async def watch_while_closing():
+            closed = ThreadPoolExecutor()
+            closed.shutdown()
+            asyncio.get_running_loop().set_default_executor(closed)
+            await asyncio.wait_for(reminders.watch_reminders(), 5)
+
+        asyncio.run(watch_while_closing())
+        assert capsys.readouterr().out == ""
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows tray icon")
