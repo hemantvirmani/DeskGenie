@@ -165,8 +165,19 @@ DeskGenie/
 
 ## Roadmap
 
-- [ ] Memory — incremental distillation output (partly done): instead of rewriting the full `semantic_memory.md` on every run, patch only the facts that changed so the file accumulates without bloat
+**Next**
+
+- [ ] App window without a local web server (ready for testing in the `pywebview-bridge` branch)
+- [ ] Smarter memory: remember facts you mention only once, and change single facts instead of rewriting the whole list
 - [ ] Multiple subagents (see the [plan](docs/MULTI_AGENT_PLAN.md))
+
+**Low priority**
+
+- [ ] Google Drive
+- [ ] Add other MCP servers on the Settings screen
+- [ ] Advanced section on the Settings screen
+- [ ] Tasks triggered by events, such as a new file in a folder
+- [ ] Protect the built-in scheduled jobs in `config.json`
 
 ---
 
