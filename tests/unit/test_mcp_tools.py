@@ -13,6 +13,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -31,7 +32,9 @@ _ARGS = {"type": "object", "properties": {"to": {"type": "string"}}}
 class _FakeGoogle(BaseHTTPRequestHandler):
     """Lists tools for everyone, needs a token to call them, and wants approval for send_message."""
 
-    def log_message(self, *_args):
+    server: Any  # the fixture adds its own attributes to it
+
+    def log_message(self, format, *args):
         pass
 
     def _reply(self, status, body, headers=()):
@@ -121,7 +124,7 @@ _APPROVAL_FORM = {"type": "object", "required": ["approval_choice"], "properties
 @pytest.fixture
 def google(tmp_path):
     """The fake server, set up in config.json as gmail."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _FakeGoogle)
+    server: Any = ThreadingHTTPServer(("127.0.0.1", 0), _FakeGoogle)
     server.site = f"http://127.0.0.1:{server.server_address[1]}"
     server.tools = ["search_threads", "send_message"]
     server.result = {"content": [{"type": "text", "text": "2 threads"}]}
