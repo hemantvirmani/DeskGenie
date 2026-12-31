@@ -18,25 +18,25 @@ function ConfirmationBox({ confirmation }) {
   }
 
   return (
-    <div>
-      <p className="whitespace-pre-wrap break-all">{confirmation.question}</p>
-      <div className="flex gap-3 mt-3">
+    <div className="p-4 rounded-[14px] border border-line">
+      <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{confirmation.question}</p>
+      <div className="flex gap-2 mt-3.5">
         <button
           onClick={() => sendAnswer(true)}
           disabled={sending}
-          className="px-4 py-2 rounded-lg font-medium bg-red-600 hover:bg-red-500 text-white disabled:opacity-50"
+          className="btn btn-main"
         >
           {UIStrings.CONFIRM_YES}
         </button>
         <button
           onClick={() => sendAnswer(false)}
           disabled={sending}
-          className="px-4 py-2 rounded-lg font-medium bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-50"
+          className="btn btn-line"
         >
           {UIStrings.CONFIRM_NO}
         </button>
       </div>
-      {failed && <p className="mt-2 text-sm text-red-400">{UIStrings.CONFIRM_FAILED}</p>}
+      {failed && <p className="mt-2 text-sm text-warn">{UIStrings.CONFIRM_FAILED}</p>}
     </div>
   )
 }

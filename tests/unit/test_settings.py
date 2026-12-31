@@ -76,6 +76,12 @@ class TestSaveSettings:
         assert _saved(config_file) == {**_MY_CONFIG, "memory": {"enabled": False}}
         assert list(config_file.parent.iterdir()) == [config_file]
 
+    def test_appearance(self, config_file):
+        assert get_settings()["appearance"] == "system"
+        save_settings({"appearance": "dark"})
+        assert get_settings()["appearance"] == "dark"
+        assert _saved(config_file)["preferences"]["appearance"] == "dark"
+
     def test_key_goes_to_every_openrouter_model(self, config_file):
         save_settings({"openrouterKey": " new-key\n"})
         assert [get_model_config(name).get("apiKey") for name in ("deepseek", "gemini-flash", "gemini-pro", "local")] \

@@ -151,9 +151,11 @@ def _run_gui() -> None:
         sys.exit(0)
 
     from app.genie_api import open_api  # slow, so not before the check above
+    from utils.user_config import get_preference
 
     # Set DESKGENIE_PAGE to the address of "npm run dev" to see frontend changes at once
     page = os.environ.get('DESKGENIE_PAGE') or Path(_base_dir, 'frontend', 'dist', 'index.html').as_uri()
+    page += '#' + get_preference('appearance')  # so that the right colors are there from the start
 
     _quit_requested: list[bool] = [False]
 

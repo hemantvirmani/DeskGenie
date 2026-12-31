@@ -5,7 +5,7 @@ import { sendMessage } from '../api'
 import { UIStrings } from '../uiStrings'
 import { LogStrings, formatLog } from '../logStrings'
 
-function ChatWindow({ messages, addMessage, updateLastMessage, addLog, setShowLogsPanel, onNewChat, activeGroupId }) {
+function ChatWindow({ messages, addMessage, updateLastMessage, addLog, onNewChat, activeGroupId }) {
   const [isLoading, setIsLoading] = useState(false)
   const [message, setMessage] = useState('')
   const textareaRef = useRef(null)
@@ -39,8 +39,7 @@ function ChatWindow({ messages, addMessage, updateLastMessage, addLog, setShowLo
     addMessage(userMessage)
     setIsLoading(true)
 
-    // Show logs panel and add initial log
-    if (setShowLogsPanel) setShowLogsPanel(true)
+    // Add initial log
     if (addLog) addLog(LogStrings.LOG_SEPARATOR, 'info')
     const preview = content.slice(0, 50) + (content.length > 50 ? '...' : '')
     if (addLog) addLog(formatLog(LogStrings.CHAT_PREFIX, { preview }), 'question')
@@ -72,34 +71,34 @@ function ChatWindow({ messages, addMessage, updateLastMessage, addLog, setShowLo
   return (
     <div className="flex flex-col h-full">
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.length === 0 ? (
-          <div className="flex items-center justify-center min-h-full">
-            <div className="text-center text-slate-400 max-w-3xl">
-              <p className="text-lg mb-2">{UIStrings.WELCOME_TITLE}</p>
-              <p className="text-sm">{UIStrings.WELCOME_SUBTITLE}</p>
-              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3 mt-6 text-left">
-                {UIStrings.WELCOME_EXAMPLES.map(({ icon, title, request }) => (
+      <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
+        <div className="max-w-[760px] mx-auto px-6 pt-3 pb-8 flex flex-col gap-6">
+          {messages.length === 0 ? (
+            <div className="pt-[7vh]">
+              <h2 className="mb-1.5 text-[28px] leading-tight font-semibold">{UIStrings.WELCOME_TITLE}</h2>
+              <p className="mb-6 text-mute">{UIStrings.WELCOME_SUBTITLE}</p>
+              <div className="grid lg:grid-cols-2 gap-x-8 gap-y-1">
+                {UIStrings.WELCOME_EXAMPLES.map(({ title, request }) => (
                   <button
                     key={title}
                     onClick={() => fillExample(request)}
-                    className="flex flex-col p-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors text-left"
+                    className="self-start p-2.5 -ml-2.5 rounded-lg text-sm leading-normal text-left transition-colors hover:bg-soft"
                   >
-                    <span className="font-medium text-slate-200 mb-1">{icon} {title}</span>
-                    <span className="text-sm">{request}</span>
+                    <span className="block font-medium">{title}</span>
+                    <span className="block text-mute">{request}</span>
                   </button>
                 ))}
               </div>
             </div>
-          </div>
-        ) : (
-          <>
-            {messages.map((message, index) => (
-              <MessageBubble key={index} message={message} />
-            ))}
-            <div ref={messagesEndRef} />
-          </>
-        )}
+          ) : (
+            <>
+              {messages.map((message, index) => (
+                <MessageBubble key={index} message={message} />
+              ))}
+              <div ref={messagesEndRef} />
+            </>
+          )}
+        </div>
       </div>
 
       {/* Input */}

@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { ChevronLeft, ChevronRight, ScrollText, Settings as SettingsIcon, Trash2 } from 'lucide-react'
+import { PanelLeft, ScrollText, Settings2, X } from 'lucide-react'
 import ChatWindow from './components/ChatWindow'
 import ChatGroupList from './components/ChatGroupList'
+import Logo from './components/Logo'
 import Settings from './components/Settings'
 import { api } from './api'
 import { UIStrings } from './uiStrings'
@@ -27,8 +28,9 @@ const generateGroupName = () => {
 
 function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [showLogsPanel, setShowLogsPanel] = useState(true)
+  const [showLogsPanel, setShowLogsPanel] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [problem, setProblem] = useState('')
   const [chatGroups, setChatGroups] = useState([])
   const [activeGroupId, setActiveGroupId] = useState(null)
   const [isLoaded, setIsLoaded] = useState(false)
@@ -43,7 +45,7 @@ function App() {
   // Auto-scroll logs panel when new logs arrive
   useEffect(() => {
     logsEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [logs])
+  }, [logs, showLogsPanel])
 
   // Load chats from API on mount
   useEffect(() => {
@@ -172,6 +174,7 @@ function App() {
     }
     setChatGroups(prev => [newGroup, ...prev])
     setActiveGroupId(newGroup.id)
+    setShowSettings(false)
     saveChat(newGroup)
     return newGroup.id
   }
@@ -218,6 +221,7 @@ function App() {
   }
 
   const switchToGroup = (groupId) => {
+    setShowSettings(false)
     setActiveGroupId(groupId)
     const group = chatGroups.find(g => g.id === groupId)
     if (group?.unread) {
@@ -290,84 +294,89 @@ function App() {
     return message
   }
 
+  const sidebarButton = (
+    <button
+      onClick={() => setSidebarOpen(!sidebarOpen)}
+      title={sidebarOpen ? UIStrings.HIDE_CHATS : UIStrings.SHOW_CHATS}
+      aria-label={sidebarOpen ? UIStrings.HIDE_CHATS : UIStrings.SHOW_CHATS}
+      className="btn-icon"
+    >
+      <PanelLeft className="w-[18px] h-[18px]" strokeWidth={1.5} />
+    </button>
+  )
+
   return (
-    <div className="flex h-screen bg-slate-900 text-white">
-      {/* Sidebar - Chat Groups */}
-      <aside className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-slate-800 border-r border-slate-700 flex flex-col transition-all duration-300 overflow-hidden`}>
-        <div className="p-4 border-b border-slate-700 flex items-center justify-between">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            {UIStrings.CHAT_HISTORY_TITLE}
-          </h2>
-        </div>
+    <div className="flex h-screen bg-page text-ink text-[15px] leading-[1.55]">
+      {/* Sidebar */}
+      {sidebarOpen && (
+        <aside className="w-64 flex-shrink-0 flex flex-col px-2 py-2.5 bg-side">
+          <div className="flex items-center justify-between pl-2.5 pb-2.5">
+            <h1 className="flex items-center gap-2 font-semibold">
+              <Logo />
+              {UIStrings.APP_TITLE}
+            </h1>
+            {sidebarButton}
+          </div>
 
-        <ChatGroupList
-          groups={chatGroups}
-          activeGroupId={activeGroupId}
-          onSelectGroup={switchToGroup}
-          onNewGroup={createChatGroup}
-          onRenameGroup={renameChatGroup}
-          onDeleteGroup={deleteChatGroup}
-        />
+          <ChatGroupList
+            groups={chatGroups}
+            activeGroupId={showSettings ? null : activeGroupId}
+            onSelectGroup={switchToGroup}
+            onNewGroup={createChatGroup}
+            onRenameGroup={renameChatGroup}
+            onDeleteGroup={deleteChatGroup}
+          />
 
-        {/* Footer */}
-        <div className="p-4 border-t border-slate-700 text-xs text-slate-500">
-          <p>{UIStrings.VERSION_INFO}</p>
-        </div>
-      </aside>
-
-      {/* Sidebar Toggle Button */}
-      <button
-        onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-slate-700 hover:bg-slate-600 p-1 rounded-r-lg transition-all duration-300"
-        style={{ left: sidebarOpen ? '256px' : '0px' }}
-      >
-        {sidebarOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-      </button>
+          <button
+            onClick={() => setShowSettings(true)}
+            aria-current={showSettings ? 'page' : undefined}
+            className={`item mt-2 ${showSettings ? 'bg-soft' : ''}`}
+          >
+            <Settings2 className="w-[18px] h-[18px]" strokeWidth={1.5} />
+            {UIStrings.SETTINGS_TITLE}
+          </button>
+        </aside>
+      )}
 
       {/* Main Content */}
       <div className="flex flex-col flex-1 min-w-0">
-        {/* Header */}
-        <header className="bg-slate-800 border-b border-slate-700 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold flex items-center gap-2">
-              <span className="text-2xl">🧞‍♂️</span>
-              {UIStrings.APP_TITLE}
-            </h1>
-
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setShowLogsPanel(!showLogsPanel)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
-                  showLogsPanel
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-700 hover:bg-slate-600 text-white'
-                }`}
-              >
-                <ScrollText className="w-4 h-4" />
-                {UIStrings.LOGS_TITLE}
-              </button>
-              <button
-                onClick={() => setShowSettings(true)}
-                title={UIStrings.SETTINGS_TITLE}
-                aria-label={UIStrings.SETTINGS_TITLE}
-                className="p-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white transition-colors"
-              >
-                <SettingsIcon className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
+        <header className="flex-shrink-0 h-[52px] px-4 flex items-center gap-2">
+          {!sidebarOpen && sidebarButton}
+          <h2 className="flex-1 text-sm font-medium truncate">
+            {showSettings ? UIStrings.SETTINGS_TITLE : activeGroup?.name}
+          </h2>
+          {!showSettings && (
+            <button
+              onClick={() => setShowLogsPanel(!showLogsPanel)}
+              title={UIStrings.LOGS_TITLE}
+              aria-label={UIStrings.LOGS_TITLE}
+              aria-expanded={showLogsPanel}
+              className={`btn-icon ${showLogsPanel ? 'bg-soft text-ink' : ''}`}
+            >
+              <ScrollText className="w-[18px] h-[18px]" strokeWidth={1.5} />
+            </button>
+          )}
         </header>
 
-        {/* Main Area - Chat + Optional Logs Panel */}
-        <main className="flex-1 overflow-hidden flex">
-          {/* Chat Window */}
-          <div className={`flex-1 ${showLogsPanel ? 'border-r border-slate-700' : ''}`}>
+        {problem && (
+          <div role="alert" className="flex items-start gap-2 mx-4 mb-3 py-1 pl-3 pr-1 rounded-lg border border-warn text-sm text-warn">
+            <p className="flex-1 py-1 [overflow-wrap:anywhere]">{problem}</p>
+            <button onClick={() => setProblem('')} aria-label={UIStrings.CLOSE} title={UIStrings.CLOSE} className="btn-icon">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {showSettings && <main className="flex-1 min-h-0"><Settings onError={setProblem} /></main>}
+
+        {/* Chat + Optional Logs Panel. Settings only hide them, since a request may be running. */}
+        <main className={showSettings ? 'hidden' : 'flex-1 min-h-0 flex'}>
+          <div className="flex-1 min-w-0">
             <ChatWindow
               messages={messages}
               addMessage={addMessage}
               updateLastMessage={updateLastMessage}
               addLog={addLog}
-              setShowLogsPanel={setShowLogsPanel}
               onNewChat={createChatGroup}
               activeGroupId={activeGroupId}
             />
@@ -375,22 +384,17 @@ function App() {
 
           {/* Logs Panel */}
           {showLogsPanel && (
-            <div className="w-96 bg-slate-800 flex flex-col">
-              <div className="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
-                <h3 className="font-medium text-slate-300">{UIStrings.LOGS_SUBTITLE}</h3>
-                <button
-                  onClick={clearLogs}
-                  title={UIStrings.CLEAR_LOGS_TOOLTIP}
-                  className="flex items-center gap-1.5 px-2 py-1 rounded text-slate-400 hover:text-red-400 hover:bg-slate-700 transition-colors text-xs"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
+            <div className="w-96 max-w-[45%] flex flex-col border-l border-line">
+              <div className="flex items-center justify-between pl-4 pr-2 py-1">
+                <h3 className="text-sm font-medium">{UIStrings.LOGS_SUBTITLE}</h3>
+                <button onClick={clearLogs} title={UIStrings.CLEAR_LOGS_TOOLTIP} className="btn btn-quiet">
                   {UIStrings.CLEAR_LOGS}
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 font-mono text-sm">
+              <div className="flex-1 overflow-y-auto px-4 pb-4 font-mono text-xs [overflow-wrap:anywhere]">
                 {logs.length === 0 ? (
-                  <p className="text-slate-500 text-center mt-8">
+                  <p className="mt-8 text-center text-mute">
                     {UIStrings.LOGS_PLACEHOLDER}
                   </p>
                 ) : (
@@ -398,15 +402,9 @@ function App() {
                     {logs.map((log, index) => (
                       <div
                         key={index}
-                        className={`${
-                          log.type === 'question'
-                            ? 'text-amber-300'
-                            : log.type === 'error'
-                            ? 'text-red-400'
-                            : 'text-slate-300'
-                        }`}
+                        className={log.type === 'question' ? 'text-accent' : log.type === 'error' ? 'text-warn' : ''}
                       >
-                        <span className="text-slate-500">[{log.timestamp}]</span>{' '}
+                        <span className="text-mute">[{log.timestamp}]</span>{' '}
                         {renderLogMessage(log.message)}
                       </div>
                     ))}
@@ -418,8 +416,6 @@ function App() {
           )}
         </main>
       </div>
-
-      {showSettings && <Settings onClose={() => setShowSettings(false)} />}
     </div>
   )
 }

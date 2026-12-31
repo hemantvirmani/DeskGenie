@@ -230,7 +230,9 @@
   },
 
   "preferences": {
-    "$comment": "Tool behaviour defaults.",
+    "$comment": "Appearance and tool behaviour defaults.",
+    "appearance": "system",
+    "$comment_appearance": "Colors of the window: system (the same as Windows), light or dark.",
     "default_output_dir": "downloads",
     "$comment_default_output_dir": "Alias for where generated files are saved. Built-in aliases: downloads, desktop, documents, etc.",
     "image_quality": 85,

@@ -325,7 +325,6 @@ Looking for ideas? Here are some areas where we need help:
 ### UI/UX
 
 - Create native desktop UI (Electron, Tauri)
-- Add dark/light theme toggle
 - Implement drag-and-drop file upload
 - Add keyboard shortcuts
 - Improve mobile responsiveness

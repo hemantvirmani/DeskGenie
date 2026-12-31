@@ -43,8 +43,8 @@ def get_settings() -> Dict[str, Any]:
 
     Returns:
         ``configFile``, ``keyStatus`` ("saved", "environment" or "missing"), ``llms``, ``roles``,
-        ``folders``, ``defaultOutputDir``, ``memoryEnabled``, ``schedules``, ``accounts`` (the MCP servers that
-        need a sign-in) and ``google`` (whether there is a client, and the address to register for it).
+        ``folders``, ``appearance``, ``defaultOutputDir``, ``memoryEnabled``, ``schedules``, ``accounts`` (the MCP
+        servers that need a sign-in) and ``google`` (whether there is a client, and the address to register for it).
 
     Raises:
         SettingsError: If config.json cannot be read.
@@ -62,6 +62,7 @@ def get_settings() -> Dict[str, Any]:
         "llms": [{"name": name, "model": llm.get("model", "")} for name, llm in llms.items()],
         "roles": {role: inference["roles"][role]["primary"] for role in _ROLES},
         "folders": [{"name": name, "path": path} for name, path in list_folder_aliases().items()],
+        "appearance": get_preference("appearance"),
         "defaultOutputDir": get_preference("default_output_dir"),
         "memoryEnabled": get_memory_config()["enabled"],
         "schedules": list_schedules(),
@@ -78,7 +79,7 @@ def save_settings(changes: Dict[str, Any]) -> None:
 
     Args:
         changes: ``openrouterKey``, ``googleClient`` (with ``clientId`` and ``clientSecret``) and any of ``roles``,
-            ``folders``, ``defaultOutputDir`` and ``memoryEnabled`` in the shape that ``get_settings`` returns.
+            ``folders``, ``appearance``, ``defaultOutputDir`` and ``memoryEnabled`` in the shape that ``get_settings`` returns.
 
     Raises:
         SettingsError: If a setting is wrong, or config.json cannot be read or written.
@@ -95,6 +96,8 @@ def save_settings(changes: Dict[str, Any]) -> None:
             _get_section(config, "inference", "roles", role)["primary"] = llm_name
         if "folders" in changes:
             _set_folders(config, changes["folders"])
+        if "appearance" in changes:
+            _get_section(config, "preferences")["appearance"] = changes["appearance"]
         if "defaultOutputDir" in changes:
             _get_section(config, "preferences")["default_output_dir"] = _clean_path(changes["defaultOutputDir"])
         if "folders" in changes or "defaultOutputDir" in changes:
