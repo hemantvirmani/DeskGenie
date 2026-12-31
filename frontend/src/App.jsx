@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ScrollText, Settings as SettingsIcon, Trash2
 import ChatWindow from './components/ChatWindow'
 import ChatGroupList from './components/ChatGroupList'
 import Settings from './components/Settings'
+import { api } from './api'
 import { UIStrings } from './uiStrings'
 import { Logger } from './consoleStrings'
 
@@ -48,15 +49,14 @@ function App() {
   useEffect(() => {
     const loadChats = async () => {
       try {
-        const response = await fetch('/api/chats')
-        const data = await response.json()
+        const chats = await api.list_chats()
 
-        if (data.chats && data.chats.length > 0) {
-          // Mark any messages stuck in 'loading' as 'interrupted' (server was restarted mid-request)
-          const sanitized = data.chats.map(chat => ({
+        if (chats.length > 0) {
+          // Mark any messages stuck in 'loading' as 'interrupted' (the app was closed mid-request)
+          const sanitized = chats.map(chat => ({
             ...chat,
             messages: chat.messages.map(msg =>
-              msg.status === 'loading' ? { ...msg, status: 'interrupted' } : msg
+              msg.status === 'loading' ? { ...msg, status: 'interrupted', confirmation: undefined } : msg
             )
           }))
           setChatGroups(sanitized)
@@ -101,7 +101,7 @@ function App() {
     if (!isLoaded) return
     const addUnread = async () => {
       try {
-        const { chats } = await (await fetch('/api/chats/unread')).json()
+        const chats = await api.list_unread_chats()
         setChatGroups(prev => {
           const added = chats.filter(chat => !prev.some(group => group.id === chat.id))
           return added.length ? [...added, ...prev] : prev
@@ -124,11 +124,7 @@ function App() {
   // Save chat to API
   const saveChat = useCallback(async (chat) => {
     try {
-      await fetch('/api/chats', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(chat)
-      })
+      await api.save_chat(chat)
     } catch (err) {
       Logger.error('CHAT_SAVE_FAILED', { error: err.message })
     }
@@ -137,7 +133,7 @@ function App() {
   // Delete chat from API
   const deleteChatFromAPI = useCallback(async (chatId) => {
     try {
-      await fetch(`/api/chats/${chatId}`, { method: 'DELETE' })
+      await api.delete_chat(chatId)
     } catch (err) {
       Logger.error('CHAT_DELETE_FAILED', { error: err.message })
     }

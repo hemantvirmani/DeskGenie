@@ -37,22 +37,9 @@ class CLIMessages:
     
     # Startup messages
     SECTION_SEPARATOR = f"\n{LogSeparators.SECTION}\n"
-    LAUNCHING_UI = "Launching Web UI..."
-    BACKEND_API = "  Backend API: http://localhost:8000"
-    FRONTEND_PRODUCTION = "  Frontend:    http://localhost:8000 (production) or http://localhost:5173 (dev)"
-    DEV_INSTRUCTIONS = "\nFor development, run 'cd frontend && npm run dev' in a separate terminal."
     
     # Error messages
     ERROR_PREFIX = "Error: {error}"
-
-
-class APIMessages:
-    """Messages for API server operations."""
-    
-    # Server lifecycle
-    SERVER_STARTING = "[API] Server starting..."
-    SERVER_SHUTTING_DOWN = "[API] Server shutting down, cancelling background tasks..."
-    SHUTDOWN_COMPLETE = "[API] Shutdown complete."
 
 
 class LangGraphMessages:

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { api } from '../api'
 import { UIStrings } from '../uiStrings'
 
 function ConfirmationBox({ confirmation }) {
@@ -9,12 +10,7 @@ function ConfirmationBox({ confirmation }) {
     setSending(true)
     setFailed(false)
     try {
-      const response = await fetch(`/api/task/${confirmation.taskId}/confirm`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: confirmation.id, approved })
-      })
-      if (!response.ok) throw new Error(response.statusText)
+      await api.answer_question(confirmation.taskId, confirmation.id, approved)
     } catch {
       setSending(false)
       setFailed(true)

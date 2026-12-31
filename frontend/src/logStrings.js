@@ -11,9 +11,6 @@ export const LogStrings = {
   // Chat logs
   CHAT_PREFIX: 'Chat: "{preview}"',
 
-  // Task logs
-  TASK_STARTED: 'Task started (ID: {taskId}...)',
-
   // Error logs
   ERROR_PREFIX: 'Error: {error}',
 

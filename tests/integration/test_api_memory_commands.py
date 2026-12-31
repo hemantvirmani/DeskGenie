@@ -65,13 +65,13 @@ class TestExtractChatHistory:
 
     def _run(self, chat_data, max_messages=6):
         from app.genie_api import _extract_chat_history
-        with patch("app.genie_api.get_chat", return_value=chat_data), \
+        with patch("app.genie_api.chat_storage.get_chat", return_value=chat_data), \
              patch("app.genie_api.get_memory_config", return_value={"currentChatMaxMessages": max_messages}):
             return _extract_chat_history("chat-1")
 
     def test_no_chat_returns_empty(self):
         from app.genie_api import _extract_chat_history
-        with patch("app.genie_api.get_chat", return_value=None):
+        with patch("app.genie_api.chat_storage.get_chat", return_value=None):
             assert _extract_chat_history("chat-1") == []
 
     def test_no_chat_id_returns_empty(self):

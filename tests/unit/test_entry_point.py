@@ -1,4 +1,4 @@
-"""Unit tests for deskgenie.py helpers — no LLM, no server started."""
+"""Unit tests for deskgenie.py helpers — no LLM, no window opened."""
 
 import subprocess
 import sys
@@ -11,37 +11,20 @@ from unittest.mock import patch, MagicMock
 # ---------------------------------------------------------------------------
 
 class TestModuleLevelFlags:
-    """Verify _is_cli / _is_server detection based on sys.argv."""
+    """Verify _is_cli detection based on sys.argv."""
 
     def test_is_cli_set_for_query_flag(self):
         with patch.object(sys, "argv", ["deskgenie.py", "--query", "hello"]):
             import importlib, deskgenie
             importlib.reload(deskgenie)
             assert deskgenie._is_cli is True
-            assert deskgenie._is_server is False
-
-    def test_is_server_set_for_server_flag(self):
-        with patch.object(sys, "argv", ["deskgenie.py", "--server"]):
-            import importlib, deskgenie
-            importlib.reload(deskgenie)
-            assert deskgenie._is_server is True
-            assert deskgenie._is_cli is False
 
     def test_no_flags_all_false(self):
         with patch.object(sys, "argv", ["deskgenie.py"]):
             import importlib, deskgenie
             importlib.reload(deskgenie)
             assert deskgenie._is_cli is False
-            assert deskgenie._is_server is False
             assert deskgenie._is_smoke_test is False
-
-
-class TestServerMode:
-    def test_only_this_computer_can_connect(self):
-        import deskgenie
-        with patch("uvicorn.run") as run:
-            deskgenie._run_server()
-        assert run.call_args.kwargs["host"] == "127.0.0.1"
 
 
 class TestPythonInExe:

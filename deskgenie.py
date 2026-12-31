@@ -7,10 +7,6 @@ GUI mode (default)
     python deskgenie.py
     DeskGenie.exe
 
-Web server mode (no window)
-    python deskgenie.py --server
-    DeskGenie.exe --server
-
 CLI mode
     python deskgenie.py --query "your query"
     DeskGenie.exe --query "your query"
@@ -65,15 +61,14 @@ if _is_frozen and sys.argv[1:2] == ['-c']:
 # 2. Detect mode
 # ---------------------------------------------------------------------------
 _is_cli: bool = '--query' in sys.argv
-_is_server: bool = '--server' in sys.argv
 _is_smoke_test: bool = '--smoke-test' in sys.argv
 
 # ---------------------------------------------------------------------------
-# 3. Windows console allocation for non-GUI modes inside a windowed exe.
+# 3. Windows console allocation for CLI mode inside a windowed exe.
 #    Must happen BEFORE basicConfig so the StreamHandler captures a valid
 #    sys.stderr (windowed exes have sys.stderr = None by default).
 # ---------------------------------------------------------------------------
-if (_is_cli or _is_server) and _is_frozen and sys.platform == 'win32':
+if _is_cli and _is_frozen and sys.platform == 'win32':
     import ctypes
     ctypes.windll.kernel32.AllocConsole()
     sys.stdout = open('CONOUT$', 'w', encoding='utf-8')
@@ -86,24 +81,6 @@ if (_is_cli or _is_server) and _is_frozen and sys.platform == 'win32':
 import logging as _logging
 from utils.user_config import get_log_level as _get_log_level
 _logging.basicConfig(level=_get_log_level())
-
-
-# ---------------------------------------------------------------------------
-# Server mode
-# ---------------------------------------------------------------------------
-def _run_server() -> None:
-    """Start the FastAPI/uvicorn web server without a native window."""
-    import uvicorn
-    from app.genie_api import app as _app
-    from resources.log_strings import CLIMessages as CLI
-
-    print(CLI.SECTION_SEPARATOR)
-    print(CLI.LAUNCHING_UI)
-    print(CLI.BACKEND_API)
-    print(CLI.FRONTEND_PRODUCTION)
-    print(CLI.DEV_INSTRUCTIONS)
-
-    uvicorn.run(_app, host="127.0.0.1", port=8000)
 
 
 # ---------------------------------------------------------------------------
@@ -147,8 +124,6 @@ def _run_cli() -> None:
     set_global_logger(ConsoleLogger(task_id='cli'))
 
     parser = argparse.ArgumentParser(description='Run the DeskGenie agent.')
-    parser.add_argument('--server', action='store_true',
-                        help='Run as a web server (API + static files on port 8000).')
     parser.add_argument('--query', type=str,
                         help='Run a single query through the agent.')
     args = parser.parse_args()
@@ -163,10 +138,11 @@ def _run_cli() -> None:
 # GUI mode
 # ---------------------------------------------------------------------------
 def _run_gui() -> None:
-    """Start the FastAPI server, then open a native pywebview window."""
+    """Open the React page in a native window. It calls Python directly, without a web server."""
+    import json
+    from pathlib import Path
     import webview
     from windows.single_instance import acquire, focus_existing_window, release
-    from windows.server import find_free_port, start_server_thread, wait_for_server
     from windows.tray import create_tray
 
     # Enforce single instance
@@ -174,48 +150,45 @@ def _run_gui() -> None:
         focus_existing_window()
         sys.exit(0)
 
+    from app.genie_api import open_api  # slow, so not before the check above
+
+    # Set DESKGENIE_PAGE to the address of "npm run dev" to see frontend changes at once
+    page = os.environ.get('DESKGENIE_PAGE') or Path(_base_dir, 'frontend', 'dist', 'index.html').as_uri()
+
+    _quit_requested: list[bool] = [False]
+
+    def _send(event: dict) -> None:
+        """Show an event on the page."""
+        if not _quit_requested[0]:
+            window.run_js(f'window.onDeskGenieEvent({json.dumps(event)})')
+
+    def _on_closing() -> bool:
+        """Hide to tray on close; only allow destroy when quit is requested."""
+        if _quit_requested[0]:
+            return True   # allow the window to close
+        window.hide()
+        return False      # cancel the default close
+
+    def _quit() -> None:
+        _quit_requested[0] = True
+        window.destroy()
+
+    def _on_started() -> None:
+        """Called by pywebview after the GUI event loop starts."""
+        create_tray(window, _quit)
+
     try:
-        port = find_free_port(41955)
-        print(f'[DeskGenie] Starting on http://127.0.0.1:{port}')
-
-        start_server_thread(port)
-
-        if not wait_for_server(port):
-            print('[DeskGenie] ERROR: Server did not start within 30 seconds. Exiting.')
-            sys.exit(1)
-
-        window = webview.create_window(
-            'DeskGenie',
-            f'http://127.0.0.1:{port}',
-            width=1280,
-            height=800,
-            min_size=(800, 600),
-        )
-
-        _quit_requested: list[bool] = [False]
-
-        def _on_closing() -> bool:
-            """Hide to tray on close; only allow destroy when quit is requested."""
-            if _quit_requested[0]:
-                return True   # allow the window to close
-            window.hide()
-            return False      # cancel the default close
-
-        window.events.closing += _on_closing
-
-        def _quit() -> None:
-            _quit_requested[0] = True
-            window.destroy()
-
-        def _on_started() -> None:
-            """Called by pywebview after the GUI event loop starts."""
-            create_tray(window, _quit)
-
-        webview.start(_on_started, debug=os.environ.get('DESKGENIE_DEBUG') == '1')
-
-        from app.genie_api import decline_open_questions
-        decline_open_questions()
-
+        with open_api(_send) as api:
+            window = webview.create_window(
+                'DeskGenie',
+                page,
+                js_api=api,
+                width=1280,
+                height=800,
+                min_size=(800, 600),
+            )
+            window.events.closing += _on_closing
+            webview.start(_on_started, debug=os.environ.get('DESKGENIE_DEBUG') == '1')
     finally:
         release()
 
@@ -240,7 +213,5 @@ if __name__ == '__main__':
         sys.exit(0)
     elif _is_cli:
         _run_cli()
-    elif _is_server:
-        _run_server()
     else:
         _run_gui()

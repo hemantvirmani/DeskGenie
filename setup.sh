@@ -100,11 +100,11 @@ print_step "Installing frontend dependencies"
 
 if ! command -v npm &>/dev/null; then
   print_warn "npm not found — skipping frontend setup."
-  print_warn "Install Node.js from https://nodejs.org/ then run: cd frontend && npm install"
+  print_warn "Install Node.js from https://nodejs.org/ then run: cd frontend && npm install && npm run build"
 else
   NODE_VERSION=$(node --version 2>/dev/null || echo "unknown")
   print_ok "Found Node.js $NODE_VERSION"
-  (cd frontend && npm install)
+  (cd frontend && npm install && npm run build)
   print_ok "Frontend dependencies installed"
 fi
 
@@ -166,9 +166,8 @@ echo -e "${BOLD}${GREEN}======================================"
 echo " Setup complete!"
 echo -e "======================================${RESET}"
 echo ""
-echo "  To start DeskGenie, open two terminals from this directory:"
+echo "  To start DeskGenie, run this from here:"
 echo ""
-echo -e "  ${BOLD}Terminal 1 — Backend:${RESET}"
 
 if [ "$OS" = "windows" ]; then
   echo "    source .venv/Scripts/activate"
@@ -180,11 +179,5 @@ if [ -f "$ENV_FILE" ]; then
   echo "    export \$(grep -v '^#' .env | xargs)"
 fi
 
-echo "    python deskgenie.py --server"
-echo ""
-echo -e "  ${BOLD}Terminal 2 — Frontend (dev mode):${RESET}"
-echo "    cd frontend"
-echo "    npm run dev"
-echo ""
-echo "  Then open: http://localhost:5173"
+echo "    python deskgenie.py"
 echo ""

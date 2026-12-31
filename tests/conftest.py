@@ -83,22 +83,24 @@ def sample_results():
 
 
 # ---------------------------------------------------------------------------
-# FastAPI TestClient fixture (integration)
+# The API of the page
 # ---------------------------------------------------------------------------
 
 @pytest.fixture
-def api_client(tmp_chats_dir, tmp_dir):
-    """TestClient with scheduler and heavy imports mocked out."""
-    from fastapi.testclient import TestClient
+def events():
+    """What the page was sent while a request ran."""
+    return []
 
-    mock_scheduler = MagicMock()
 
-    with patch("app.genie_api.get_scheduler", return_value=mock_scheduler), \
+@pytest.fixture
+def api(tmp_chats_dir, tmp_dir, events):
+    """The API that the page calls, with the background work running but no real scheduler or MCP servers."""
+    with patch("app.genie_api.get_scheduler"), \
          patch("app.genie_api.load_jobs"), \
          patch("app.genie_api.get_server_tools"), \
          patch("utils.reminders.get_data_dir", return_value=tmp_dir), \
          patch("utils.schedules.get_data_dir", return_value=tmp_dir), \
          patch("app.genie_api.set_global_logger"):
-        from app.genie_api import app
-        with TestClient(app) as client:
-            yield client
+        from app.genie_api import open_api
+        with open_api(events.append) as api:
+            yield api

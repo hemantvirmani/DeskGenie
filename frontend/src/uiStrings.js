@@ -45,7 +45,6 @@ export const UIStrings = {
   SETTINGS_OPEN_FILE_HELP: "For all other settings",
   SETTINGS_SAVE: "Save",
   SETTINGS_CANCEL: "Cancel",
-  SETTINGS_UNREACHABLE: "DeskGenie did not answer. Is it still running?",
 
   // Accounts.jsx strings
   ACCOUNTS_TITLE: "Accounts",
@@ -102,7 +101,7 @@ export const UIStrings = {
 
   // MessageBubble.jsx strings
   PROCESSING_TEXT: "Processing...",
-  INTERRUPTED_TEXT: "Processing was interrupted (server restarted)",
+  INTERRUPTED_TEXT: "Processing was interrupted (DeskGenie was closed)",
 
   // ConfirmationBox.jsx strings
   CONFIRM_YES: "Yes, go ahead",

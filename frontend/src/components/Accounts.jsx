@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
+import { api } from '../api'
 import { UIStrings } from '../uiStrings'
 
 const LINK = 'text-blue-400 hover:underline'
 
 // Accounts of MCP servers, and the client that Google needs before its servers can be used.
 // The client boxes belong to the form around this, so that its Save button saves them too.
-function Accounts({ initial, client, onClientChange, callSettings, onError, styles }) {
+function Accounts({ initial, client, onClientChange, onError, styles }) {
   const [{ accounts, google }, setSettings] = useState(initial)
   const [waitingFor, setWaitingFor] = useState(null)
   const [connecting, setConnecting] = useState(false)
@@ -17,8 +18,8 @@ function Accounts({ initial, client, onClientChange, callSettings, onError, styl
     onError('')
     setWaitingFor(account.key)
     try {
-      await callSettings(`/accounts/${encodeURIComponent(account.key)}/sign-in`, {})
-      setSettings(await callSettings())
+      await api.sign_in(account.key)
+      setSettings(await api.get_settings())
     } catch (err) {
       // Trying again ends the attempt before it, which needs no message
       if (attempt === latest.current) onError(err.message)
@@ -29,8 +30,8 @@ function Accounts({ initial, client, onClientChange, callSettings, onError, styl
   const signOut = async (account) => {
     onError('')
     try {
-      await callSettings(`/accounts/${encodeURIComponent(account.key)}/sign-out`, {})
-      setSettings(await callSettings())
+      await api.sign_out(account.key)
+      setSettings(await api.get_settings())
     } catch (err) {
       onError(err.message)
     }
@@ -40,7 +41,7 @@ function Accounts({ initial, client, onClientChange, callSettings, onError, styl
     onError('')
     setConnecting(true)
     try {
-      setSettings(await callSettings('', { googleClient: client }))
+      setSettings(await api.save_settings({ googleClient: client }))
       onClientChange({ clientId: '', clientSecret: '' })
     } catch (err) {
       onError(err.message)

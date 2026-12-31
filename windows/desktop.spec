@@ -19,8 +19,6 @@ _metadata_packages = [
     'langchain_ollama',
     'langchain_openrouter',
     'openrouter',
-    'fastapi',
-    'uvicorn',
     'pywebview',
     'pystray',
     'chromadb',
@@ -64,23 +62,6 @@ a = Analysis(
         # pystray
         'pystray',
         'pystray._win32',
-        # uvicorn internals
-        'uvicorn.logging',
-        'uvicorn.loops',
-        'uvicorn.loops.auto',
-        'uvicorn.protocols',
-        'uvicorn.protocols.http',
-        'uvicorn.protocols.http.auto',
-        'uvicorn.protocols.websockets',
-        'uvicorn.protocols.websockets.auto',
-        'uvicorn.lifespan',
-        'uvicorn.lifespan.on',
-        # FastAPI / Starlette
-        'fastapi',
-        'starlette',
-        'starlette.routing',
-        'starlette.middleware',
-        'starlette.responses',
         # pandas loads this only when it opens an .xlsx file
         'openpyxl',
         # Reads Word files; execute_python can also use it to write them
