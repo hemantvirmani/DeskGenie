@@ -52,7 +52,7 @@ bash setup.sh
 
 The setup script creates a virtual environment, installs all dependencies, and places a `config.json` template at the platform config path.
 
-Add your API key to `config.json`, then run:
+Add your API key to `config.json`, or later in the app's Settings, then run:
 
 ```bash
 source .venv/bin/activate   # Windows: .venv\Scripts\activate

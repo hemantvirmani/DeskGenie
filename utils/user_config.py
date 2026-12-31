@@ -184,6 +184,17 @@ def _get_fallback_dir() -> Path:
     return Path.cwd()
 
 
+def get_config_file() -> Path:
+    """Return the config.json in use, or the default place for one if there is none yet.
+
+    Returns:
+        Path to config.json. It may not exist.
+    """
+    default_path = get_config_path()
+    fallback_path = _get_fallback_dir() / "config.json"
+    return fallback_path if fallback_path.exists() and not default_path.exists() else default_path
+
+
 def _deep_merge(base: dict, override: dict) -> dict:
     """Recursively merge *override* into a copy of *base*.
 
@@ -454,7 +465,8 @@ def list_folder_aliases() -> dict[str, str]:
     Returns:
         Dictionary of alias -> path mappings.
     """
-    return _load_config().get("folder_aliases", {})
+    aliases = _load_config().get("folder_aliases", {})
+    return {alias: path for alias, path in aliases.items() if not alias.startswith("$")}  # skip "$comment"
 
 
 # ---------------------------------------------------------------------------

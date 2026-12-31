@@ -201,6 +201,17 @@ class APIStrings:
     TASK_NOT_FOUND = "Task not found"
     QUESTION_CLOSED = "This question is no longer open"
 
+    # Settings
+    CONFIG_UNREADABLE = "DeskGenie can't read config.json. Fix this first: {error}"
+    CONFIG_NOT_WRITTEN = "config.json could not be saved: {error}"
+    CONFIG_NOT_OPENED = "config.json could not be opened: {error}"
+    CONFIG_NOT_CREATED = "There is no config.json yet. Saving your settings creates it."
+    MODEL_UNKNOWN = "There is no model called '{name}' in config.json."
+    FOLDER_INCOMPLETE = "Every folder needs both a name and a full path."
+    FOLDER_BAD_NAME = "The folder name '{name}' can't start with $."
+    FOLDER_DUPLICATE = "The folder name '{name}' is used twice."
+    FOLDER_NOT_FOUND = "This folder does not exist: {path}"
+
 
 class BenchmarkStrings:
     """Strings for the model benchmark (benchmarks/run.py)."""

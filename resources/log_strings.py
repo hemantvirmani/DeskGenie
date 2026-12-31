@@ -99,7 +99,7 @@ class LLMFactoryMessages:
     FALLBACK_EXHAUSTED    = "All providers exhausted for role '{role}' — returning error"
     PROVIDER_BUILD_FAILED = "Failed to build LLM client for '{name}' (type='{ptype}'): {error}"
     UNKNOWN_PROVIDER_TYPE = "Unknown provider type '{ptype}' for '{name}'. Set inference.llms.{name}.type in config.json to 'openrouter' or 'ollama'."
-    OPENROUTER_KEY_MISSING = "No OpenRouter API key for '{name}'. Set inference.llms.{name}.apiKey in config.json or the OPENROUTER_API_KEY environment variable"
+    OPENROUTER_KEY_MISSING = "No OpenRouter API key for '{name}'. Add it in Settings, or set inference.llms.{name}.apiKey in config.json or the OPENROUTER_API_KEY environment variable"
 
 
 class ConfigMessages:

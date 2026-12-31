@@ -15,6 +15,38 @@ export const UIStrings = {
   CLEAR_LOGS_TOOLTIP: "Clear logs",
   LOGS_PLACEHOLDER: "Logs will appear here when you chat",
 
+  // Settings.jsx strings
+  SETTINGS_TITLE: "Settings",
+  SETTINGS_KEY: "OpenRouter key",
+  SETTINGS_KEY_STATUS: {
+    saved: "A key is saved. Paste a new one to replace it.",
+    environment: "Using the key from the OPENROUTER_API_KEY environment variable.",
+    missing: "Not every OpenRouter model has a key yet. Paste yours here.",
+  },
+  SETTINGS_KEY_LINK: "Get a key",
+  SETTINGS_KEY_URL: "https://openrouter.ai/keys",
+  SETTINGS_MODELS: "Models",
+  SETTINGS_ROLES: {
+    agent: { name: "Main assistant", help: "Answers you and uses the tools." },
+    vision: { name: "Images and videos", help: "Must accept images. YouTube needs a Gemini model." },
+    advisor: { name: "Advisor", help: "Helps with hard problems. Pick a strong model." },
+  },
+  SETTINGS_FOLDERS: "Folder names",
+  SETTINGS_FOLDERS_HELP: "Short names that you can use in chat, such as \"list my finance folder\".",
+  SETTINGS_FOLDER_NAME: "Name",
+  SETTINGS_FOLDER_PATH: "Full path, such as C:\\Users\\You\\Finance",
+  SETTINGS_FOLDER_ADD: "Add a folder",
+  SETTINGS_FOLDER_REMOVE: "Remove",
+  SETTINGS_OUTPUT_DIR: "Save new files to",
+  SETTINGS_OUTPUT_DIR_HELP: "A full path, one of your folder names, or downloads, desktop or documents.",
+  SETTINGS_MEMORY: "Memory",
+  SETTINGS_MEMORY_HELP: "Remember past chats and facts about you.",
+  SETTINGS_OPEN_FILE: "Open config.json",
+  SETTINGS_OPEN_FILE_HELP: "For all other settings",
+  SETTINGS_SAVE: "Save",
+  SETTINGS_CANCEL: "Cancel",
+  SETTINGS_UNREACHABLE: "DeskGenie did not answer. Is it still running?",
+
   // ChatGroupList.jsx strings
   NEW_CHAT_BUTTON: "New Chat",
   RENAME_CHAT: "Rename",

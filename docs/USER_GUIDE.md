@@ -26,9 +26,8 @@
 1. Open the [**Releases page**](https://github.com/hemantvirmani/DeskGenie/releases).
 2. Download **`DeskGenie-vX.X.X-windows.zip`**. Ignore the "Source code" archives, which GitHub adds automatically.
 3. **Extract** the zip anywhere.
-4. Rename `config.json.example` to **`config.json`** and open it.
-5. Under `inference.llms`, set **`apiKey`** to your OpenRouter key in each `openrouter` entry.
-6. Run **`DeskGenie.exe`**.
+4. Run **`DeskGenie.exe`**.
+5. Click the **gear** at the top right, paste your OpenRouter key and click **Save**.
 
 ### 🔑 Where to get a key
 
@@ -37,7 +36,11 @@
 | ☁️ **`openrouter`** (default) | [Get one from OpenRouter](https://openrouter.ai/keys). One key covers Gemini, Claude and others. |
 | 💻 **`ollama`** | No key needed. Run [Ollama](https://ollama.com) on your computer. |
 
-> 💡 **Tip:** To keep your settings separate from the app folder, put `config.json` at `%LOCALAPPDATA%\DeskGenie\config.json`. If both exist, that one is used.
+### ⚙️ Settings
+
+Click the **gear** at the top right to change your key, the models, folder names, where new files are saved, and memory. Changes apply to your next message.
+
+> 💡 **Tip:** Your settings are saved in `%LOCALAPPDATA%\DeskGenie\config.json`. **Open config.json** in Settings opens it for everything else, which the [configuration guide](CONFIGURATION.md) explains. A `config.json` next to `DeskGenie.exe` is used only if that one does not exist.
 
 ---
 

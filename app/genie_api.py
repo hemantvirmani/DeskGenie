@@ -27,6 +27,7 @@ from utils.langfuse_tracking import track_session
 from utils.log_streamer import LogStreamer, create_logger, set_global_logger, get_global_logger
 from utils.confirmation import ChatAsker, set_asker
 from utils.chat_storage import list_chats, list_unread_chats, get_chat, save_chat, delete_chat
+from utils.settings import SettingsError, get_settings, open_config_file, save_settings
 from utils.user_config import get_memory_config
 from utils.memory import MemoryManager
 from utils.reminders import watch_reminders
@@ -132,6 +133,19 @@ class ChatGroup(BaseModel):
     createdAt: int
     updatedAt: int
     unread: bool = False
+
+
+class FolderName(BaseModel):
+    name: str
+    path: str
+
+
+class SettingsChanges(BaseModel):
+    openrouterKey: Optional[str] = None
+    roles: Optional[dict[str, str]] = None
+    folders: Optional[list[FolderName]] = None
+    defaultOutputDir: Optional[str] = None
+    memoryEnabled: Optional[bool] = None
 
 # --- API Endpoints ---
 
@@ -404,6 +418,34 @@ async def delete_chat_group(chat_id: str):
     if not success:
         raise HTTPException(status_code=404, detail="Chat not found")
     return {"status": "deleted", "id": chat_id}
+
+# --- Settings Endpoints ---
+
+@app.get("/api/settings")
+def read_settings():
+    """Get what the Settings screen shows."""
+    try:
+        return get_settings()
+    except SettingsError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/settings")
+def change_settings(changes: SettingsChanges):
+    """Save the changed settings, and return all of them."""
+    try:
+        save_settings(changes.model_dump(exclude_none=True))
+        return get_settings()
+    except SettingsError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@app.post("/api/settings/open-file")
+def open_settings_file():
+    """Open config.json for the settings that are not on the screen."""
+    try:
+        open_config_file()
+    except SettingsError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"success": True}
 
 
 # --- Static Files (Production) ---

@@ -1,6 +1,6 @@
 # DeskGenie Configuration
 
-All settings live in `config.json`. The full schema with explanations is in `config.json.example` at the repo root.
+Click the gear in DeskGenie to change your OpenRouter key, the model of each role, folder names, the default save folder and memory. For everything else, edit `config.json`, where all settings live. The full schema with explanations is in `config.json.example` at the repo root.
 
 ## Config file location
 
@@ -37,7 +37,7 @@ DeskGenie maintains two layers of memory across conversations:
 - **Short-term** — the last N messages from the current chat are injected as conversation history so follow-up references ("sort them", "do the same") work naturally.
 - **Episodic** — past Q&A from other chat groups is stored in a local ChromaDB vector store and retrieved by semantic similarity. The embedding model (`all-MiniLM-L6-v2`, ~79 MB) is downloaded once on first use — no API key required.
 
-Memory is off by default on the first run and requires no configuration to work. To disable it entirely, set `memory.enabled: false` in `config.json`.
+Memory is on by default and requires no configuration to work. To disable it entirely, turn off **Memory** in Settings, or set `memory.enabled: false` in `config.json`.
 
 See [MEMORY_ARCHITECTURE.md](MEMORY_ARCHITECTURE.md) for the full design and guardrails.
 

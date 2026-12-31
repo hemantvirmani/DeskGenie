@@ -182,3 +182,24 @@ class TestConfirmation:
 
     def test_unknown_task(self, api_client):
         assert api_client.post("/api/task/none/confirm", json={"id": "1", "approved": True}).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Settings
+# ---------------------------------------------------------------------------
+
+class TestSettingsEndpoints:
+    def test_save_and_read_back(self, api_client, tmp_config_dir):
+        answer = api_client.post("/api/settings", json={"openrouterKey": "my-key", "memoryEnabled": False})
+        assert answer.status_code == 200
+        assert answer.json() == api_client.get("/api/settings").json()
+        assert answer.json()["keyStatus"] == "saved" and answer.json()["memoryEnabled"] is False
+        assert "my-key" not in answer.text
+
+    def test_problem_is_explained(self, api_client, tmp_config_dir):
+        answer = api_client.post("/api/settings", json={"folders": [{"name": "x", "path": "C:/no/such/folder"}]})
+        assert answer.status_code == 400
+        assert "C:/no/such/folder" in answer.json()["detail"]
+        assert api_client.post("/api/settings/open-file").status_code == 400  # there is no file yet
+        (tmp_config_dir / "config.json").write_text("{", encoding="utf-8")
+        assert api_client.get("/api/settings").status_code == 400

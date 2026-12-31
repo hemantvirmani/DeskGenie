@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { ChevronLeft, ChevronRight, ScrollText, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ScrollText, Settings as SettingsIcon, Trash2 } from 'lucide-react'
 import ChatWindow from './components/ChatWindow'
 import ChatGroupList from './components/ChatGroupList'
+import Settings from './components/Settings'
 import { UIStrings } from './uiStrings'
 import { Logger } from './consoleStrings'
 
@@ -26,6 +27,7 @@ const generateGroupName = () => {
 function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [showLogsPanel, setShowLogsPanel] = useState(true)
+  const [showSettings, setShowSettings] = useState(false)
   const [chatGroups, setChatGroups] = useState([])
   const [activeGroupId, setActiveGroupId] = useState(null)
   const [isLoaded, setIsLoaded] = useState(false)
@@ -348,6 +350,14 @@ function App() {
                 <ScrollText className="w-4 h-4" />
                 {UIStrings.LOGS_TITLE}
               </button>
+              <button
+                onClick={() => setShowSettings(true)}
+                title={UIStrings.SETTINGS_TITLE}
+                aria-label={UIStrings.SETTINGS_TITLE}
+                className="p-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white transition-colors"
+              >
+                <SettingsIcon className="w-5 h-5" />
+              </button>
             </div>
           </div>
         </header>
@@ -412,6 +422,8 @@ function App() {
           )}
         </main>
       </div>
+
+      {showSettings && <Settings onClose={() => setShowSettings(false)} />}
     </div>
   )
 }
