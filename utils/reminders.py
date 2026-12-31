@@ -1,20 +1,18 @@
 """One-time reminders, kept in a file so that they survive a restart."""
 
-import asyncio
 import json
-import os
 import threading
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
 
-from app import config
 from resources.log_strings import SchedulerMessages as SM
 from resources.ui_strings import ReminderStrings as S
 from utils.chat_storage import save_scheduled_run
-from utils.data_dir import get_data_dir
+from utils.data_dir import get_data_dir, save_json
 from utils.notifications import notify
+from utils.scheduler.scheduler import keep_checking
 
 Reminder = Dict[str, str]  # {"id", "time" (ISO, local), "text"}
 
@@ -24,13 +22,6 @@ _lock = threading.Lock()
 def _path() -> Path:
     """Return the path of the reminders file."""
     return get_data_dir() / "reminders.json"
-
-
-def _save(reminders: List[Reminder]) -> None:
-    """Write the file in one step, so that a crash cannot leave half of it."""
-    temporary = _path().with_suffix(".tmp")
-    temporary.write_text(json.dumps(reminders, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(temporary, _path())
 
 
 def list_reminders() -> List[Reminder]:
@@ -56,7 +47,7 @@ def add_reminder(text: str, time: datetime) -> Reminder:
     """
     reminder = {"id": uuid.uuid4().hex[:6], "time": time.isoformat(timespec="seconds"), "text": text}
     with _lock:
-        _save([*list_reminders(), reminder])
+        save_json(_path(), [*list_reminders(), reminder])
     return reminder
 
 
@@ -74,7 +65,7 @@ def cancel_reminder(reminder_id: str) -> bool:
         kept = [r for r in reminders if r["id"] != reminder_id]
         if len(kept) == len(reminders):
             return False
-        _save(kept)
+        save_json(_path(), kept)
         return True
 
 
@@ -90,27 +81,14 @@ def show_due_reminders() -> None:
             time = format_time(datetime.fromisoformat(reminder["time"]))
             save_scheduled_run(S.CHAT_NAME, [{"user": S.CHAT_REQUEST.format(time=time, text=reminder["text"]),
                                               "assistant": S.CHAT_ANSWER.format(text=reminder["text"])}], limit=None)
-        _save([r for r in reminders if r not in due])
+        save_json(_path(), [r for r in reminders if r not in due])
     for reminder in due:
         notify(S.NOTIFICATION_TITLE, reminder["text"])
 
 
 async def watch_reminders() -> None:
-    """Show reminders when they are due, for as long as the app runs.
-
-    Checking the file, instead of a timer for each reminder, also covers those that came due while the
-    computer slept or the app was closed, and those set from the command line.
-    """
-    while True:
-        try:
-            check = asyncio.get_running_loop().run_in_executor(None, show_due_reminders)
-        except RuntimeError:  # Python starts no more threads, because the app is closing
-            return
-        try:
-            await check
-        except Exception as e:  # one bad check must not stop later reminders
-            print(SM.REMINDERS_FAILED.format(error=e))
-        await asyncio.sleep(config.REMINDER_CHECK_SECONDS)
+    """Show reminders when they are due, for as long as the app runs."""
+    await keep_checking(show_due_reminders, SM.REMINDERS_FAILED)
 
 
 def format_time(time: datetime) -> str:

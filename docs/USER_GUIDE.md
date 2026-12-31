@@ -109,7 +109,7 @@ A new chat shows a few examples. Click one to put it in the message box, then ch
 | 🔎 **Web and research** | **Search** the web with DuckDuckGo<br>Look things up on **Wikipedia, arXiv and YouTube**<br>**Read** web pages and **download** files<br>Call web APIs (GET, POST and DELETE) |
 | ⏰ **Reminders** | **Remind** you once, at a time or after some minutes, with a Windows notification<br>**List** and **cancel** them<br>DeskGenie must be running, in the tray is enough. A reminder missed while it was closed shows at the next start |
 | 🪄 **Skills** | **Save** a set of steps under a name, such as "morning briefing", and run it by name. See [Skills](#skills). |
-| 📅 **Scheduled tasks** | Run a list of requests at **set times**, such as a morning briefing<br>Each result appears as a **new chat** with a blue dot. See [Configuration](CONFIGURATION.md#scheduled-tasks). |
+| 📅 **Scheduled tasks** | Run a [skill](#skills) at **set times**, such as every weekday at 8<br>Each result appears as a **new chat** with a blue dot |
 | 🧠 **Memory** | Remembers your chats and preferences. See [Memory](#memory). |
 | 🔌 **Other apps** | Connects to Gmail, Google Calendar, Google Drive, Home Assistant and more. See [MCP](#mcp). |
 
@@ -156,11 +156,14 @@ A **skill** is a set of steps you save under a name, then run whenever you want.
 | 💾 **Save** | "Create a skill called morning briefing: today's weather in Seattle, my calendar for today, then unread email from people I know"<br>"Save what we just did as a skill called weekly report" |
 | ▶️ **Run** | "Morning briefing" or "Run my weekly report" |
 | ✏️ **Change** | "Add one cricket headline to my morning briefing" |
+| ⏰ **Schedule** | "Run my morning briefing every weekday at 8"<br>"What is scheduled?"<br>"Stop the morning briefing schedule" |
 | 📋 **See or remove** | "What skills do I have?"<br>"Delete the weekly report skill" |
 
 - Each skill is a plain text file in `%LOCALAPPDATA%\DeskGenie\skills`, so you can also edit it yourself.
 - DeskGenie asks before it replaces or deletes a skill.
-- To run one **on a schedule**, put a line such as `Run my morning briefing` in a [task file](CONFIGURATION.md#scheduled-tasks).
+- Each **scheduled run** appears as a new chat with a blue dot, and a notification tells you when it is ready.
+- DeskGenie must be running for that; in the tray is enough. If it was closed, the skill runs **once** when you start it.
+- A scheduled run can read your email and calendar, but **cannot do anything that needs your yes**, such as sending an email.
 
 ---
 

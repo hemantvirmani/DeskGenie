@@ -6,10 +6,11 @@ Provides cross-platform support for accessing:
 - System directories
 """
 
+import json
 import os
 import platform
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 APP_NAME = "DeskGenie"
 
@@ -63,6 +64,18 @@ def get_skills_dir() -> Path:
         Path to the folder, which may not exist yet
     """
     return get_data_dir() / "skills"
+
+
+def save_json(path: Path, content: Any) -> None:
+    """Write a JSON file in one step, so that a crash cannot leave half of it.
+
+    Args:
+        path: File to write or replace.
+        content: What to save.
+    """
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(content, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(temporary, path)
 
 
 def get_sign_ins_dir() -> Path:

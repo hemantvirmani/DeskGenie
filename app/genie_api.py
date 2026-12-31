@@ -33,6 +33,7 @@ from utils.settings import (
 from utils.user_config import get_memory_config
 from utils.memory import MemoryManager
 from utils.reminders import watch_reminders
+from utils.schedules import watch_schedules
 from utils.scheduler import get_scheduler, load_jobs
 from resources.ui_strings import APIStrings as S
 from resources.log_strings import APIMessages as API
@@ -51,8 +52,7 @@ async def lifespan(app: FastAPI):
     get_server_tools()  # starts loading the tools of MCP servers, so that the first message does not wait
     # Set global logger to LogStreamer for UI mode (no console output)
     set_global_logger(LogStreamer(task_id="global", console_output=False))
-    reminders = asyncio.create_task(watch_reminders())
-    _background_tasks.add(reminders)
+    _background_tasks.update({asyncio.create_task(watch_reminders()), asyncio.create_task(watch_schedules())})
     yield
     # Cleanup on shutdown
     print(API.SERVER_SHUTTING_DOWN)

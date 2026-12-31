@@ -19,14 +19,14 @@ from pytube import extract
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool
 from tools.core.files import document_text
-from utils import clipboard, reminders
+from utils import clipboard, reminders, schedules
 from utils.confirmation import refuse_replacing
 from utils.data_dir import get_config_path, get_sign_ins_dir
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import log_tool_call, get_global_logger
 from utils.python_runner import run_python
 from utils.utils import extract_text_from_content
-from resources.ui_strings import ReminderStrings as RS, ToolStrings as S
+from resources.ui_strings import ReminderStrings as RS, ScheduleStrings as SS, ToolStrings as S
 from resources.log_strings import ToolLogging as L
 from resources.state_strings import ToolReturns as TR
 from resources.error_strings import ToolErrors as TE
@@ -40,7 +40,7 @@ from pydub import AudioSegment
 from pypdf import PdfReader
 from io import BytesIO
 from markdownify import markdownify as md
-from typing import Optional, Tuple, Union
+from typing import List, Literal, Optional, Tuple, Union
 from urllib.parse import urlparse
 
 wikipedia.set_user_agent(config.WIKIPEDIA_USER_AGENT)
@@ -748,6 +748,66 @@ def cancel_reminder(reminder_id: str) -> str:
 
 
 @tool
+@track_tool_call("schedule_skill")
+@log_tool_call(S.SCHEDULE_SKILL_CALLED)
+def schedule_skill(
+        skill: str, time: str, days: Optional[List[Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]]] = None) -> str:
+    """Run a saved skill regularly at a set time, without the user asking each time.
+
+    To change a schedule, cancel it and add a new one.
+
+    Args:
+        skill: Name of the saved skill.
+        time: 'HH:MM' (24-hour), the user's local time.
+        days: Days of the week it runs on. Leave it out for every day.
+
+    Returns:
+        str: When it runs next, or an error message.
+    """
+    saved = schedules.list_skills()
+    name = next((s for s in saved if s.lower() == skill.strip().lower()), None)
+    if name is None:
+        return TE.SCHEDULE_NO_SKILL.format(skill=skill, skills=", ".join(saved) or "none")
+    try:
+        schedule = schedules.add_schedule(name, time.strip(), days or [])
+    except ValueError:
+        return TE.SCHEDULE_BAD_TIME.format(time=time)
+    return TR.SCHEDULE_SET.format(next=reminders.format_time(datetime.datetime.fromisoformat(schedule["next"])))
+
+
+@tool
+@track_tool_call("list_schedules")
+@log_tool_call(S.LIST_SCHEDULES_CALLED)
+def list_schedules() -> str:
+    """List the skills that run regularly, with the ID that cancel_schedule needs.
+
+    Returns:
+        str: One schedule per line, the next one first.
+    """
+    lines = [SS.LINE.format(id=s["id"], skill=s["skill"], time=s["time"], days=", ".join(s["days"]) or SS.EVERY_DAY,
+                            next=reminders.format_time(datetime.datetime.fromisoformat(s["next"])))
+             for s in schedules.list_schedules()]
+    return "\n".join(lines) or TR.SCHEDULE_NONE
+
+
+@tool
+@track_tool_call("cancel_schedule")
+@log_tool_call(S.CANCEL_SCHEDULE_CALLED)
+def cancel_schedule(schedule_id: str) -> str:
+    """Stop running a skill regularly. The skill itself stays saved.
+
+    Args:
+        schedule_id: ID from list_schedules.
+
+    Returns:
+        str: Confirmation, or an error message.
+    """
+    if schedules.cancel_schedule(schedule_id.strip()):
+        return TR.SCHEDULE_CANCELED
+    return TE.SCHEDULE_NOT_FOUND.format(id=schedule_id)
+
+
+@tool
 @track_tool_call("read_clipboard")
 @log_tool_call(S.READ_CLIPBOARD_CALLED)
 def read_clipboard(start: int = 0) -> str:
@@ -865,6 +925,9 @@ def get_custom_tools_list() -> list:
         set_reminder,
         list_reminders,
         cancel_reminder,
+        schedule_skill,
+        list_schedules,
+        cancel_schedule,
         read_clipboard,
         write_clipboard,
     ]

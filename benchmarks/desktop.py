@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 
 class FakeDesktop:
-    """What the agent's tools see and change instead of the real clipboard, reminders, skills and apps."""
+    """What the agent's tools see and change instead of the real clipboard, reminders, schedules, skills and apps."""
 
     def __init__(self) -> None:
         self.folder = Path()
@@ -31,6 +31,8 @@ class FakeDesktop:
         with patch("utils.clipboard.read", lambda: self.clipboard), \
              patch("utils.clipboard.write", self._write_clipboard), \
              patch("utils.reminders.get_data_dir", lambda: self.folder), \
+             patch("utils.schedules.get_data_dir", lambda: self.folder), \
+             patch("utils.schedules.get_skills_dir", lambda: self.skills_dir), \
              patch("agents.langgraphagent.get_skills_dir", lambda: self.skills_dir), \
              patch("tools.desktop_tools.open_path", self.opened.append), \
              patch("tools.desktop_tools.open_link", self.opened.append):

@@ -1,0 +1,116 @@
+"""Skills that run on their own at set times, kept in a file so that they survive a restart."""
+
+import json
+import threading
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any, Dict, List
+
+from resources.log_strings import SchedulerMessages as SM
+from resources.ui_strings import ScheduleStrings as S
+from utils.data_dir import get_data_dir, get_skills_dir, save_json
+from utils.scheduler.actions import run_requests
+from utils.scheduler.scheduler import keep_checking
+
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+Schedule = Dict[str, Any]  # {"id", "skill", "time" ("HH:MM", local), "days" (empty for every day), "next" (ISO)}
+
+_lock = threading.Lock()
+
+
+def _path() -> Path:
+    """Return the path of the schedules file."""
+    return get_data_dir() / "schedules.json"
+
+
+def _next_run(time: str, days: List[str], after: datetime) -> datetime:
+    """Return the first moment after the given one that fits the time and the days."""
+    run = datetime.combine(after, datetime.strptime(time, "%H:%M").time())
+    while run <= after or (days and DAYS[run.weekday()] not in days):
+        run += timedelta(days=1)
+    return run
+
+
+def list_skills() -> List[str]:
+    """List the names of the saved skills.
+
+    Returns:
+        Names in alphabetical order.
+    """
+    return sorted(file.stem for file in get_skills_dir().glob("*.md"))
+
+
+def list_schedules() -> List[Schedule]:
+    """List the schedules.
+
+    Returns:
+        Schedules, the one that runs next first.
+    """
+    if not _path().exists():
+        return []
+    return sorted(json.loads(_path().read_text(encoding="utf-8")), key=lambda s: s["next"])
+
+
+def add_schedule(skill: str, time: str, days: List[str]) -> Schedule:
+    """Save a schedule.
+
+    Args:
+        skill: Name of the skill.
+        time: 'HH:MM' (24-hour), in local time.
+        days: Some of ``DAYS``, or empty for every day.
+
+    Returns:
+        The saved schedule.
+
+    Raises:
+        ValueError: If the time cannot be read.
+    """
+    schedule = {"id": uuid.uuid4().hex[:6], "skill": skill, "time": time, "days": [d for d in DAYS if d in days],
+                "next": _next_run(time, days, datetime.now()).isoformat()}
+    with _lock:
+        save_json(_path(), [*list_schedules(), schedule])
+    return schedule
+
+
+def cancel_schedule(schedule_id: str) -> bool:
+    """Remove a schedule. The skill stays.
+
+    Args:
+        schedule_id: ID of the schedule.
+
+    Returns:
+        False if there is no such schedule.
+    """
+    with _lock:
+        schedules = list_schedules()
+        kept = [s for s in schedules if s["id"] != schedule_id]
+        if len(kept) == len(schedules):
+            return False
+        save_json(_path(), kept)
+        return True
+
+
+def run_due_schedules() -> None:
+    """Run each skill whose time has come, once even if it missed several times."""
+    now = datetime.now()
+    with _lock:
+        schedules = list_schedules()
+        due = [s for s in schedules if s["next"] <= now.isoformat()]
+        if not due:
+            return
+        # Saved before running, so that a skill that crashes the app does not run again at every start
+        for schedule in due:
+            schedule["next"] = _next_run(schedule["time"], schedule["days"], now).isoformat()
+        save_json(_path(), schedules)
+    for schedule in due:
+        try:
+            run_requests(schedule["skill"].capitalize(), [S.REQUEST.format(skill=schedule["skill"])])
+        except Exception as e:  # the others must still run
+            print(SM.SCHEDULE_FAILED.format(skill=schedule["skill"], error=e))
+
+
+async def watch_schedules() -> None:
+    """Run skills when they are due, for as long as the app runs."""
+    await keep_checking(run_due_schedules, SM.SCHEDULES_FAILED)

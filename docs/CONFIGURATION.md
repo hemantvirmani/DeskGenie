@@ -150,7 +150,9 @@ If Google answers `invalid token` right after you sign in, the AI-powered agent 
 
 ## Scheduled tasks
 
-DeskGenie runs background jobs on a schedule driven by the `scheduler.jobs` array in `config.json`. Jobs are powered by APScheduler and start automatically when the app launches.
+**To run something regularly, you don't need this section:** save it as a [skill](USER_GUIDE.md#skills) and ask in the chat, such as "Run my morning briefing every weekday at 8". Those schedules are saved in `schedules.json` next to `config.json`.
+
+DeskGenie also runs background jobs on a schedule driven by the `scheduler.jobs` array in `config.json`. Jobs are powered by APScheduler and start automatically when the app launches.
 
 Each job requires:
 

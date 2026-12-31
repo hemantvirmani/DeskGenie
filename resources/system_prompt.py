@@ -18,6 +18,7 @@ A skill is a set of steps that the user saved under a name, such as "morning bri
 - All saved skills: {skills}
 - When the user asks for one, read its file with `read_file`, then do every step and answer in the form it asks for.
 - When the user asks to save one, write its file with `write_text_file`. Write the steps as clear instructions that work on any day: say "today", not the date.
+- When the user wants something done regularly, such as every morning, save it as a skill if it is not one yet, then use `schedule_skill`.
 
 ## Finding the right answer
 

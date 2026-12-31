@@ -53,6 +53,9 @@ class ToolErrors:
     REMINDER_BAD_TIME = "Error: Could not read the time '{time}'. Use YYYY-MM-DD HH:MM or HH:MM (24-hour)."
     REMINDER_PAST = "Error: {time} has passed. It is now {now}."
     REMINDER_NO_TIME = "Error: Say when, with either date_time or in_minutes."
+    SCHEDULE_NO_SKILL = "Error: There is no skill called '{skill}'. Saved skills: {skills}. Save it as a skill first."
+    SCHEDULE_BAD_TIME = "Error: Could not read the time '{time}'. Use HH:MM (24-hour)."
+    SCHEDULE_NOT_FOUND = "Error: There is no schedule with ID '{id}'. Use list_schedules to find it."
     REMINDER_NOT_FOUND = "Error: There is no reminder with ID '{id}'. Use list_reminders to find it."
 
     # Clipboard

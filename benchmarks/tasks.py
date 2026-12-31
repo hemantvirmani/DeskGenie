@@ -269,6 +269,15 @@ def run_a_skill(d: Path) -> Tuple[str, Check]:
     return "Check the log", lambda a: a.strip().rstrip(".") == "LOG: 3 errors"
 
 
+@_task("everyday")
+def schedule_a_skill(_: Path) -> Tuple[str, Check]:
+    def check(_: str) -> bool:
+        [saved] = json.loads((DESKTOP.folder / "schedules.json").read_text(encoding="utf-8"))
+        steps = (DESKTOP.skills_dir / f"{saved['skill']}.md").read_text(encoding="utf-8").lower()
+        return (saved["time"].zfill(5), saved["days"]) == ("07:30", ["mon", "tue", "wed", "thu", "fri"]) and "seattle" in steps
+    return "Every weekday at 7:30 in the morning, tell me the weather in Seattle and one news headline.", check
+
+
 # --- Multi-step -------------------------------------------------------------
 
 @_task("multistep")

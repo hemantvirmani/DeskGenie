@@ -100,6 +100,9 @@ class ToolStrings:
     SET_REMINDER_CALLED = "Setting Reminder"
     LIST_REMINDERS_CALLED = "Listing Reminders"
     CANCEL_REMINDER_CALLED = "Canceling Reminder"
+    SCHEDULE_SKILL_CALLED = "Scheduling Skill"
+    LIST_SCHEDULES_CALLED = "Listing Schedules"
+    CANCEL_SCHEDULE_CALLED = "Canceling Schedule"
     READ_CLIPBOARD_CALLED = "Reading Clipboard"
     WRITE_CLIPBOARD_CALLED = "Copying to Clipboard"
 
@@ -180,6 +183,14 @@ class ReminderStrings:
     NOTIFICATION_TITLE = "Reminder"
     TASK_READY = "Your result is ready. Click to open DeskGenie."
     LINE = "{id}: {time} - {text}"
+
+
+class ScheduleStrings:
+    """Strings for scheduled skills."""
+
+    REQUEST = "Run my skill '{skill}'."
+    EVERY_DAY = "every day"
+    LINE = "{id}: {skill}, {days} at {time}, next on {next}"
 
 
 class APIStrings:

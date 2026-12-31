@@ -1,9 +1,13 @@
 """APScheduler setup — loads jobs from config.json and manages the scheduler lifecycle."""
 
+import asyncio
 import functools
+from typing import Callable
+
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from apscheduler.triggers.cron import CronTrigger
+from app import config
 from resources.log_strings import SchedulerMessages as SM
 
 _scheduler: AsyncIOScheduler | None = None
@@ -63,6 +67,28 @@ def load_jobs(scheduler: AsyncIOScheduler) -> None:
         registered += 1
 
     print(SM.STARTED.format(count=registered))
+
+
+async def keep_checking(check: Callable[[], None], failed: str) -> None:
+    """Check regularly whether something is due, for as long as the app runs.
+
+    Checking a file, instead of a timer for each entry, also covers those that came due while the
+    computer slept or the app was closed, and those added from the command line.
+
+    Args:
+        check: Function that does what is due.
+        failed: What to print if a check fails, with ``{error}``.
+    """
+    while True:
+        try:
+            running = asyncio.get_running_loop().run_in_executor(None, check)
+        except RuntimeError:  # Python starts no more threads, because the app is closing
+            return
+        try:
+            await running
+        except Exception as e:  # one bad check must not stop later ones
+            print(failed.format(error=e))
+        await asyncio.sleep(config.DUE_CHECK_SECONDS)
 
 
 def _build_trigger(job: dict) -> IntervalTrigger | CronTrigger | None:

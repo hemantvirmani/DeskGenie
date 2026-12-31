@@ -294,12 +294,14 @@ class SchedulerMessages:
     STARTED = "[SCHEDULER] Started with {count} job(s)"
     STOPPED = "[SCHEDULER] Stopped"
     REMINDERS_FAILED = "[SCHEDULER] Could not check the reminders: {error}"
+    SCHEDULES_FAILED = "[SCHEDULER] Could not check the scheduled skills: {error}"
+    SCHEDULE_FAILED = "[SCHEDULER] Could not run the skill '{skill}': {error}"
     TASK_FILE_MISSING_KEY = "[SCHEDULER] Job '{job_id}' has action 'run_task_file' but no 'taskFile' key — skipping"
     TASK_FILE_NOT_FOUND = "[SCHEDULER] Task file not found: {path}"
     TASK_FILE_EMPTY = "[SCHEDULER] Task file has no runnable steps: {path}"
     TASK_FILE_RUNNING = "[SCHEDULER] Running task file: {path}"
     TASK_FILE_DONE = "[SCHEDULER] Task file completed: {path}"
-    TASK_FILE_STEP_FAILED = "[SCHEDULER] Task file step failed: '{step}' — {error}"
+    TASK_FILE_STEP_FAILED = "[SCHEDULER] Step failed: '{step}' — {error}"
     TASK_FILE_DONE_WITH_ERRORS = "[SCHEDULER] Task file finished with {failed} of {total} step(s) failed: {path}"
 
 

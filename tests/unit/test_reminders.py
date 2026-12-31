@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app import config
 from tools.custom_tools import cancel_reminder, list_reminders, set_reminder
 from utils import notifications, reminders
 from utils.chat_storage import list_unread_chats
@@ -110,7 +111,7 @@ class TestShowing:
 
     def test_app_shows_them_and_survives_a_damaged_file(self, shown, api_client, tmp_dir):
         import time
-        with patch.object(reminders.config, "REMINDER_CHECK_SECONDS", 0.05):
+        with patch.object(config, "DUE_CHECK_SECONDS", 0.05):
             (tmp_dir / "reminders.json").write_text("not json")
             time.sleep(0.2)
             (tmp_dir / "reminders.json").write_text(json.dumps([{"id": "a", "time": "2020-01-01T00:00:00", "text": "Hi"}]))
