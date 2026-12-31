@@ -314,7 +314,7 @@ permanent preferences, or produce contradictions in the same file.
 | Guardrail | Implementation |
 | --- | --- |
 | Rewrite, never append | Distiller rewrites the entire `semantic_memory.md` each pass — deduplication and contradiction resolution are built in |
-| Minimum episode support | Distiller prompt: only extract facts seen in **2+ episodes**, not one-offs |
+| Minimum episode support | Distiller prompt: keep what the user says about themselves, even once; conclude habits only from **2+ episodes** |
 | Hedged language | Distiller prompt enforces: "tends to", "often", "prefers" — never "always" or "never" |
 | Hard fact cap | Maximum 25 facts in the file; distiller must prune when over the limit |
 | No absolute paths | Paths go stale; store folder alias names (`designs`, `work`) not full paths |

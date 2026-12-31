@@ -76,7 +76,8 @@ Your job is to extract durable facts about the user from their recent interactio
 {existing}
 
 ## Rules
-- Only extract facts that are supported by 2 or more interactions, not one-off events.
+- Keep what the user says about themselves or how they want things done, even if they said it only once.
+- Conclude habits only from 2 or more interactions, not from one-off requests.
 - Use hedged language: "tends to", "often", "prefers" — never "always" or "never".
 - Maximum 25 facts in the output. Prune the least-supported facts if over the limit.
 - Remove duplicates and resolve contradictions — the more recent interaction wins.
