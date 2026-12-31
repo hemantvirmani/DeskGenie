@@ -120,6 +120,11 @@ class TestScheduledRuns:
             ("user", "news?"), ("assistant", "Rain"), ("user", "email?"), ("assistant", "None")]
         assert len(list_chats()) == 2
 
+    def test_runs_at_the_same_moment_are_all_kept(self, tmp_chats_dir):
+        for _ in range(3):
+            self._save("Mail", 0)
+        assert len(list_unread_chats()) == 3
+
     def test_keeps_the_newest_unopened_runs_of_each_task(self, tmp_chats_dir):
         self._save("Mail", 0)
         self._save("Mail 2", 1)  # its ID starts like the other task's

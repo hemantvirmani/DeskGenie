@@ -126,6 +126,8 @@ def save_scheduled_run(task_name: str, steps: list[dict], limit: Optional[int] =
     now = datetime.now()
     created = int(now.timestamp() * 1000)
     prefix = _SCHEDULED_PREFIX + re.sub(r"\W+", "_", task_name) + "_"
+    while (get_chats_dir() / f"{prefix}{created}.json").exists():  # reminders can be due at the same moment
+        created += 1
     saved = save_chat({
         "id": f"{prefix}{created}",
         "name": S.SCHEDULED_CHAT_NAME.format(task=task_name, time=f"{now:%b} {now.day}, {now.hour % 12 or 12}:{now:%M %p}"),

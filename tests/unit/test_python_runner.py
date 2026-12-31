@@ -155,6 +155,11 @@ print(open('old.txt').read())
 """)
         assert (exit_code, output, questions) == (0, "old+more\n", []), errors
 
+    def test_never_asks_when_python_looks_up_the_windows_version(self, folder, ask):
+        questions = ask(False)
+        exit_code, output, errors = _run(folder, "print(subprocess.check_output('ver', shell=True, text=True))")
+        assert (exit_code, questions) == (0, []) and "Windows" in output, errors
+
     def test_error_shows_the_line_and_not_the_guard(self, folder):
         exit_code, _, errors = run_python("x = 1\nraise ValueError('boom')", 30)
         assert exit_code == 1 and "line 2" in errors and "ValueError: boom" in errors

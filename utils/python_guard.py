@@ -14,6 +14,7 @@ import traceback
 from typing import Any, Callable, Dict, Set, Tuple
 
 _RUN_EVENTS = {"subprocess.Popen", "os.system", "os.startfile", "os.exec", "os.spawn", "os.posix_spawn"}
+_WINDOWS_VERSION_COMMAND = '/c "ver"'  # Python itself runs this, for example when pandas is imported on Python 3.11
 _WRITING = os.O_WRONLY | os.O_RDWR
 
 
@@ -84,7 +85,9 @@ class _Guard:
                 self._created.add(path)
         elif event in _RUN_EVENTS:
             command = args[1] if event in ("subprocess.Popen", "os.spawn") else args[0]
-            self._ask("run", command if isinstance(command, str) else " ".join(map(str, command)))
+            command = command if isinstance(command, str) else " ".join(map(str, command))
+            if command != f"{os.environ.get('COMSPEC')} {_WINDOWS_VERSION_COMMAND}":
+                self._ask("run", command)
 
 
 def main() -> None:
