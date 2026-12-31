@@ -11,7 +11,7 @@ _project_root = Path(__file__).parent.parent.parent
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
-from utils.chat_storage import list_chats, get_chat
+from utils.chat_storage import SCHEDULED_PREFIX, list_chats, get_chat
 from utils.memory.episodic import index_episode
 from resources.log_strings import MemoryMessages as MM
 
@@ -24,7 +24,8 @@ def backfill() -> None:
     for summary in chats:
         chat_id = summary.get("id", "")
         chat_name = summary.get("name", "Unknown")
-        if not chat_id:
+        # The app does not remember scheduled runs either
+        if not chat_id or chat_id.startswith(SCHEDULED_PREFIX):
             continue
 
         chat = get_chat(chat_id)
@@ -32,6 +33,8 @@ def backfill() -> None:
             continue
 
         messages = chat.get("messages", [])
+        created = chat.get("createdAt", 0) // 1000
+        updated = chat.get("updatedAt", 0) // 1000
         i = 0
         while i < len(messages) - 1:
             user_msg = messages[i]
@@ -53,6 +56,8 @@ def backfill() -> None:
                     msg_index=i,
                     question=user_msg["content"],
                     answer=asst_msg["content"],
+                    # Messages have no dates of their own, so spread them over the life of the chat
+                    timestamp=created + (updated - created) * (i + 1) // (len(messages) - 1),
                 )
                 total_indexed += 1
                 i += 2

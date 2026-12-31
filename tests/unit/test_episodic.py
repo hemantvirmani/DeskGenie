@@ -69,6 +69,13 @@ class TestIndexEpisode:
         meta = col.upsert.call_args.kwargs["metadatas"][0]
         assert meta["tools_used"] == ""
 
+    def test_keeps_the_given_timestamp(self):
+        from utils.memory.episodic import index_episode
+        col = MagicMock()
+        with _patch_col(col):
+            index_episode("c1", "Chat", 0, "Q", "A", timestamp=123)
+        assert col.upsert.call_args.kwargs["metadatas"][0]["timestamp"] == 123
+
     def test_exception_does_not_propagate(self):
         from utils.memory.episodic import index_episode
         col = MagicMock()

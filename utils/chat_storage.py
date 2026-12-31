@@ -12,7 +12,7 @@ from typing import Optional
 from resources.ui_strings import APIStrings as S
 from utils.data_dir import get_chats_dir
 
-_SCHEDULED_PREFIX = "scheduled_"
+SCHEDULED_PREFIX = "scheduled_"
 _KEEP_UNREAD_RUNS = 10  # Per task. A task that runs every hour would otherwise fill the chat list
 
 
@@ -108,7 +108,7 @@ def list_unread_chats() -> list[dict]:
     Returns:
         List of chat group objects, newest first
     """
-    chats = [get_chat(path.stem) for path in get_chats_dir().glob(f"{_SCHEDULED_PREFIX}*.json")]
+    chats = [get_chat(path.stem) for path in get_chats_dir().glob(f"{SCHEDULED_PREFIX}*.json")]
     return sorted((c for c in chats if c and c.get("unread")), key=lambda c: c.get("createdAt", 0), reverse=True)
 
 
@@ -125,7 +125,7 @@ def save_scheduled_run(task_name: str, steps: list[dict], limit: Optional[int] =
     """
     now = datetime.now()
     created = int(now.timestamp() * 1000)
-    prefix = _SCHEDULED_PREFIX + re.sub(r"\W+", "_", task_name) + "_"
+    prefix = SCHEDULED_PREFIX + re.sub(r"\W+", "_", task_name) + "_"
     while (get_chats_dir() / f"{prefix}{created}.json").exists():  # reminders can be due at the same moment
         created += 1
     saved = save_chat({

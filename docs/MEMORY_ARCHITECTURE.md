@@ -261,7 +261,8 @@ Past Q&A exchanges are stored in ChromaDB via `utils/memory/`. After each agent 
 `post_run_index()` is called explicitly in `genie_api.py` — not as a side-effect of
 `save_chat()`. Explicit orchestration keeps memory concerns out of the persistence layer.
 
-`backfill.py` indexes all existing chat JSON files into ChromaDB on first run.
+`backfill.py` indexes all existing chat JSON files into ChromaDB, with the dates of the chats.
+Running it again updates the episodes instead of duplicating them.
 
 ---
 

@@ -14,6 +14,7 @@ def index_episode(
     answer: str,
     tools_used: Optional[list] = None,
     has_file: bool = False,
+    timestamp: Optional[int] = None,
 ) -> None:
     """Store a Q&A episode in the ChromaDB episodic collection.
 
@@ -25,6 +26,7 @@ def index_episode(
         answer: The agent's answer.
         tools_used: List of tool names used during the run.
         has_file: Whether the question referenced a file.
+        timestamp: Unix time (seconds) of the episode, or None for now.
     """
     from utils.memory.chroma_client import get_episodic_collection
 
@@ -38,7 +40,7 @@ def index_episode(
             "msg_index": msg_index,
             "has_file": has_file,
             "tools_used": ",".join(tools_used or []),
-            "timestamp": int(time.time()),
+            "timestamp": int(time.time()) if timestamp is None else timestamp,
         }
         collection.upsert(ids=[doc_id], documents=[text], metadatas=[metadata])
         print(MM.EPISODIC_INDEXED.format(doc_id=doc_id))
