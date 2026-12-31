@@ -14,9 +14,7 @@ else
 fi
 
 echo ">>> Running unit tests..."
-"$PYTHON" -m pytest tests/unit -q --tb=short
-
-if [ $? -ne 0 ]; then
+if ! "$PYTHON" -m pytest tests/unit -q --tb=short; then
   echo ""
   echo "✘ Unit tests failed. Commit aborted."
   echo "  Fix the failures above or use 'git commit --no-verify' to skip."

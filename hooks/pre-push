@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pre-push: run unit + integration tests before every push.
+# pre-push: run the checks of the GitHub build (.github/workflows/ci.yml) before every push.
 # Install via: python scripts/install_hooks.py
 
 set -e
@@ -17,14 +17,17 @@ else
   PYTHON="python"
 fi
 
-echo ">>> Running unit + integration tests..."
-"$PYTHON" -m pytest tests/unit tests/integration -q --tb=short
-
-if [ $? -ne 0 ]; then
+echo ">>> Running the checks of the GitHub build..."
+if ! {
+  "$PYTHON" -m compileall . -q -x "venv|\.venv|node_modules|dist|frontend" &&
+  "$PYTHON" tests/smoke_semantic.py &&
+  (cd frontend && npm run build) &&
+  "$PYTHON" -m pytest tests/unit tests/integration -q --tb=short
+}; then
   echo ""
-  echo "✘ Tests failed. Push aborted."
+  echo "✘ A check failed. Push aborted."
   echo "  Fix the failures above or use 'git push --no-verify' to skip."
   exit 1
 fi
 
-echo "✔ All tests passed."
+echo "✔ All checks passed."

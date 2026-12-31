@@ -42,7 +42,7 @@ def main() -> None:
         print(f"\nInstalled {len(installed)} hook(s): {', '.join(installed)}")
         print("\nHooks are now active:")
         print("  pre-commit  — runs unit tests before every `git commit`")
-        print("  pre-push    — runs unit + integration tests before every `git push`")
+        print("  pre-push    — runs the checks of the GitHub build before every `git push`")
     else:
         print("No hooks found in hooks/")
 
