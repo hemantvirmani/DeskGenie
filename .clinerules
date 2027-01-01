@@ -48,9 +48,9 @@ These functions should be public (no underscore):
 
 ## Error Handling
 - Use specific exception types, not bare except clauses
-- Validate inputs at API boundaries using validators module
+- Validate inputs at API boundaries
 - Log errors with context information
-- Use custom exception classes where appropriate (like ValidationError)
+- Use custom exception classes where appropriate (like SettingsError)
 
 ## Testing Philosophy
 - Public API should be easily testable
@@ -61,7 +61,6 @@ These functions should be public (no underscore):
 - Agent implementations should be in separate files (e.g., langgraphagent.py)
 - All agent classes must implement __call__(question, file_name) method
 - Configuration should be centralized in config.py
-- Use ResultFormatter for all output formatting
 - Use QuestionLoader for all question fetching
 - Use AgentRunner for agent execution orchestration
 

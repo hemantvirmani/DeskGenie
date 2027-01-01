@@ -8,25 +8,12 @@ This makes it easy to update messaging and enables future localization.
 class AgentStrings:
     """Strings for agent operations."""
 
-    # Separators
-    LINE_SEPARATOR = "=" * 60
-
-    # Initialization
-    ERROR_INSTANTIATING_AGENT = "Failed to Create Agent: {error}"
-
     # LangGraph Agent
     LANGGRAPH_STARTING = "LangGraph Agent Starting: {question}"
     LANGGRAPH_FILE = "File: {file_name}"
-    LANGGRAPH_REQUESTING_TOOLS = "Requesting {count} Tool(s): {tools}"
     LANGGRAPH_MAX_STEPS = "Maximum Steps Reached (40)"
     LANGGRAPH_RECURSION_LIMIT = "Recursion limit reached, agent could not resolve the question"
-    CALLING_TOOLS = "Calling tools"
     LANGGRAPH_NULL_ANSWER = "Agent Returned No Answer"
-
-    # ReAct Agent
-    REACT_STARTING = "ReAct Agent Starting: {question}"
-    REACT_NO_MESSAGES = "Agent Returned No Messages"
-    REACT_NULL_ANSWER = "Agent Returned No Answer"
 
     # LLM Calls
     STEP_CALLING_LLM = "Step {step}: Calling LLM with {count} messages"
@@ -37,7 +24,6 @@ class AgentStrings:
     RETRIES_EXHAUSTED = "Retries Exhausted ({max_retries})"
     LLM_INVOCATION_FAILED_RETRIES = "LLM Failed After Retries: {error}"
     LLM_INVOCATION_FAILED = "LLM Failed: {error}"
-    AGENT_INVOCATION_FAILED_RETRIES = "Agent Failed After Retries: {error}"
     AGENT_INVOCATION_FAILED = "Agent Failed: {error}"
 
     # MCP Tools
@@ -73,15 +59,12 @@ class ToolStrings:
 
     # Web Search
     WEBSEARCH_CALLED = "Searching the web"
-    WEBSEARCH_RESULTS = "Web Search Results: {count}"
 
     # Wikipedia
     WIKI_SEARCH_CALLED = "Searching Wikipedia"
-    WIKI_RESULTS = "Wikipedia Results: {count} characters"
 
     # ArXiv
     ARXIV_SEARCH_CALLED = "Searching arXiv"
-    ARXIV_RESULTS = "ArXiv Results: {count} characters"
 
     # YouTube
     YOUTUBE_CALLED = "Checking a YouTube video"
@@ -90,7 +73,6 @@ class ToolStrings:
 
     # Webpage
     WEBPAGE_CONTENT_CALLED = "Reading a web page"
-    WEBPAGE_CONTENT_RESULT = "Webpage Content: {count} characters"
 
     # Files
     READ_FILE_CALLED = "Reading a file"

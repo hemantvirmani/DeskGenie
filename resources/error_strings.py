@@ -115,28 +115,6 @@ class DesktopToolErrors:
 
     PDF_EDIT_OPERATION = "Error: Unknown operation '{operation}'. Use 'extract' or 'delete'."
 
-    # PDF Operations
-    PDF_INVALID_PAGE_RANGE = "Error: Invalid page range '{page_range}'. Total pages: {total_pages}"
-    PDF_EXTRACT = "Error extracting PDF pages: {error}"
-    PDF_DELETE = "Error deleting PDF pages: {error}"
-    PDF_DELETE_ALL = "Error: Cannot delete all pages from PDF"
-    PDF_FILE_NOT_FOUND = "Error: File not found: {pdf_path}"
-    PDF_MERGE = "Error merging PDFs: {error}"
-    PDF_SPLIT = "Error splitting PDF: {error}"
-    PDF_TO_IMAGES = "Error converting PDF to images: {error}"
-    PDF_TEXT_EXTRACT = "Error extracting text from PDF: {error}"
-
-    # Image Operations
-    IMAGE_CONVERT = "Error converting image: {error}"
-    IMAGE_RESIZE_NO_DIMENSIONS = "Error: Must specify at least width or height"
-    IMAGE_RESIZE = "Error resizing image: {error}"
-    IMAGE_COMPRESS = "Error compressing image: {error}"
-
-    # Batch Operations
-    BATCH_CONVERT = "Error in batch conversion: {error}"
-    BATCH_RENAME_NO_MATCH = "No files matched pattern '{pattern}'"
-    BATCH_RENAME = "Error in batch rename: {error}"
-
     # Moving, copying and deleting files
     NOT_A_FULL_PATH = "Error: '{path}' is not a full path. Use get_directory to find the folder."
     PATH_NOT_FOUND = "Error: Nothing was changed, because '{path}' was not found."
@@ -161,21 +139,6 @@ class DesktopToolErrors:
     OPEN_NOBODY_TO_ASK = "Error: Running a program needs the user's approval and nobody is there to give it. Do not run it another way."
     OPEN_FAILED = "Error: Could not open '{target}': {error}"
 
-    # File Operations
-    FILE_ORGANIZE = "Error organizing files: {error}"
-    FILE_DUPLICATES = "Error finding duplicates: {error}"
-
     # Document Operations
     CREATE_FAILED = "Error: Could not create '{path}': {error}"
     CREATE_NO_SHEETS = "Error: Give at least one sheet with rows."
-    DOCX_TO_PDF = "Error converting Word to PDF: {error}"
-
-    # OCR
-    OCR_NOT_INSTALLED = "Error: Tesseract OCR is not installed. Install with: pip install pytesseract and install Tesseract-OCR"
-    OCR_FAILED = "Error performing OCR: {error}"
-
-    # Video/Audio Operations
-    VIDEO_NO_AUDIO = "Error: Video '{input_video}' has no audio track"
-    AUDIO_EXTRACT = "Error extracting audio: {error}"
-    VIDEO_COMPRESS = "Error compressing video: {error}"
-    MEDIA_INFO = "Error getting media info: {error}"

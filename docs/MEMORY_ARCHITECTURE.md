@@ -380,7 +380,7 @@ is done by the frontend after the answer. Headless runs have no frontend, so
 `_run_agent` needs a `save_result: bool = False` flag path that calls
 `save_chat()` directly after the agent returns.
 
-`_extract_chat_history` already accepts a `chat_id` — a scheduled task passes
+`_run_agent` already accepts a `chat_id` — a scheduled task passes
 its dedicated group's ID, and automatically gets the last N prior runs as context.
 No new memory infrastructure needed.
 

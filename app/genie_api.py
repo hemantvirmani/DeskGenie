@@ -243,26 +243,19 @@ async def _stop_background_work() -> None:
     await asyncio.gather(*tasks, return_exceptions=True)
 
 
-def _extract_chat_history(chat_id: Optional[str]) -> list:
-    """Load the last N completed or stopped Q&A pairs from a saved chat for context injection.
+def _extract_chat_history(chat: Dict[str, Any]) -> list:
+    """Get the last N completed or stopped Q&A pairs from a saved chat for context injection.
 
     Only includes pairs where the assistant responded successfully (non-empty content,
     no loading/interrupted status) or the user stopped it. The current in-progress message is never included
     because it has no assistant response yet.
 
     Args:
-        chat_id: The chat group ID to load history from.
-        max_pairs: Maximum number of prior Q&A pairs to return.
+        chat: The saved chat group, or an empty dict.
 
     Returns:
         List of dicts with 'user' and 'assistant' keys, oldest first.
     """
-    if not chat_id:
-        return []
-    chat = chat_storage.get_chat(chat_id)
-    if not chat:
-        return []
-
     max_messages = get_memory_config().get("currentChatMaxMessages", 6)
     max_pairs = max_messages // 2
 
@@ -307,10 +300,8 @@ def _handle_memory_command(command: str) -> str:
 def _run_agent(task_id: str, message: str, chat_id: Optional[str], logger: Logger) -> str:
     """Answer a message with the agent, and remember both."""
     start_time = time.time()
-    chat_history = _extract_chat_history(chat_id)
-
-    # Load chat metadata once for indexing
     chat = (chat_storage.get_chat(chat_id) if chat_id else None) or {}
+    chat_history = _extract_chat_history(chat)
     memory = MemoryManager()
 
     with track_session("Chat_Request", {

@@ -1,7 +1,6 @@
 """Unit tests for utils/utils.py — pure logic, no external calls."""
 
-import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 
 # ---------------------------------------------------------------------------
@@ -67,68 +66,3 @@ class TestExtractTextFromContent:
 # ---------------------------------------------------------------------------
 # retry_with_backoff
 # ---------------------------------------------------------------------------
-
-class TestRetryWithBackoff:
-    def test_succeeds_on_first_try(self):
-        from utils.utils import retry_with_backoff
-        calls = []
-
-        @retry_with_backoff(max_retries=3, initial_delay=0, exceptions=(ValueError,))
-        def fn():
-            calls.append(1)
-            return "ok"
-
-        assert fn() == "ok"
-        assert len(calls) == 1
-
-    def test_retries_then_succeeds(self):
-        from utils.utils import retry_with_backoff
-        calls = []
-
-        @retry_with_backoff(max_retries=3, initial_delay=0, exceptions=(ValueError,))
-        def fn():
-            calls.append(1)
-            if len(calls) < 3:
-                raise ValueError("not yet")
-            return "done"
-
-        with patch("utils.utils.time.sleep"):
-            result = fn()
-        assert result == "done"
-        assert len(calls) == 3
-
-    def test_raises_after_exhausting_retries(self):
-        from utils.utils import retry_with_backoff
-
-        @retry_with_backoff(max_retries=2, initial_delay=0, exceptions=(ValueError,))
-        def fn():
-            raise ValueError("always")
-
-        with patch("utils.utils.time.sleep"):
-            with pytest.raises(ValueError, match="always"):
-                fn()
-
-    def test_unspecified_exception_not_caught(self):
-        from utils.utils import retry_with_backoff
-
-        @retry_with_backoff(max_retries=2, initial_delay=0, exceptions=(ValueError,))
-        def fn():
-            raise RuntimeError("unexpected")
-
-        with pytest.raises(RuntimeError):
-            fn()
-
-    def test_uses_max_retries_from_config_when_none(self):
-        from utils.utils import retry_with_backoff
-        calls = []
-
-        @retry_with_backoff(initial_delay=0, exceptions=(ValueError,))
-        def fn():
-            calls.append(1)
-            raise ValueError("fail")
-
-        with patch("utils.utils.time.sleep"):
-            with patch("utils.user_config.get_agent_config", return_value={"maxRetries": 1}):
-                with pytest.raises(ValueError):
-                    fn()
-        assert len(calls) == 2  # 1 attempt + 1 retry

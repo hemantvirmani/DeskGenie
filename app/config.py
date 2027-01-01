@@ -18,18 +18,12 @@ SINGLE_INSTANCE_PORT = 41954   # Held while the desktop app runs, so that a seco
 # Internal Engine Constants
 # =============================================================================
 
-AGENT_TIMEOUT_SECONDS = 180  # 3 minutes max per question
 DUE_CHECK_SECONDS = 5  # How late a reminder or a scheduled skill can be
 CONFIRMATION_TIMEOUT = 300  # Seconds to wait for the user to answer yes or no; no answer means no
 
 FILES_DIR = "files"
 OLLAMA_CONTEXT_TOKENS = 32_768  # The instructions and tools alone need over 6,000. Ollama silently drops what does not fit
 MAX_READ_FILE_BYTES = 200_000  # read_file puts the whole file in the prompt
-
-# API Timeouts (in seconds)
-FETCH_TIMEOUT = 15
-SUBMIT_TIMEOUT = 60
-WEBPAGE_TIMEOUT = 30
 
 # MCP servers
 MCP_CONNECT_TIMEOUT = 30
@@ -47,7 +41,6 @@ MAX_TOOL_TEXT_CHARS = 50_000  # Longer pages, PDFs and API responses are cut to 
 # Display Configuration
 QUESTION_PREVIEW_LENGTH = 200  # Characters to show in question preview
 ERROR_MESSAGE_LENGTH = 100  # Characters to show in error messages
-SEPARATOR_WIDTH = 60  # Width of separator lines
 
 ARXIV_TIMEOUT_SECONDS = 30  # Max wait for ArXiv loader before giving up
 WIKI_QUERY_MAX_CHARS = 300  # Wikipedia rejects longer search queries

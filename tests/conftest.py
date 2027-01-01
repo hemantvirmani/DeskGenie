@@ -72,16 +72,6 @@ def sample_chat():
     }
 
 
-@pytest.fixture
-def sample_results():
-    """Three (task_id, question, answer) tuples."""
-    return [
-        ("tid-1", "What is the capital of France?", "Paris"),
-        ("tid-2", "What is 2+2?", "4"),
-        ("tid-3", "Who wrote Hamlet?", "Shakespeare"),
-    ]
-
-
 # ---------------------------------------------------------------------------
 # The API of the page
 # ---------------------------------------------------------------------------

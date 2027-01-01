@@ -8,11 +8,9 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from utils.langfuse_tracking import (
     track_session,
-    track_question_processing,
     track_agent_execution,
     get_llm_callbacks,
     track_tool_call,
-    create_span,
 )
 
 
@@ -79,26 +77,6 @@ class TestTrackSessionDisabled:
 # ---------------------------------------------------------------------------
 # track_question_processing — disabled path
 # ---------------------------------------------------------------------------
-
-class TestTrackQuestionProcessingDisabled:
-    def test_yields_none_when_disabled(self):
-        with patch("utils.langfuse_tracking.tracker", _disabled_tracker()):
-            with track_question_processing("task-1", "What is 2+2?") as span:
-                assert span is None
-
-    def test_body_executes(self):
-        ran = []
-        with patch("utils.langfuse_tracking.tracker", _disabled_tracker()):
-            with track_question_processing("tid", "q") as span:
-                ran.append(span)
-        assert ran == [None]
-
-    def test_exception_propagates(self):
-        with patch("utils.langfuse_tracking.tracker", _disabled_tracker()):
-            with pytest.raises(RuntimeError):
-                with track_question_processing("tid", "q"):
-                    raise RuntimeError("fail")
-
 
 # ---------------------------------------------------------------------------
 # Decorators — disabled path (function returned unchanged)
@@ -228,18 +206,6 @@ class TestDecoratorsEnabled:
 # create_span — disabled path
 # ---------------------------------------------------------------------------
 
-class TestCreateSpanDisabled:
-    def test_returns_none_when_disabled(self):
-        with patch("utils.langfuse_tracking.tracker", _disabled_tracker()):
-            result = create_span("my_span")
-        assert result is None
-
-    def test_returns_none_with_metadata(self):
-        with patch("utils.langfuse_tracking.tracker", _disabled_tracker()):
-            result = create_span("span", input_data={"q": "hi"}, metadata={"k": "v"})
-        assert result is None
-
-
 # ---------------------------------------------------------------------------
 # Context managers and manual spans â€” enabled path
 # ---------------------------------------------------------------------------
@@ -262,32 +228,6 @@ class TestEnabledContextManagers:
         assert kwargs["metadata"]["project"] == "UnitProject"
         assert kwargs["metadata"]["tags"] == ["UnitProject"]
         client.flush.assert_called_once()
-
-    def test_track_question_processing_creates_span(self):
-        client = MagicMock()
-        span = MagicMock()
-        client.start_as_current_observation.return_value.__enter__.return_value = span
-        mock_tracker = _enabled_tracker(client)
-
-        with patch("utils.langfuse_tracking.tracker", mock_tracker):
-            with track_question_processing("task-abcdef", "q" * 400) as yielded:
-                assert yielded is span
-
-        kwargs = client.start_as_current_observation.call_args.kwargs
-        assert kwargs["name"] == "Question_task-abc"
-        assert kwargs["input"]["task_id"] == "task-abcdef"
-        assert len(kwargs["input"]["question"]) == 300
-
-    def test_create_span_returns_client_span(self):
-        client = MagicMock()
-        client.start_observation.return_value = "span-context"
-        mock_tracker = _enabled_tracker(client)
-
-        with patch("utils.langfuse_tracking.tracker", mock_tracker):
-            result = create_span("manual", input_data={"a": 1}, metadata={"b": 2})
-
-        assert result == "span-context"
-        client.start_observation.assert_called_once_with(name="manual", input={"a": 1}, metadata={"b": 2})
 
 
 # ---------------------------------------------------------------------------
