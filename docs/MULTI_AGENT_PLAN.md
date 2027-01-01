@@ -76,6 +76,25 @@ The current agent calls them when it decides to delegate.
 
 ---
 
+## Tools considered
+
+Checked on 2026-12-30 and 2027-01-01. All of these are mainly tools for **writing software** with many coding
+agents. None is a library to put inside DeskGenie.
+
+| Tool | Pros | Cons |
+|---|---|---|
+| [metaswarm](https://github.com/dsifry/metaswarm) | Free; works inside Claude Code; strong review and test steps | Heavy process (31 agents) for a one-person project; Windows support unclear |
+| [Gas Town](https://github.com/gastownhall/gastown) | Free; runs 20–30 agents; keeps work after restarts | Its own page now recommends its successor, Gas City; needs WSL for its full features on Windows; [one report](https://rywalker.com/research/gastown) puts it at about $100 an hour |
+| [Gas City](https://github.com/gastownhall/gascity) | Successor of Gas Town | Not evaluated yet |
+| [Conductor](https://www.conductor.build/) (conductor.build) | Easy way to run coding agents side by side | Mac only |
+| [Conductor](https://github.com/microsoft/conductor) (Microsoft) | Free; runs on Windows; fixed steps in a file | Separate command-line tool for Copilot and Claude, not OpenRouter |
+
+**Result:** use none of them in DeskGenie. LangGraph, which DeskGenie already has, can run a web agent and a
+local agent at the same time, as in the options above. Each extra agent adds cost and new ways to fail, so wait
+until real requests are too slow for a single agent.
+
+---
+
 ## Recommendation
 
 **Start with Option C, then evolve to Option A.**
