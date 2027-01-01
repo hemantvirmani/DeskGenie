@@ -1,9 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
+import { FileText, Files, FolderOpen, Globe, Image, Table } from 'lucide-react'
 import MessageBubble from './MessageBubble'
 import ChatInput from './ChatInput'
+import Logo from './Logo'
 import { sendMessage } from '../api'
 import { UIStrings } from '../uiStrings'
 import { LogStrings, formatLog } from '../logStrings'
+
+const EXAMPLE_ICONS = [FileText, Image, Files, Table, Globe, FolderOpen]
 
 function ChatWindow({ messages, addMessage, updateLastMessage, addLog, onNewChat, activeGroupId }) {
   const [isLoading, setIsLoading] = useState(false)
@@ -75,19 +79,28 @@ function ChatWindow({ messages, addMessage, updateLastMessage, addLog, onNewChat
         <div className="max-w-[760px] mx-auto px-6 pt-3 pb-8 flex flex-col gap-6">
           {messages.length === 0 ? (
             <div className="pt-[7vh]">
-              <h2 className="mb-1.5 text-[28px] leading-tight font-semibold">{UIStrings.WELCOME_TITLE}</h2>
+              <h2 className="mb-2 flex items-center gap-3.5 font-serif text-[34px] leading-tight">
+                <Logo className="w-11 h-auto flex-shrink-0" />
+                {UIStrings.WELCOME_TITLE}
+              </h2>
               <p className="mb-6 text-mute">{UIStrings.WELCOME_SUBTITLE}</p>
-              <div className="grid lg:grid-cols-2 gap-x-8 gap-y-1">
-                {UIStrings.WELCOME_EXAMPLES.map(({ title, request }) => (
-                  <button
-                    key={title}
-                    onClick={() => fillExample(request)}
-                    className="self-start p-2.5 -ml-2.5 rounded-lg text-sm leading-normal text-left transition-colors hover:bg-soft"
-                  >
-                    <span className="block font-medium">{title}</span>
-                    <span className="block text-mute">{request}</span>
-                  </button>
-                ))}
+              <div className="grid lg:grid-cols-2 gap-3">
+                {UIStrings.WELCOME_EXAMPLES.map(({ title, request }, index) => {
+                  const Icon = EXAMPLE_ICONS[index]
+                  return (
+                    <button
+                      key={title}
+                      onClick={() => fillExample(request)}
+                      className="example"
+                    >
+                      <span className="example-icon"><Icon className="w-[18px] h-[18px]" strokeWidth={1.75} /></span>
+                      <span>
+                        <span className="block font-medium">{title}</span>
+                        <span className="block text-mute">{request}</span>
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
             </div>
           ) : (

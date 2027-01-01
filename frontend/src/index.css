@@ -4,18 +4,20 @@
 
 :root {
   color-scheme: light dark;
-  --page: light-dark(#ffffff, #171a1b);
-  --side: light-dark(#f3f5f5, #1f2324);
-  --box: light-dark(#ffffff, #1f2324);
-  --soft: light-dark(#eaeeee, #2a3032);
-  --ink: light-dark(#1b1f20, #eceeee);
-  --mute: light-dark(#596163, #a6aeb0);
-  --line: light-dark(#e4e8e8, #303638);
-  --edge: light-dark(#cfd6d6, #434a4d);
-  --off: light-dark(#869092, #7a8386);
+  --page: light-dark(#faf9f5, #262624);
+  --side: light-dark(#f1efe7, #1f1e1c);
+  --box: light-dark(#ffffff, #30302d);
+  --soft: light-dark(#e6e2d6, #3a3935);
+  --mine: light-dark(#dcebea, #28403f);
+  --ask: light-dark(#f8ecdb, #40332a);
+  --ink: light-dark(#1f1e1b, #f2f0e9);
+  --mute: light-dark(#636057, #b0ada2);
+  --line: light-dark(#e6e3d9, #3d3c38);
+  --edge: light-dark(#d6d2c6, #504e48);
+  --off: light-dark(#8a867a, #8a877c);
   --accent: light-dark(#0f6674, #7cc7d1);
   --on-accent: light-dark(#ffffff, #0b2226);
-  --warn: light-dark(#9a4a00, #f0b070);
+  --warn: light-dark(#9c4221, #eda57f);
 }
 
 /* Set by appearance.js. Anything else follows Windows. */
@@ -81,6 +83,28 @@
     @apply appearance-none pr-8 truncate cursor-pointer bg-no-repeat;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23808a8c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
     background-position: right 10px center;
+  }
+
+  /* An example request on the first screen. Each has its own color. */
+  .example {
+    --tint: light-dark(#b4492a, #ee9a7c);
+    @apply p-3.5 rounded-[14px] flex items-start gap-3 text-sm leading-normal text-left bg-box border border-line transition-colors;
+  }
+
+  .example:nth-child(2) { --tint: light-dark(#8a4a8f, #d39ad8); }
+  .example:nth-child(3) { --tint: light-dark(#8a6100, #e2b862); }
+  .example:nth-child(4) { --tint: light-dark(#3f7336, #9ccb8f); }
+  .example:nth-child(5) { --tint: light-dark(#2f66a8, #93bdf0); }
+  .example:nth-child(6) { --tint: light-dark(#0f6674, #7cc7d1); }
+
+  .example:hover {
+    border-color: var(--tint);
+  }
+
+  .example-icon {
+    @apply w-9 h-9 rounded-[10px] flex-shrink-0 grid place-items-center;
+    color: var(--tint);
+    background: color-mix(in srgb, var(--tint) 14%, transparent);
   }
 
   .link {

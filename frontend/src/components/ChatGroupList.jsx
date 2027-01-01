@@ -70,7 +70,7 @@ function ChatGroupList({
         {(needsAnswer || group.unread) && (
           <span
             title={needsAnswer ? undefined : UIStrings.UNREAD_CHAT}
-            className={`pr-2.5 text-xs font-medium group-hover:hidden group-focus-within:hidden ${needsAnswer ? 'text-warn' : 'text-accent'}`}
+            className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-medium group-hover:hidden group-focus-within:hidden ${needsAnswer ? 'bg-ask text-warn' : 'bg-mine text-accent'}`}
           >
             {needsAnswer ? UIStrings.CHAT_NEEDS_ANSWER : UIStrings.CHAT_NEW}
           </span>

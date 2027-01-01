@@ -18,7 +18,7 @@ function ConfirmationBox({ confirmation }) {
   }
 
   return (
-    <div className="p-4 rounded-[14px] border border-line">
+    <div className="p-4 rounded-[14px] bg-ask">
       <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{confirmation.question}</p>
       <div className="flex gap-2 mt-3.5">
         <button
@@ -31,7 +31,7 @@ function ConfirmationBox({ confirmation }) {
         <button
           onClick={() => sendAnswer(false)}
           disabled={sending}
-          className="btn btn-line"
+          className="btn btn-line !border-edge"
         >
           {UIStrings.CONFIRM_NO}
         </button>

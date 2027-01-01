@@ -21,7 +21,7 @@ const COMPONENTS = {
 const MessageBubble = memo(function MessageBubble({ message }) {
   if (message.role === 'user') {
     return (
-      <p className="self-end max-w-[80%] px-4 py-2.5 rounded-2xl bg-soft whitespace-pre-wrap [overflow-wrap:anywhere]">
+      <p className="self-end max-w-[80%] px-4 py-2.5 rounded-2xl bg-mine whitespace-pre-wrap [overflow-wrap:anywhere]">
         {message.content}
       </p>
     )
