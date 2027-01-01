@@ -18,6 +18,7 @@ export const ConsoleStrings = {
   // Chat operations
   CHAT_SAVE_FAILED: 'Failed to save chat: {error}',
   CHAT_DELETE_FAILED: 'Failed to delete chat: {error}',
+  STOP_FAILED: 'Failed to stop: {error}',
   
   // API operations
   API_REQUEST_FAILED: 'API request failed: {error}',

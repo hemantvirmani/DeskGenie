@@ -111,8 +111,12 @@ export const UIStrings = {
   INPUT_PLACEHOLDER: "Ask a question or give a command",
   INPUT_LABEL: "Your message",
   SEND: "Send",
+  SEND_NEXT: "Send next",
+  STOP: "Stop",
 
   // ChatWindow.jsx strings
+  NEXT_MESSAGE: "Next: {message}",
+  NEXT_REMOVE: "Don't send this",
   WELCOME_TITLE: "What can I do for you?",
   WELCOME_SUBTITLE: "Pick an example to edit and send, or type your own.",
   WELCOME_EXAMPLES: [
@@ -125,7 +129,12 @@ export const UIStrings = {
   ],
 
   // MessageBubble.jsx strings
-  PROCESSING_TEXT: "Processing...",
+  PROCESSING_TEXT: "Thinking",
+  STOPPED_TEXT: "Stopped. What was already done stays done.",
+  STEP_SHOW: "Show the step",
+  STEPS_SHOW: "Show the {count} steps",
+  STEPS_HIDE: "Hide the steps",
+  OPEN_ITEM: "Open {name}",
   INTERRUPTED_TEXT: "Processing was interrupted (DeskGenie was closed)",
 
   // ConfirmationBox.jsx strings

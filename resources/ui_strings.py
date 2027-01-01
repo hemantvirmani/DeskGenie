@@ -44,7 +44,7 @@ class AgentStrings:
     MCP_TOOLS_LOADED = "Loaded {count} MCP tool(s) from {servers} MCP server(s)"
     MCP_TOOLS_NONE_CONFIGURED = "No MCP servers configured — skipping MCP tool discovery"
     MCP_TOOLS_FAILED = "MCP tool loading failed: {error}"
-    MCP_TOOL_CALLED = "MCP: {server} › {tool}"
+    MCP_TOOL_CALLED = "Using {server}"
     MCP_APPROVAL_QUESTION = "{server} needs your approval ({tool}):"
     MCP_RISKY_QUESTION = "Allow this action in {server}?\n\n{tool}\n{arguments}"
     MCP_SIGN_IN_QUESTION = "You need to sign in to use {server}. Open your browser now?"
@@ -72,51 +72,51 @@ class ToolStrings:
     """Strings for tool operations."""
 
     # Web Search
-    WEBSEARCH_CALLED = "Web Search"
+    WEBSEARCH_CALLED = "Searching the web"
     WEBSEARCH_RESULTS = "Web Search Results: {count}"
 
     # Wikipedia
-    WIKI_SEARCH_CALLED = "Wikipedia"
+    WIKI_SEARCH_CALLED = "Searching Wikipedia"
     WIKI_RESULTS = "Wikipedia Results: {count} characters"
 
     # ArXiv
-    ARXIV_SEARCH_CALLED = "ArXiv Search"
+    ARXIV_SEARCH_CALLED = "Searching arXiv"
     ARXIV_RESULTS = "ArXiv Results: {count} characters"
 
     # YouTube
-    YOUTUBE_CALLED = "YouTube"
+    YOUTUBE_CALLED = "Checking a YouTube video"
     YOUTUBE_TRANSCRIPT_ERROR = "Failed to Get Transcript: {url}"
     ANALYZE_YOUTUBE_ERROR = "Error Analyzing YouTube Video: {url}"
 
     # Webpage
-    WEBPAGE_CONTENT_CALLED = "Web Page"
+    WEBPAGE_CONTENT_CALLED = "Reading a web page"
     WEBPAGE_CONTENT_RESULT = "Webpage Content: {count} characters"
 
     # Files
-    READ_FILE_CALLED = "Read File"
-    WRITE_TEXT_FILE_CALLED = "Write File"
-    PARSE_AUDIO_CALLED = "Audio File"
-    DOWNLOAD_FILE_CALLED = "Download File"
-    SET_REMINDER_CALLED = "Setting Reminder"
-    LIST_REMINDERS_CALLED = "Listing Reminders"
-    CANCEL_REMINDER_CALLED = "Canceling Reminder"
-    SCHEDULE_SKILL_CALLED = "Scheduling Skill"
-    LIST_SCHEDULES_CALLED = "Listing Schedules"
-    CANCEL_SCHEDULE_CALLED = "Canceling Schedule"
-    READ_CLIPBOARD_CALLED = "Reading Clipboard"
-    WRITE_CLIPBOARD_CALLED = "Copying to Clipboard"
+    READ_FILE_CALLED = "Reading a file"
+    WRITE_TEXT_FILE_CALLED = "Writing a file"
+    PARSE_AUDIO_CALLED = "Listening to audio"
+    DOWNLOAD_FILE_CALLED = "Downloading a file"
+    SET_REMINDER_CALLED = "Setting a reminder"
+    LIST_REMINDERS_CALLED = "Checking your reminders"
+    CANCEL_REMINDER_CALLED = "Canceling a reminder"
+    SCHEDULE_SKILL_CALLED = "Scheduling a skill"
+    LIST_SCHEDULES_CALLED = "Checking your schedules"
+    CANCEL_SCHEDULE_CALLED = "Canceling a schedule"
+    READ_CLIPBOARD_CALLED = "Reading your clipboard"
+    WRITE_CLIPBOARD_CALLED = "Copying to your clipboard"
 
     # Image Analysis
-    ANALYZE_IMAGE_CALLED = "Image Analysis"
+    ANALYZE_IMAGE_CALLED = "Looking at an image"
     ANALYZE_IMAGE_ERROR = "Error Analyzing Image: {file_name}"
 
     # HTTP Request
-    HTTP_REQUEST_CALLED = "HTTP {method}"
+    HTTP_REQUEST_CALLED = "Fetching from the web"
 
     # Python execution
-    EXECUTE_PYTHON_CALLED = "Run Python"
+    EXECUTE_PYTHON_CALLED = "Running Python code"
     RATE_LIMIT_WAIT = "Rate limited. Waiting {seconds}s before trying again..."
-    ASK_ADVISOR_CALLED = "Advisor"
+    ASK_ADVISOR_CALLED = "Asking the advisor"
 
 
 class DesktopToolStrings:
@@ -128,22 +128,22 @@ class DesktopToolStrings:
     """
 
     # PDF Tools
-    PDF_EDIT_PAGES = "Editing PDF Pages"
+    PDF_EDIT_PAGES = "Editing PDF pages"
     PDF_MERGE = "Merging PDFs"
-    PDF_SPLIT = "Splitting PDF"
-    PDF_TO_IMAGES = "Converting PDF to Images"
+    PDF_SPLIT = "Splitting a PDF"
+    PDF_TO_IMAGES = "Converting a PDF to images"
 
     # Image Tools
-    PROCESS_IMAGE = "Processing Image"
-    IMAGES_TO_PDF = "Converting Images to PDF"
+    PROCESS_IMAGE = "Editing an image"
+    IMAGES_TO_PDF = "Converting images to a PDF"
 
     # File Management Tools
-    BATCH_RENAME = "Renaming Files"
-    ORGANIZE_FILES = "Organizing Files"
-    FIND_DUPLICATES = "Finding Duplicates"
-    FIND_FILES = "Finding Files"
-    MOVE_OR_COPY_FILES = "Moving or Copying Files"
-    DELETE_FILES = "Deleting Files"
+    BATCH_RENAME = "Renaming files"
+    ORGANIZE_FILES = "Organizing files"
+    FIND_DUPLICATES = "Finding duplicates"
+    FIND_FILES = "Finding files"
+    MOVE_OR_COPY_FILES = "Moving or copying files"
+    DELETE_FILES = "Deleting files"
     CONFIRM_DELETE = "Move {count} to the Recycle Bin?\n{items}"
     CONFIRM_REPLACE_ONE = "Replace this file?"
     CONFIRM_REPLACE = "Replace these {count} files?"
@@ -155,19 +155,19 @@ class DesktopToolStrings:
     MORE_ITEMS = "... and {count} more"
 
     # Document Tools
-    CREATE_WORD = "Creating Word Document"
-    CREATE_EXCEL = "Creating Excel Workbook"
+    CREATE_WORD = "Creating a Word document"
+    CREATE_EXCEL = "Creating an Excel workbook"
     WORD_TO_PDF = "Converting Word to PDF"
-    OCR_IMAGE = "Extracting Text via OCR"
+    OCR_IMAGE = "Reading text in an image"
 
     # Media Tools
-    VIDEO_TO_AUDIO = "Extracting Audio"
-    COMPRESS_VIDEO = "Compressing Video"
-    GET_MEDIA_INFO = "Media Info"
+    VIDEO_TO_AUDIO = "Extracting audio"
+    COMPRESS_VIDEO = "Compressing a video"
+    GET_MEDIA_INFO = "Checking a media file"
 
     # Directory / System Tools
-    GET_DIRECTORY = "Get Directory"
-    LIST_DIRECTORY = "List Directory"
+    GET_DIRECTORY = "Finding a folder"
+    LIST_DIRECTORY = "Looking in a folder"
 
     # Opening Things
     OPEN_ITEM = "Opening"
@@ -208,6 +208,10 @@ class APIStrings:
     CHAT_COMPLETED_WITH_TIME = "Chat completed in {minutes}m {seconds}s"
     CHAT_FAILED = "Chat task failed: {error}"
     QUESTION_CLOSED = "This question is no longer open"
+    ITEM_NOT_FOUND = "This is not there anymore: {path}"
+    STOPPED_NOTE = "(The user stopped this request. Steps that had started: {steps})"
+    STOPPED_NO_STEPS = "none"
+    ITEM_IS_PROGRAM = "DeskGenie opens programs only when you ask for it in the chat: {path}"
 
     # Settings
     CONFIG_UNREADABLE = "DeskGenie can't read config.json. Fix this first: {error}"

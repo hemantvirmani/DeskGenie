@@ -60,15 +60,21 @@ Click **Settings** at the bottom left to change the appearance (light or dark), 
 - Right-click the tray icon to **Open** or **Quit**.
 - Only **one copy** runs at a time. Opening it again brings up the existing window.
 
-**🌐 About the web page:** it only accepts connections from **this computer**.
-
 ---
 
 <a name="examples"></a>
 
 ## 💬 What to ask
 
-A new chat shows a few examples. Click one to put it in the message box, then change it if you like and send it.
+A new chat shows a few examples. Click one to put it in the message box, then change it if you like and send it. The chat gets its name from your first message. To change the name, point at the chat in the list and click the pencil.
+
+**While DeskGenie works:**
+
+- One line shows what it is doing now. **Show the steps** lists everything it did, also after the answer has arrived.
+- **⏹️ Stop** ends the work. What was already done, such as a moved file, stays done.
+- You can already type your **next message**, also in another chat. It waits as "Next" until it is its turn, and until then you can remove it with the ✕.
+
+Below an answer, **Open** buttons open the files and folders that it names. Programs have no button.
 
 | | Try asking |
 | --- | --- |

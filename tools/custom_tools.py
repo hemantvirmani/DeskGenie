@@ -601,7 +601,7 @@ def ask_advisor(question: str) -> str:
 
 @tool
 @track_tool_call("http_request")
-@log_tool_call(S.HTTP_REQUEST_CALLED)
+@log_tool_call(S.HTTP_REQUEST_CALLED, detail_param=1)
 def http_request(method: str, url: str, headers_json: str = "{}", body_json: str = "{}") -> str:
     """Make an HTTP request with a custom method, headers, and JSON body.
 

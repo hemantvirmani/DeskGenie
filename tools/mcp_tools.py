@@ -39,6 +39,7 @@ from utils.confirmation import ask_user
 from utils.data_dir import APP_NAME
 from utils.langfuse_tracking import track_tool_call
 from utils.log_streamer import get_global_logger
+from utils.stopping import check_stopped
 from utils.mcp_oauth import get_auth
 from utils.user_config import get_mcp_server_name, get_mcp_servers
 
@@ -173,7 +174,7 @@ def _get_result_text(result: CallToolResult) -> str:
 
 def _build_tool(server_key: str, cfg: Dict[str, Any], tool: Tool) -> StructuredTool:
     """Wrap an MCP tool as a LangChain tool that also shows its use in the log."""
-    display = S.MCP_TOOL_CALLED.format(server=get_mcp_server_name(server_key), tool=tool.name)
+    display = S.MCP_TOOL_CALLED.format(server=get_mcp_server_name(server_key))
     name = _get_tool_name(server_key, tool.name)
 
     async def arun(**kwargs: Any) -> str:
@@ -187,7 +188,8 @@ def _build_tool(server_key: str, cfg: Dict[str, Any], tool: Tool) -> StructuredT
 
     @track_tool_call(name)
     def run(**kwargs: Any) -> str:
-        get_global_logger().tool_call(display)
+        check_stopped()
+        get_global_logger().tool_call(display, tool.name, tool.name)
         return asyncio.run(arun(**kwargs))
 
     return StructuredTool(

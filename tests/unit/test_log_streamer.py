@@ -174,7 +174,7 @@ class TestLogToolCallDecorator:
         with patch("utils.log_streamer.get_global_logger", return_value=logger):
             assert demo("a", beta="bee") == "ok"
 
-        logger.tool_call.assert_called_once_with("Demo Tool", "alpha=a, beta=bee")
+        logger.tool_call.assert_called_once_with("Demo Tool", "alpha=a, beta=bee", "a")
 
     def test_logs_selected_positional_detail(self):
         logger = MagicMock()
@@ -186,7 +186,7 @@ class TestLogToolCallDecorator:
         with patch("utils.log_streamer.get_global_logger", return_value=logger):
             demo("a", "b")
 
-        logger.tool_call.assert_called_once_with("Demo Tool", "beta=b")
+        logger.tool_call.assert_called_once_with("Demo Tool", "beta=b", "b")
 
     def test_logs_selected_keyword_detail(self):
         logger = MagicMock()
@@ -198,7 +198,7 @@ class TestLogToolCallDecorator:
         with patch("utils.log_streamer.get_global_logger", return_value=logger):
             demo("a", beta="b")
 
-        logger.tool_call.assert_called_once_with("Demo Tool", "beta=b")
+        logger.tool_call.assert_called_once_with("Demo Tool", "beta=b", "b")
 
     def test_missing_selected_detail_logs_empty_detail(self):
         logger = MagicMock()
@@ -210,7 +210,7 @@ class TestLogToolCallDecorator:
         with patch("utils.log_streamer.get_global_logger", return_value=logger):
             demo("a")
 
-        logger.tool_call.assert_called_once_with("Demo Tool", "")
+        logger.tool_call.assert_called_once_with("Demo Tool", "", "")
 
     def test_long_values_are_truncated(self):
         logger = MagicMock()
@@ -239,4 +239,17 @@ class TestLogToolCallDecorator:
             with pytest.raises(RuntimeError):
                 demo()
 
-        logger.tool_call.assert_called_once_with("Demo Tool", "")
+        logger.tool_call.assert_called_once_with("Demo Tool", "", "")
+
+    @pytest.mark.parametrize("value, about", [
+        ("cats", "cats"), (["a.pdf", "b.pdf"], "a.pdf, b.pdf"), ("import os\nprint(1)", ""), (5, "")])
+    def test_step_for_the_user(self, value, about):
+        entries = []
+
+        @log_tool_call("Demo")
+        def demo(alpha, beta=""):
+            return "ok"
+
+        with patch("utils.log_streamer.get_global_logger", return_value=LogStreamer(entries.append)):
+            demo(alpha=value)
+        assert entries[0]["step"] == {"name": "Demo", "about": about}

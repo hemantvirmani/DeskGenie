@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { PanelLeft, ScrollText, Settings2, X } from 'lucide-react'
 import ChatWindow from './components/ChatWindow'
 import ChatGroupList from './components/ChatGroupList'
@@ -7,24 +7,25 @@ import Settings from './components/Settings'
 import { api } from './api'
 import { UIStrings } from './uiStrings'
 import { Logger } from './consoleStrings'
+import { useRequests } from './useRequests'
 
 const UNREAD_CHECK_MS = 30000
+const SAVE_DELAY_MS = 1000
 
 // Helper functions for chat groups
 const generateGroupId = () => {
   return `group_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`
 }
 
-const generateGroupName = () => {
-  return `Chat - ${new Date().toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  })}`
-}
+const newGroup = () => ({
+  id: generateGroupId(),
+  name: UIStrings.NEW_CHAT_BUTTON,
+  hasNoName: true, // until the first message
+  messages: [],
+  logs: [],
+  createdAt: Date.now(),
+  updatedAt: Date.now()
+})
 
 function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -35,7 +36,38 @@ function App() {
   const [activeGroupId, setActiveGroupId] = useState(null)
   const [isLoaded, setIsLoaded] = useState(false)
   const logsEndRef = useRef(null)
-  const saveTimeoutRef = useRef(null)
+  const latestGroups = useRef([]) // the same as chatGroups, but never one drawing behind
+  const savedGroups = useRef(new Map()) // what is on disk, by ID
+
+  const updateGroups = (change) => {
+    latestGroups.current = change(latestGroups.current)
+    setChatGroups(latestGroups.current)
+  }
+
+  const updateGroup = (groupId, change) =>
+    updateGroups(groups => groups.map(group => group.id === groupId ? { ...group, ...change(group) } : group))
+
+  // Adds chats that come from the disk
+  const addSavedGroups = (chats) => {
+    const added = chats.filter(chat => !latestGroups.current.some(group => group.id === chat.id))
+    added.forEach(chat => savedGroups.current.set(chat.id, chat))
+    if (added.length) updateGroups(groups => [...added, ...groups])
+  }
+
+  // Saves a chat, unless nothing changed
+  const saveGroup = async (groupId) => {
+    const group = latestGroups.current.find(({ id }) => id === groupId)
+    if (!group || savedGroups.current.get(groupId) === group) return
+    savedGroups.current.set(groupId, group)
+    try {
+      await api.save_chat(group)
+    } catch (err) {
+      savedGroups.current.delete(groupId)
+      Logger.error('CHAT_SAVE_FAILED', { error: err.message })
+    }
+  }
+
+  const requests = useRequests({ updateGroup, saveGroup })
 
   // Get active group's data
   const activeGroup = chatGroups.find(g => g.id === activeGroupId)
@@ -61,37 +93,13 @@ function App() {
               msg.status === 'loading' ? { ...msg, status: 'interrupted', confirmation: undefined } : msg
             )
           }))
-          setChatGroups(sanitized)
+          addSavedGroups(sanitized)
           setActiveGroupId((sanitized.find(chat => !chat.unread) ?? sanitized[0]).id)
-        } else {
-          // No saved chats, create a default one
-          const newGroup = {
-            id: generateGroupId(),
-            name: generateGroupName(),
-            messages: [],
-            logs: [],
-            createdAt: Date.now(),
-            updatedAt: Date.now()
-          }
-          setChatGroups([newGroup])
-          setActiveGroupId(newGroup.id)
-          // Save the new default group
-          saveChat(newGroup)
         }
       } catch (err) {
         Logger.error('CHAT_LOAD_FAILED', { error: err.message })
-        // Create default group on error
-        const newGroup = {
-          id: generateGroupId(),
-          name: generateGroupName(),
-          messages: [],
-          logs: [],
-          createdAt: Date.now(),
-          updatedAt: Date.now()
-        }
-        setChatGroups([newGroup])
-        setActiveGroupId(newGroup.id)
       }
+      if (!latestGroups.current.length) createChatGroup()
       setIsLoaded(true)
     }
 
@@ -103,11 +111,7 @@ function App() {
     if (!isLoaded) return
     const addUnread = async () => {
       try {
-        const chats = await api.list_unread_chats()
-        setChatGroups(prev => {
-          const added = chats.filter(chat => !prev.some(group => group.id === chat.id))
-          return added.length ? [...added, ...prev] : prev
-        })
+        addSavedGroups(await api.list_unread_chats())
       } catch (err) {
         Logger.error('CHAT_LOAD_FAILED', { error: err.message })
       }
@@ -123,162 +127,50 @@ function App() {
     }
   }, [isLoaded])
 
-  // Save chat to API
-  const saveChat = useCallback(async (chat) => {
-    try {
-      await api.save_chat(chat)
-    } catch (err) {
-      Logger.error('CHAT_SAVE_FAILED', { error: err.message })
-    }
-  }, [])
-
-  // Delete chat from API
-  const deleteChatFromAPI = useCallback(async (chatId) => {
-    try {
-      await api.delete_chat(chatId)
-    } catch (err) {
-      Logger.error('CHAT_DELETE_FAILED', { error: err.message })
-    }
-  }, [])
-
-  // Auto-save active chat when it changes (debounced)
+  // Save every chat that changed, also one that got its answer while another chat is open
   useEffect(() => {
-    if (!isLoaded || !activeGroup) return
-
-    // Clear previous timeout
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current)
-    }
-
-    // Debounce save by 1 second
-    saveTimeoutRef.current = setTimeout(() => {
-      saveChat(activeGroup)
-    }, 1000)
-
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
-      }
-    }
-  }, [activeGroup, isLoaded, saveChat])
+    if (!isLoaded) return
+    const timer = setTimeout(() => chatGroups.forEach(({ id }) => saveGroup(id)), SAVE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [chatGroups, isLoaded])
 
   // Chat group management functions
   const createChatGroup = () => {
-    const newGroup = {
-      id: generateGroupId(),
-      name: generateGroupName(),
-      messages: [],
-      logs: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    }
-    setChatGroups(prev => [newGroup, ...prev])
-    setActiveGroupId(newGroup.id)
     setShowSettings(false)
-    saveChat(newGroup)
-    return newGroup.id
+    const unused = latestGroups.current.find(group => group.hasNoName && !group.messages.length)
+    if (unused) {
+      setActiveGroupId(unused.id)
+      return
+    }
+    const group = newGroup()
+    updateGroups(groups => [group, ...groups])
+    setActiveGroupId(group.id)
   }
 
-  const renameChatGroup = (groupId, newName) => {
-    setChatGroups(prev => prev.map(group => {
-      if (group.id === groupId) {
-        const updated = { ...group, name: newName.trim() || group.name, updatedAt: Date.now() }
-        saveChat(updated)
-        return updated
-      }
-      return group
-    }))
-  }
+  const renameChatGroup = (groupId, newName) =>
+    updateGroup(groupId, () => ({ name: newName.trim(), hasNoName: false, updatedAt: Date.now() }))
 
-  const deleteChatGroup = (groupId) => {
-    // Delete from API
-    deleteChatFromAPI(groupId)
-
-    setChatGroups(prev => {
-      const filtered = prev.filter(g => g.id !== groupId)
-
-      // If deleting active group, switch to another
-      if (groupId === activeGroupId) {
-        if (filtered.length > 0) {
-          setActiveGroupId(filtered[0].id)
-        } else {
-          // Create a new default group if none left
-          const newGroup = {
-            id: generateGroupId(),
-            name: generateGroupName(),
-            messages: [],
-            logs: [],
-            createdAt: Date.now(),
-            updatedAt: Date.now()
-          }
-          setActiveGroupId(newGroup.id)
-          saveChat(newGroup)
-          return [newGroup]
-        }
-      }
-      return filtered
-    })
+  const deleteChatGroup = async (groupId) => {
+    requests.cancel(groupId)
+    updateGroups(groups => groups.filter(({ id }) => id !== groupId))
+    if (groupId === activeGroupId) {
+      if (latestGroups.current.length) setActiveGroupId(latestGroups.current[0].id)
+      else createChatGroup()
+    }
+    try {
+      await api.delete_chat(groupId)
+    } catch (err) {
+      Logger.error('CHAT_DELETE_FAILED', { error: err.message })
+    }
   }
 
   const switchToGroup = (groupId) => {
     setShowSettings(false)
     setActiveGroupId(groupId)
-    const group = chatGroups.find(g => g.id === groupId)
-    if (group?.unread) {
-      const read = { ...group, unread: false }
-      setChatGroups(prev => prev.map(g => g.id === groupId ? read : g))
-      saveChat(read)
-    }
+    if (chatGroups.find(({ id }) => id === groupId)?.unread) updateGroup(groupId, () => ({ unread: false }))
   }
 
-  // Message management for active group
-  const addMessage = (message) => {
-    setChatGroups(prev => prev.map(group =>
-      group.id === activeGroupId
-        ? {
-            ...group,
-            messages: [...group.messages, message],
-            updatedAt: Date.now()
-          }
-        : group
-    ))
-  }
-
-  const updateLastMessage = (updatedMessage) => {
-    setChatGroups(prev => prev.map(group =>
-      group.id === activeGroupId
-        ? {
-            ...group,
-            messages: [
-              ...group.messages.slice(0, -1),
-              updatedMessage
-            ],
-            updatedAt: Date.now()
-          }
-        : group
-    ))
-  }
-
-  // Log management for active group
-  const addLog = (message, type = 'info') => {
-    const timestamp = new Date().toLocaleTimeString()
-    setChatGroups(prev => prev.map(group =>
-      group.id === activeGroupId
-        ? {
-            ...group,
-            logs: [...group.logs, { timestamp, message, type }]
-          }
-        : group
-    ))
-  }
-
-  const clearLogs = () => {
-    setChatGroups(prev => prev.map(group =>
-      group.id === activeGroupId
-        ? { ...group, logs: [], updatedAt: Date.now() }
-        : group
-    ))
-  }
+  const clearLogs = () => updateGroup(activeGroupId, () => ({ logs: [] }))
 
   // Bold the label before the first ":" in a log message
   const renderLogMessage = (message) => {
@@ -373,12 +265,14 @@ function App() {
         <main className={showSettings ? 'hidden' : 'flex-1 min-h-0 flex'}>
           <div className="flex-1 min-w-0">
             <ChatWindow
+              chatId={activeGroupId}
               messages={messages}
-              addMessage={addMessage}
-              updateLastMessage={updateLastMessage}
-              addLog={addLog}
+              queue={requests.queue.filter(({ groupId }) => groupId === activeGroupId)}
+              isRunning={requests.runningGroupId === activeGroupId}
+              onSend={(content) => requests.send(activeGroupId, content)}
+              onStop={requests.stop}
+              onRemoveNext={requests.remove}
               onNewChat={createChatGroup}
-              activeGroupId={activeGroupId}
             />
           </div>
 

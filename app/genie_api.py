@@ -1,20 +1,24 @@
 """What the page in the window can call, and the work that runs while the app is open."""
 
 import asyncio
+import os
 import threading
 import time
+from concurrent.futures import Future
 from contextlib import contextmanager
-from typing import Any, Callable, Coroutine, Dict, Iterator, List, Optional
+from typing import Any, Callable, Coroutine, Dict, Iterator, List, Optional, Tuple
 
 from agents.agents import DeskGenieAgent
 from tools.mcp_tools import get_server_tools
 from utils import chat_storage, schedules, settings
 from utils.confirmation import ChatAsker, set_asker
 from utils.langfuse_tracking import track_session
-from utils.log_streamer import LogStreamer, Logger, get_global_logger, set_global_logger
+from utils.launcher import find_paths, is_program, open_path
+from utils.log_streamer import LogStreamer, Logger, set_global_logger, set_request_logger
 from utils.memory import MemoryManager
 from utils.reminders import watch_reminders
 from utils.scheduler import get_scheduler, load_jobs
+from utils.stopping import StopSwitch, check_stopped, set_stop_switch
 from utils.user_config import get_memory_config
 from resources.ui_strings import APIStrings as S
 
@@ -41,11 +45,11 @@ class GenieApi:
         """
         self._send = send
         self._loop = loop
-        self._askers: Dict[str, ChatAsker] = {}
+        self._requests: Dict[str, Tuple[ChatAsker, StopSwitch]] = {}
 
     # --- Chat ---
 
-    def send_message(self, task_id: str, message: str, chat_id: Optional[str]) -> str:
+    def send_message(self, task_id: str, message: str, chat_id: Optional[str]) -> Optional[Dict[str, Any]]:
         """Send a message to the agent and wait for its answer.
 
         Args:
@@ -54,26 +58,39 @@ class GenieApi:
             chat_id: The chat it belongs to.
 
         Returns:
-            The answer.
+            The ``answer``, and the ``paths`` of files and folders in it that the user can open. None if the user
+            stopped the request.
         """
-        logger = LogStreamer(lambda entry: self._send({"taskId": task_id, "log": entry}))
+        switch = StopSwitch()
+        logger = LogStreamer(lambda entry: switch.is_stopped or self._send({"taskId": task_id, "log": entry}))
         asker = ChatAsker(lambda question: self._send({"taskId": task_id, "question": question}))
-        self._askers[task_id] = asker
-        # Set this request's logger as global so tools can access it
-        previous_logger = get_global_logger()
-        set_global_logger(logger)
-        try:
+
+        def work() -> str:
             # Handle memory slash commands before invoking the agent
             if message.strip().lower().startswith("/clear-"):
                 return _handle_memory_command(message)
+            set_request_logger(logger)
             set_asker(asker)
+            set_stop_switch(switch)
             return _run_agent(task_id, message, chat_id, logger)
+
+        self._requests[task_id] = (asker, switch)
+        ended = threading.Event()
+        switch.add_action(asker.close)
+        switch.add_action(ended.set)
+        try:
+            result = _start(work)
+            result.add_done_callback(lambda _: ended.set())
+            ended.wait()  # a stopped request does not wait for its last step
+            if switch.is_stopped:
+                return None
+            answer = result.result()
+            return {"answer": answer, "paths": find_paths(answer)}
         except Exception as e:
             logger.error(S.CHAT_FAILED.format(error=str(e)))
             raise
         finally:
-            set_global_logger(previous_logger)
-            del self._askers[task_id]
+            del self._requests[task_id]
 
     def answer_question(self, task_id: str, question_id: str, approved: bool) -> None:
         """Answer the yes/no question a tool is waiting on.
@@ -86,9 +103,34 @@ class GenieApi:
         Raises:
             ValueError: If that question is no longer open.
         """
-        asker = self._askers.get(task_id)
-        if not asker or not asker.answer(question_id, approved):
+        request = self._requests.get(task_id)
+        if not request or not request[0].answer(question_id, approved):
             raise ValueError(S.QUESTION_CLOSED)
+
+    def stop_message(self, task_id: str) -> None:
+        """Stop a request. A step that is running may still finish, but no other starts.
+
+        Args:
+            task_id: The request to stop. Nothing happens if it has ended.
+        """
+        if request := self._requests.get(task_id):
+            request[1].stop()
+
+    def open_item(self, path: str) -> None:
+        """Open a file or folder that an answer names.
+
+        Args:
+            path: One of the ``paths`` of an answer.
+
+        Raises:
+            ValueError: If it is gone, or a program.
+            OSError: If no app can open it.
+        """
+        if not os.path.exists(path):
+            raise ValueError(S.ITEM_NOT_FOUND.format(path=path))
+        if is_program(path):
+            raise ValueError(S.ITEM_IS_PROGRAM.format(path=path))
+        open_path(path)
 
     # --- Saved chats ---
 
@@ -156,10 +198,24 @@ def open_api(send: Send) -> Iterator[GenieApi]:
         yield api
     finally:
         # Waiting tools and sign-ins would keep the app running
-        for asker in list(api._askers.values()):
-            asker.close()
+        for _, switch in list(api._requests.values()):
+            switch.stop()
         _run(_stop_background_work(), loop)
         loop.call_soon_threadsafe(loop.stop)
+
+
+def _start(work: Callable[[], Any]) -> Future:
+    """Run a function in a thread of its own, which does not keep the app running."""
+    result: Future = Future()
+
+    def run() -> None:
+        try:
+            result.set_result(work())
+        except Exception as e:
+            result.set_exception(e)
+
+    threading.Thread(target=run, daemon=True, name="deskgenie-request").start()
+    return result
 
 
 def _run(work: Coroutine, loop: asyncio.AbstractEventLoop) -> Any:
@@ -188,10 +244,10 @@ async def _stop_background_work() -> None:
 
 
 def _extract_chat_history(chat_id: Optional[str]) -> list:
-    """Load the last N completed Q&A pairs from a saved chat for context injection.
+    """Load the last N completed or stopped Q&A pairs from a saved chat for context injection.
 
     Only includes pairs where the assistant responded successfully (non-empty content,
-    no loading/interrupted status). The current in-progress message is never included
+    no loading/interrupted status) or the user stopped it. The current in-progress message is never included
     because it has no assistant response yet.
 
     Args:
@@ -216,16 +272,23 @@ def _extract_chat_history(chat_id: Optional[str]) -> list:
     while i < len(messages) - 1:
         user_msg = messages[i]
         asst_msg = messages[i + 1]
+        answer = _describe_stopped(asst_msg) if asst_msg.get("status") == "stopped" else asst_msg.get("content", "")
         if (user_msg.get("role") == "user"
                 and asst_msg.get("role") == "assistant"
                 and asst_msg.get("status") not in ("loading", "interrupted")
-                and asst_msg.get("content", "").strip()):
-            pairs.append({"user": user_msg["content"], "assistant": asst_msg["content"]})
+                and answer.strip()):
+            pairs.append({"user": user_msg["content"], "assistant": answer})
             i += 2
         else:
             i += 1
 
     return pairs[-max_pairs:]
+
+
+def _describe_stopped(answer: Dict[str, Any]) -> str:
+    """Say in the history that a request was stopped, so that a message such as "no, the other folder" makes sense."""
+    steps = [f"{step['name']} {step['about']}".strip() for step in answer.get("steps", [])]
+    return S.STOPPED_NOTE.format(steps="; ".join(steps) or S.STOPPED_NO_STEPS)
 
 
 def _handle_memory_command(command: str) -> str:
@@ -258,6 +321,7 @@ def _run_agent(task_id: str, message: str, chat_id: Optional[str], logger: Logge
         episodic_context, semantic_context = memory.build_context(message, chat_id)
         result = DeskGenieAgent(logger=logger)(
             message, chat_history=chat_history, episodic_context=episodic_context, semantic_context=semantic_context)
+        check_stopped()  # what is unfinished should not be remembered
         if span:
             span.update(output=result)
 

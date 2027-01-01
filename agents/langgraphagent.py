@@ -31,6 +31,7 @@ from tools.desktop_tools import get_desktop_tools_list
 from tools.mcp_tools import get_mcp_tools_list
 from utils.langfuse_tracking import track_agent_execution
 from utils.log_streamer import ConsoleLogger, Logger
+from utils.stopping import RequestStopped, check_stopped
 from resources.ui_strings import AgentStrings as S
 from resources.state_strings import StateKeys as SK, AgentReturns as AR
 from resources.error_strings import AgentErrors as AE
@@ -151,6 +152,7 @@ class LangGraphAgent:
 
         response = None
         for attempt in range(max_retries + 1):
+            check_stopped()
             try:
                 response = self.llm_client_with_tools.invoke(messages_to_send)
             except Exception as e:
@@ -211,6 +213,8 @@ class LangGraphAgent:
 
             # Valid response (has tool calls or non-empty content) - exit retry loop
             break
+
+        check_stopped()  # so that no tool starts
 
         # If no tool calls, set the final answer
         assert response is not None
@@ -302,6 +306,9 @@ class LangGraphAgent:
             chat_history: Prior Q&A pairs from the current chat session
             episodic_context: Formatted past episodes from other chat sessions
             semantic_context: Distilled user facts from semantic_memory.md
+
+        Raises:
+            RequestStopped: If the user stopped the request.
         """
 
         truncated_q = f"{question[:50]}..." if len(question) > 50 else question
@@ -336,6 +343,8 @@ class LangGraphAgent:
             self.logger.result(S.FINAL_ANSWER.format(answer=truncated_ans))
             return answer
 
+        except RequestStopped:
+            raise
         except GraphRecursionError:
             self.logger.warning(S.LANGGRAPH_RECURSION_LIMIT)
             return AE.MAX_ITERATIONS

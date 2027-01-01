@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp, Square } from 'lucide-react'
 import { UIStrings } from '../uiStrings'
 
-function ChatInput({ message, setMessage, textareaRef, onSendMessage, disabled }) {
+function ChatInput({ message, setMessage, textareaRef, onSendMessage, onStop }) {
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (message.trim() && !disabled) {
+    if (message.trim()) {
       onSendMessage(message.trim())
       setMessage('')
     }
@@ -38,19 +38,31 @@ function ChatInput({ message, setMessage, textareaRef, onSendMessage, disabled }
           onKeyDown={handleKeyDown}
           placeholder={UIStrings.INPUT_PLACEHOLDER}
           aria-label={UIStrings.INPUT_LABEL}
-          disabled={disabled}
           rows={1}
-          className="flex-1 min-w-0 py-[5px] leading-[22px] bg-transparent placeholder:text-mute placeholder:whitespace-nowrap focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed resize-none overflow-x-hidden overflow-y-auto"
+          className="flex-1 min-w-0 py-[5px] leading-[22px] bg-transparent placeholder:text-mute placeholder:whitespace-nowrap focus-visible:outline-none resize-none overflow-x-hidden overflow-y-auto"
         />
-        <button
-          type="submit"
-          disabled={disabled || !message.trim()}
-          title={UIStrings.SEND}
-          aria-label={UIStrings.SEND}
-          className="btn-icon !rounded-full !bg-accent !text-on-accent hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none"
-        >
-          <ArrowUp className="w-[18px] h-[18px]" />
-        </button>
+        {onStop && (
+          <button
+            type="button"
+            onClick={onStop}
+            title={UIStrings.STOP}
+            aria-label={UIStrings.STOP}
+            className="btn-icon !rounded-full border border-edge !text-ink"
+          >
+            <Square className="w-3 h-3" fill="currentColor" />
+          </button>
+        )}
+        {(!onStop || message.trim()) && (
+          <button
+            type="submit"
+            disabled={!message.trim()}
+            title={onStop ? UIStrings.SEND_NEXT : UIStrings.SEND}
+            aria-label={onStop ? UIStrings.SEND_NEXT : UIStrings.SEND}
+            className="btn-icon !rounded-full !bg-accent !text-on-accent hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none"
+          >
+            <ArrowUp className="w-[18px] h-[18px]" />
+          </button>
+        )}
       </div>
     </form>
   )

@@ -18,10 +18,12 @@ const listeners = {}
 // Python calls this with the logs and questions of a running request
 window.onDeskGenieEvent = ({ taskId, ...event }) => listeners[taskId]?.(event)
 
-// Sends a message and returns the answer. Until then, onEvent gets { log } and { question } events.
-export const sendMessage = async (message, chatId, onEvent) => {
-  const taskId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  listeners[taskId] = (event) => onEvent({ ...event, taskId })
+export const newTaskId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+// Sends a message and returns { answer, paths }, or null if the user stopped it. Until then, onEvent gets
+// { log } and { question } events.
+export const sendMessage = async (taskId, message, chatId, onEvent) => {
+  listeners[taskId] = onEvent
   try {
     return await api.send_message(taskId, message, chatId)
   } finally {

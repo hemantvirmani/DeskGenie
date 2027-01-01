@@ -12,6 +12,7 @@ from langchain_core.messages import AIMessage
 
 from resources.ui_strings import APIStrings as S
 from utils.confirmation import ask_user
+from utils.log_streamer import get_global_logger
 from utils.settings import SettingsError
 
 
@@ -45,7 +46,8 @@ class TestForPywebview:
         """pywebview offers everything without an underscore to the page, also from attributes."""
         assert [name for name in dir(api) if not name.startswith("_")] == [
             "answer_question", "change_schedules", "delete_chat", "get_settings", "list_chats", "list_unread_chats",
-            "open_config_file", "save_chat", "save_settings", "send_message", "sign_in", "sign_out"]
+            "open_config_file", "open_item", "save_chat", "save_settings", "send_message", "sign_in", "sign_out",
+            "stop_message"]
 
     def test_answers_can_be_sent_as_json(self, api, sample_chat, tmp_config_dir):
         api.save_chat(sample_chat)
@@ -88,8 +90,9 @@ class TestSendMessage:
             return "A2"
 
         with patch("app.genie_api.DeskGenieAgent", side_effect=lambda logger: logger.tool_call("Web Search", "cats") or agent):
-            assert api.send_message("t1", "Q2", sample_chat["id"]) == "A2"
-        assert events[0] == {"taskId": "t1", "log": {"level": "tool", "message": "* Web Search: cats"}}
+            assert api.send_message("t1", "Q2", sample_chat["id"]) == {"answer": "A2", "paths": []}
+        assert events[0] == {"taskId": "t1", "log": {
+            "level": "tool", "message": "* Web Search: cats", "step": {"name": "Web Search", "about": ""}}}
         assert events[1]["log"]["level"] == "success" and len(events) == 2
         memory.post_run_index.assert_called_once_with(
             chat_id=sample_chat["id"], chat_name="Test Chat", msg_index=2, question="Q2", answer="A2")
@@ -103,7 +106,7 @@ class TestSendMessage:
     def test_memory_command_does_not_ask_the_agent(self, api, memory):
         memory.clear_episodic.return_value = "Cleared"
         with patch("app.genie_api.DeskGenieAgent") as agent:
-            assert api.send_message("t1", "/clear-episodic", None) == "Cleared"
+            assert api.send_message("t1", "/clear-episodic", None)["answer"] == "Cleared"
         agent.assert_not_called()
 
 
@@ -140,10 +143,67 @@ class TestQuestions:
             api.answer_question("t1", "stale", True)
         api.answer_question("t1", question_id, approved)
         thread.join(20)
-        assert results == ["finished"] and recycle.called is approved
+        assert results == [{"answer": "finished", "paths": []}] and recycle.called is approved
         assert [e["question"] for e in events if "question" in e][1:] == [None]  # the page removes the question
         with pytest.raises(ValueError):
             api.answer_question("t1", question_id, True)
+
+
+    def test_stop_answers_no_and_ends_the_request(self, api, events, delete):
+        question_id, thread, results, recycle = delete
+        api.stop_message("t1")
+        thread.join(5)
+        assert results == [None]
+        time.sleep(0.5)  # the work ends by itself
+        recycle.assert_not_called()
+        assert not [e for e in events if e.get("log", {}).get("level") == "error"]
+        api.stop_message("t1")  # too late, but no problem
+
+
+class TestStopping:
+    def test_the_page_does_not_wait_and_nothing_is_remembered(self, api, events):
+        started, go_on = threading.Event(), threading.Event()
+
+        def agent(message, **context):
+            started.set()
+            go_on.wait(10)
+            get_global_logger().info("too late")
+            return "answer"
+
+        with patch("app.genie_api.MemoryManager") as memory, patch("app.genie_api.DeskGenieAgent", return_value=agent):
+            memory.return_value.build_context.return_value = ("", "")
+            thread, results = _in_thread(lambda: api.send_message("t1", "hi", "chat"))
+            assert started.wait(10)
+            api.stop_message("t1")
+            thread.join(5)
+            assert results == [None]
+            go_on.set()
+            _wait_for(lambda: not [t for t in threading.enumerate() if t.name == "deskgenie-request"])
+            memory.return_value.post_run_index.assert_not_called()
+        assert events == []
+
+
+class TestOpenItem:
+    def test_opens_what_an_answer_names(self, api, tmp_dir):
+        path = tmp_dir / "report.pdf"
+        path.write_text("x")
+        with patch("app.genie_api.MemoryManager") as memory, \
+             patch("app.genie_api.DeskGenieAgent", return_value=lambda message, **context: f"Saved to {path}."):
+            memory.return_value.build_context.return_value = ("", "")
+            [found] = api.send_message("t1", "make it", None)["paths"]
+        with patch("app.genie_api.open_path") as open_path:
+            api.open_item(found)
+            open_path.assert_called_once_with(str(path))
+
+    def test_refuses_programs_and_missing_files(self, api, tmp_dir):
+        program = tmp_dir / "run.bat"
+        program.write_text("x")
+        program.chmod(0o755)
+        with patch("app.genie_api.open_path") as open_path:
+            for path in (program, tmp_dir / "gone.pdf"):
+                with pytest.raises(ValueError, match=path.name):
+                    api.open_item(str(path))
+            open_path.assert_not_called()
 
 
 class TestQuitting:
@@ -154,8 +214,10 @@ class TestQuitting:
         async def never_signs_in(key):
             await asyncio.Event().wait()
 
+        answers = []
+
         def ask(message, **context):
-            return str(ask_user("Delete?"))
+            answers.append(ask_user("Delete?"))
 
         shown = []
         with patch("app.genie_api.get_scheduler"), patch("app.genie_api.load_jobs"), \
@@ -167,12 +229,13 @@ class TestQuitting:
              patch("utils.schedules.get_data_dir", return_value=tmp_dir):
             memory.return_value.build_context.return_value = ("", "")
             with genie_api.open_api(shown.append) as api:
-                chat, answers = _in_thread(lambda: api.send_message("t1", "delete it", None))
+                chat, results = _in_thread(lambda: api.send_message("t1", "delete it", None))
                 sign_in, errors = _in_thread(lambda: api.sign_in("gmail"))
                 _wait_for(lambda: shown)
             chat.join(5)
             sign_in.join(5)
-        assert answers == ["False"] and isinstance(errors[0], concurrent.futures.CancelledError)
+            _wait_for(lambda: answers)
+        assert answers == [False] and results == [None] and isinstance(errors[0], concurrent.futures.CancelledError)
 
 
 class TestSettings:
