@@ -1,6 +1,8 @@
 """Unit tests for utils/memory/memory_manager.py — no ChromaDB, no LLM."""
 
 import json
+import threading
+import time
 import pytest
 from unittest.mock import patch, MagicMock
 from utils.memory.memory_manager import (
@@ -238,6 +240,45 @@ class TestRunDistillation:
         state = _load_distillation_state()
         assert state["episodes_since_last_distillation"] == 4
         assert state["last_distilled_at"] == 12.0
+
+    def test_an_answer_saved_meanwhile_is_left_for_the_next_distillation(self, tmp_memory_dir):
+        cfg = {"enabled": True, "semantic": {"enabled": True}}
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.memory_manager.time.time", return_value=100.0) as clock:
+
+            def distill(last_distilled_at):
+                clock.return_value = 130.0  # the LLM needs 30 seconds
+                return True
+
+            with patch("utils.memory.distiller.run_distillation", side_effect=distill):
+                MemoryManager().run_distillation()
+        assert _load_distillation_state()["last_distilled_at"] == 100.0
+
+    def test_the_hourly_job_and_an_answer_take_turns(self, tmp_memory_dir):
+        """The second one starts where the first one ended, and does not undo what it saved."""
+        cfg = {"enabled": True, "semantic": {"enabled": True, "distillationEveryN": 1}}
+        running, most_at_once, seen = [], [], []
+
+        def distill(last_distilled_at):
+            running.append(1)
+            most_at_once.append(len(running))
+            seen.append(last_distilled_at)
+            time.sleep(0.2)
+            running.pop()
+            return len(seen) == 1  # nothing new is left for the second one
+
+        with patch("utils.memory.memory_manager.get_memory_config", return_value=cfg), \
+             patch("utils.memory.distiller.run_distillation", side_effect=distill):
+            threads = [threading.Thread(target=MemoryManager().run_distillation),
+                       threading.Thread(target=MemoryManager()._maybe_distill, args=(cfg,))]
+            for thread in threads:
+                thread.start()
+                time.sleep(0.05)
+            for thread in threads:
+                thread.join()
+        assert most_at_once == [1, 1]
+        assert seen[0] == 0.0 and seen[1] > 0
+        assert _load_distillation_state()["last_distilled_at"] == seen[1]
 
 
 # ---------------------------------------------------------------------------

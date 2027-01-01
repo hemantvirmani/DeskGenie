@@ -21,6 +21,7 @@ _SKIP_PATTERNS = (
 )
 
 _DISTILLATION_STATE_FILE = "distillation_state.json"
+_distilling = threading.RLock()  # an answer and the hourly job can both start a distillation
 
 
 def _load_distillation_state() -> dict:
@@ -162,22 +163,23 @@ class MemoryManager:
             return
 
         every_n = semantic_cfg.get("distillationEveryN", 20)
-        state = _load_distillation_state()
-        count = state.get("episodes_since_last_distillation", 0) + 1
+        with _distilling:
+            state = _load_distillation_state()
+            count = state.get("episodes_since_last_distillation", 0) + 1
 
-        if count >= every_n:
-            ran = self.run_distillation()
-            if not ran:
-                # Keep counter so we retry on the next episode
+            if count >= every_n:
+                ran = self.run_distillation()
+                if not ran:
+                    # Keep counter so we retry on the next episode
+                    _save_distillation_state({
+                        "episodes_since_last_distillation": count,
+                        "last_distilled_at": state.get("last_distilled_at", 0.0),
+                    })
+            else:
                 _save_distillation_state({
                     "episodes_since_last_distillation": count,
                     "last_distilled_at": state.get("last_distilled_at", 0.0),
                 })
-        else:
-            _save_distillation_state({
-                "episodes_since_last_distillation": count,
-                "last_distilled_at": state.get("last_distilled_at", 0.0),
-            })
 
     def run_distillation(self) -> bool:
         """Run semantic distillation immediately, regardless of the episode counter.
@@ -198,16 +200,17 @@ class MemoryManager:
             print(MM.SEMANTIC_SKIPPED_DISABLED)
             return False
 
-        state = _load_distillation_state()
-        last_distilled_at = state.get("last_distilled_at", 0.0)
-
         from utils.memory.distiller import run_distillation as _distill
-        ran = _distill(last_distilled_at=last_distilled_at)
-        if ran:
-            _save_distillation_state({
-                "episodes_since_last_distillation": 0,
-                "last_distilled_at": time.time(),
-            })
+        with _distilling:
+            state = _load_distillation_state()
+            last_distilled_at = state.get("last_distilled_at", 0.0)
+            started_at = time.time()  # episodes saved from now on are for the next distillation
+            ran = _distill(last_distilled_at=last_distilled_at)
+            if ran:
+                _save_distillation_state({
+                    "episodes_since_last_distillation": 0,
+                    "last_distilled_at": started_at,
+                })
         return ran
 
     def run_pruning(self) -> int:
