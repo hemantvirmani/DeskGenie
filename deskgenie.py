@@ -142,6 +142,7 @@ def _run_gui() -> None:
     import json
     from pathlib import Path
     import webview
+    from windows.icon import get_window_icon_path
     from windows.single_instance import acquire, focus_existing_window, release
     from windows.tray import create_tray
 
@@ -149,6 +150,11 @@ def _run_gui() -> None:
     if not acquire():
         focus_existing_window()
         sys.exit(0)
+
+    if sys.platform == 'win32' and not _is_frozen:
+        # Otherwise the taskbar shows the icon of python.exe
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('DeskGenie')
 
     from app.genie_api import open_api  # slow, so not before the check above
     from utils.user_config import get_preference
@@ -190,7 +196,7 @@ def _run_gui() -> None:
                 min_size=(800, 600),
             )
             window.events.closing += _on_closing
-            webview.start(_on_started, debug=os.environ.get('DESKGENIE_DEBUG') == '1')
+            webview.start(_on_started, debug=os.environ.get('DESKGENIE_DEBUG') == '1', icon=get_window_icon_path())
     finally:
         release()
 
