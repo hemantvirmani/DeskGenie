@@ -107,7 +107,7 @@ async def sign_in(server: str, url: str, oauth: Dict[str, Any]) -> None:
     if not _one_at_a_time.acquire(blocking=False):
         raise OAuthError(TE.MCP_SIGN_IN_BUSY)
     try:
-        await authorize_in_browser(get_auth(server, url, oauth), timeout=config.CONFIRMATION_TIMEOUT)
+        await _authorize(server, get_auth(server, url, oauth))
         _sign_ins[url] += 1
     finally:
         _one_at_a_time.release()
@@ -125,6 +125,17 @@ async def sign_out(server: str, url: str, oauth: Dict[str, Any], revoke: bool) -
     await get_auth(server, url, oauth).delete_tokens(revoke=revoke)
 
 
+async def _authorize(server: str, auth: UserAuth, challenge: Optional[Challenge] = None) -> None:
+    """Sign in with the browser, and explain it if the user gave no access there."""
+    try:
+        await authorize_in_browser(auth, challenge, timeout=config.CONFIRMATION_TIMEOUT)
+    except OAuthError as e:
+        # Google leaves "iss" out when it reports that the user refused, and the library checks that first
+        if e.reason in ("access_denied", "iss_missing"):
+            raise OAuthError(TE.MCP_SIGN_IN_NO_ACCESS.format(server=server), reason="access_denied") from e
+        raise
+
+
 async def _sign_in(
         server: str, url: str, sign_ins_before: int, auth: UserAuth, challenge: Optional[Challenge]) -> None:
     """Ask the user, then sign in with the browser."""
@@ -137,7 +148,7 @@ async def _sign_in(
             message = TE.MCP_SIGN_IN_NOBODY_TO_ASK if approved is None else TE.MCP_SIGN_IN_DECLINED
             raise SignInRefused(message.format(server=server), reason="access_denied")
         get_global_logger().info(S.MCP_SIGN_IN_WAITING.format(server=server))
-        await authorize_in_browser(auth, challenge, timeout=config.CONFIRMATION_TIMEOUT)
+        await _authorize(server, auth, challenge)
         _sign_ins[url] += 1
     finally:
         _one_at_a_time.release()

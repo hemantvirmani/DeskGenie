@@ -57,11 +57,14 @@ class _FakeGoogle(BaseHTTPRequestHandler):
                 "revocation_endpoint": f"{site}/revoke",
                 "response_types_supported": ["code"],
                 "token_endpoint_auth_methods_supported": ["client_secret_post", "client_secret_basic"],
-                "code_challenge_methods_supported": ["S256"]})
+                "code_challenge_methods_supported": ["S256"],
+                "authorization_response_iss_parameter_supported": True})
         if path == "/authorize":
             asked = dict(urllib.parse.parse_qsl(query))
             self.server.sign_ins.append(asked)
             answer = {"state": asked["state"], **self.server.sign_in_answer}
+            if "error" not in answer:  # Google promises "iss" for every answer, but leaves it out here
+                answer["iss"] = site
             return self._reply(302, {}, [("Location", f"{asked['redirect_uri']}?{urllib.parse.urlencode(answer)}")])
         return self._reply(404, {})
 
@@ -340,7 +343,7 @@ class TestSignIn:
         google.sign_in_answer = {"error": "access_denied"}
         with patch("tools.mcp_tools.get_global_logger") as logger:
             answer = _call("gmail_search_threads")
-        assert answer.startswith("Error")
+        assert answer == "Error: " + TE.MCP_SIGN_IN_NO_ACCESS.format(server="Gmail")
         logger.return_value.warning.assert_called_once_with(answer)
 
     def test_parallel_calls_sign_in_once(self, google, questions):
@@ -413,7 +416,7 @@ class TestAccounts:
 
     def test_user_refuses_in_the_browser(self, google):
         google.sign_in_answer = {"error": "access_denied"}
-        with pytest.raises(SettingsError, match="Gmail"):
+        with pytest.raises(SettingsError, match=TE.MCP_SIGN_IN_NO_ACCESS.format(server="Gmail")):
             asyncio.run(sign_in_account("gmail"))
         assert self._signed_in() == []
 
