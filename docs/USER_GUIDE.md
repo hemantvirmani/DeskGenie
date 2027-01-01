@@ -27,7 +27,7 @@
 2. Download **`DeskGenie-vX.X.X-windows.zip`**. Ignore the "Source code" archives, which GitHub adds automatically.
 3. **Extract** the zip anywhere.
 4. Run **`DeskGenie.exe`**.
-5. Click the **gear** at the top right, paste your OpenRouter key and click **Save**.
+5. Click **Settings** at the bottom left, then **Models**. Paste your OpenRouter key and click **Save**.
 
 ### 🔑 Where to get a key
 
@@ -38,7 +38,7 @@
 
 ### ⚙️ Settings
 
-Click the **gear** at the top right to change your key, the models, your Google sign-in, scheduled skills, folder names, where new files are saved, and memory. Changes apply to your next message.
+Click **Settings** at the bottom left to change the appearance (light or dark), your key, the models, your Google sign-in, scheduled skills, folder names, where new files are saved, and memory. Changes are saved at once and apply to your next message.
 
 > 💡 **Tip:** Your settings are saved in `%LOCALAPPDATA%\DeskGenie\config.json`. **Open config.json** in Settings opens it for everything else, which the [configuration guide](CONFIGURATION.md) explains. A `config.json` next to `DeskGenie.exe` is used only if that one does not exist.
 
@@ -60,15 +60,21 @@ Click the **gear** at the top right to change your key, the models, your Google 
 - Right-click the tray icon to **Open** or **Quit**.
 - Only **one copy** runs at a time. Opening it again brings up the existing window.
 
-**🌐 About the web page:** it only accepts connections from **this computer**.
-
 ---
 
 <a name="examples"></a>
 
 ## 💬 What to ask
 
-A new chat shows a few examples. Click one to put it in the message box, then change it if you like and send it.
+A new chat shows a few examples. Click one to put it in the message box, then change it if you like and send it. The chat gets its name from your first message. To change the name, point at the chat in the list and click the pencil.
+
+**While DeskGenie works:**
+
+- One line shows what it is doing now. **Show the steps** lists everything it did, also after the answer has arrived.
+- **⏹️ Stop** ends the work. What was already done, such as a moved file, stays done.
+- You can already type your **next message**, also in another chat. It waits as "Next" until it is its turn, and until then you can remove it with the ✕.
+
+Below an answer, **Open** buttons open the files and folders that it names. Programs have no button.
 
 | | Try asking |
 | --- | --- |
@@ -108,7 +114,7 @@ A new chat shows a few examples. Click one to put it in the message box, then ch
 | 🔎 **Web and research** | **Search** the web with DuckDuckGo<br>Look things up on **Wikipedia, arXiv and YouTube**<br>**Read** web pages and **download** files<br>Call web APIs (GET, POST and DELETE) |
 | ⏰ **Reminders** | **Remind** you once, at a time or after some minutes, with a Windows notification<br>**List** and **cancel** them<br>DeskGenie must be running, in the tray is enough. A reminder missed while it was closed shows at the next start |
 | 🪄 **Skills** | **Save** a set of steps under a name, such as "morning briefing", and run it by name. See [Skills](#skills). |
-| 📅 **Scheduled tasks** | Run a [skill](#skills) at **set times**, such as every weekday at 8<br>Each result appears as a **new chat** with a blue dot |
+| 📅 **Scheduled tasks** | Run a [skill](#skills) at **set times**, such as every weekday at 8<br>Each result appears as a **new chat** marked "New" |
 | 🧠 **Memory** | Remembers your chats and preferences. See [Memory](#memory). |
 | 🔌 **Other apps** | Connects to Gmail, Google Calendar, Google Drive, Home Assistant and more. See [MCP](#mcp). |
 
@@ -160,8 +166,8 @@ A **skill** is a set of steps you save under a name, then run whenever you want.
 
 - Each skill is a plain text file in `%LOCALAPPDATA%\DeskGenie\skills`, so you can also edit it yourself.
 - DeskGenie asks before it replaces or deletes a skill.
-- Each **scheduled run** appears as a new chat with a blue dot, and a notification tells you when it is ready. The 10 newest unopened results of each skill are kept, and opened ones stay until you delete them.
-- Click the gear to see your **scheduled skills**, switch them off for a while or delete them.
+- Each **scheduled run** appears as a new chat marked "New", and a notification tells you when it is ready. The 10 newest unopened results of each skill are kept, and opened ones stay until you delete them.
+- Click **Settings** > **Scheduled skills** to see them, switch them off for a while or delete them.
 - DeskGenie must be running for that; in the tray is enough. If it was closed, the skill runs **once** when you start it.
 - A scheduled run can read your email and calendar, but **cannot do anything that needs your yes**, such as sending an email.
 
@@ -174,7 +180,7 @@ A **skill** is a set of steps you save under a name, then run whenever you want.
 **MCP** (Model Context Protocol) is a standard way for AI apps to use other apps and services.
 
 - Works with **any MCP server**, including Home Assistant.
-- **Gmail, Google Calendar and other Google services** work through Google's own servers. Click the gear and follow the steps under **Accounts** once, then click **Sign in**. The [configuration guide](CONFIGURATION.md#gmail-calendar-and-other-google-services) has more details. DeskGenie asks you before it sends an email or invites anyone.
+- **Gmail, Google Calendar and other Google services** work through Google's own servers. Click **Settings** > **Accounts** and follow the steps once, then click **Sign in**. The [configuration guide](CONFIGURATION.md#gmail-calendar-and-other-google-services) has more details. DeskGenie asks you before it sends an email or invites anyone.
 - DeskGenie **asks before risky actions** in other apps, such as unlocking a door. You choose [what it may do without asking](CONFIGURATION.md#risky-actions).
 - Uses the **same format as Claude Code**: paste an `mcpServers` block into `config.json`.
 

@@ -110,6 +110,17 @@ class TestExtractChatHistory:
         result = self._run(chat)
         assert result == []
 
+    @pytest.mark.parametrize("steps, shown", [
+        ([{"name": "Copying", "about": "a.txt"}, {"name": "Running Python code", "about": ""}],
+         "Copying a.txt; Running Python code"),
+        ([], "none")])
+    def test_stopped_request_is_kept_with_its_steps(self, steps, shown):
+        result = self._run({"messages": [
+            {"role": "user", "content": "Q1"},
+            {"role": "assistant", "content": "", "status": "stopped", "steps": steps},
+        ]})
+        assert result[0]["user"] == "Q1" and "stopped" in result[0]["assistant"] and shown in result[0]["assistant"]
+
     def test_respects_max_pairs(self):
         messages = []
         for i in range(10):

@@ -1,6 +1,18 @@
 import { useState } from 'react'
-import { Plus, MessageSquare, Trash2, Pencil, Check, X } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { UIStrings } from '../uiStrings'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const lastUsed = (group) => group.updatedAt ?? group.createdAt ?? 0
+
+// The heading that a chat belongs under
+const describeDay = (time) => {
+  const daysAgo = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / DAY_MS)
+  if (daysAgo <= 0) return UIStrings.CHATS_TODAY
+  if (daysAgo === 1) return UIStrings.CHATS_YESTERDAY
+  return daysAgo < 7 ? UIStrings.CHATS_WEEK : UIStrings.CHATS_OLDER
+}
 
 function ChatGroupList({
   groups,
@@ -18,106 +30,95 @@ function ChatGroupList({
     setEditName(group.name)
   }
 
-  const saveEdit = () => {
-    if (editingId) {
-      onRenameGroup(editingId, editName)
-      setEditingId(null)
-      setEditName('')
-    }
-  }
-
-  const cancelEdit = () => {
+  const saveEdit = (group) => {
+    if (editName.trim() && editName.trim() !== group.name) onRenameGroup(group.id, editName)
     setEditingId(null)
-    setEditName('')
   }
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter') saveEdit()
-    if (e.key === 'Escape') cancelEdit()
+    if (e.key === 'Enter') e.target.blur()
+    if (e.key === 'Escape') setEditingId(null)
   }
+
+  const renderGroup = (group) => {
+    if (editingId === group.id) {
+      return (
+        <input
+          type="text"
+          value={editName}
+          onChange={(e) => setEditName(e.target.value)}
+          onKeyDown={handleKeyDown}
+          onBlur={() => saveEdit(group)}
+          aria-label={UIStrings.RENAME_CHAT}
+          className="field !h-8 flex-shrink-0"
+          autoFocus
+        />
+      )
+    }
+    const isActive = group.id === activeGroupId
+    const needsAnswer = group.messages.at(-1)?.confirmation
+    return (
+      <div className={`item group !p-0 ${isActive ? 'bg-soft' : ''}`}>
+        <button
+          onClick={() => onSelectGroup(group.id)}
+          aria-current={isActive ? 'page' : undefined}
+          title={group.name}
+          className="flex-1 min-w-0 h-full pl-2.5 rounded-lg text-left truncate"
+        >
+          {group.name}
+        </button>
+        {(needsAnswer || group.unread) && (
+          <span
+            title={needsAnswer ? undefined : UIStrings.UNREAD_CHAT}
+            className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-medium group-hover:hidden group-focus-within:hidden ${needsAnswer ? 'bg-ask text-warn' : 'bg-mine text-accent'}`}
+          >
+            {needsAnswer ? UIStrings.CHAT_NEEDS_ANSWER : UIStrings.CHAT_NEW}
+          </span>
+        )}
+        <span className="hidden group-hover:flex group-focus-within:flex pr-1">
+          <button
+            onClick={() => startEditing(group)}
+            className="btn-icon !w-6 !h-6 !rounded"
+            title={UIStrings.RENAME_CHAT}
+            aria-label={UIStrings.RENAME_CHAT}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => onDeleteGroup(group.id)}
+            className="btn-icon !w-6 !h-6 !rounded hover:!text-warn"
+            title={UIStrings.DELETE_CHAT}
+            aria-label={UIStrings.DELETE_CHAT}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </span>
+      </div>
+    )
+  }
+
+  const sorted = [...groups].sort((a, b) => lastUsed(b) - lastUsed(a))
+  const days = sorted.map(group => describeDay(lastUsed(group)))
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      {/* New Chat Button */}
-      <div className="p-3">
-        <button
-          onClick={onNewGroup}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-medium transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          {UIStrings.NEW_CHAT_BUTTON}
-        </button>
-      </div>
+      <button onClick={onNewGroup} className="item mb-2.5 font-medium">
+        <span className="w-5 h-5 -ml-px rounded-full grid place-items-center bg-accent text-on-accent">
+          <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
+        </span>
+        {UIStrings.NEW_CHAT_BUTTON}
+      </button>
 
-      {/* Groups List */}
-      <div className="flex-1 overflow-y-auto px-2">
-        {groups.map(group => (
-          <div
-            key={group.id}
-            className={`group flex items-center gap-2 px-3 py-2 rounded-lg mb-1 cursor-pointer transition-colors ${
-              group.id === activeGroupId
-                ? 'bg-slate-600'
-                : 'hover:bg-slate-700'
-            }`}
-            onClick={() => editingId !== group.id && onSelectGroup(group.id)}
-          >
-            <MessageSquare className="w-4 h-4 text-slate-400 flex-shrink-0" />
-
-            {editingId === group.id ? (
-              // Editing mode
-              <div className="flex-1 flex items-center gap-1">
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  className="flex-1 px-2 py-1 bg-slate-800 border border-slate-500 rounded text-sm text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  autoFocus
-                  onClick={(e) => e.stopPropagation()}
-                />
-                <button
-                  onClick={(e) => { e.stopPropagation(); saveEdit() }}
-                  className="p-1 hover:bg-slate-600 rounded"
-                >
-                  <Check className="w-3 h-3 text-green-400" />
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); cancelEdit() }}
-                  className="p-1 hover:bg-slate-600 rounded"
-                >
-                  <X className="w-3 h-3 text-red-400" />
-                </button>
-              </div>
-            ) : (
-              // Display mode
-              <>
-                <span title={group.name} className={`flex-1 text-sm truncate ${group.unread ? 'font-semibold text-white' : 'text-slate-200'}`}>
-                  {group.name}
-                </span>
-                {group.unread && (
-                  <span title={UIStrings.UNREAD_CHAT} className="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0" />
-                )}
-                <div className="hidden group-hover:flex items-center gap-1">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); startEditing(group) }}
-                    className="p-1 hover:bg-slate-600 rounded"
-                    title={UIStrings.RENAME_CHAT}
-                  >
-                    <Pencil className="w-3 h-3 text-slate-400" />
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onDeleteGroup(group.id) }}
-                    className="p-1 hover:bg-slate-600 rounded"
-                    title={UIStrings.DELETE_CHAT}
-                  >
-                    <Trash2 className="w-3 h-3 text-red-400" />
-                  </button>
-                </div>
-              </>
+      <nav aria-label={UIStrings.CHAT_HISTORY_TITLE} className="flex-1 overflow-y-auto flex flex-col gap-px p-0.5 -m-0.5">
+        {sorted.map((group, index) => (
+          <div key={group.id} className="flex flex-col flex-shrink-0">
+            {days[index] !== days[index - 1] && (
+              <h2 className="mt-2.5 mb-1 px-2.5 text-xs text-mute">{days[index]}</h2>
             )}
+            {renderGroup(group)}
           </div>
         ))}
-      </div>
+      </nav>
     </div>
   )
 }

@@ -124,9 +124,10 @@ DEFAULT_CONFIG: dict = {
     "folder_aliases": {},
 
     # ------------------------------------------------------------------
-    # Tool behaviour preferences
+    # Appearance ("system", "light" or "dark") and tool behaviour
     # ------------------------------------------------------------------
     "preferences": {
+        "appearance": "system",
         "default_output_dir": "downloads",
         "image_quality": 85,
         "pdf_dpi": 200

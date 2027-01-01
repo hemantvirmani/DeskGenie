@@ -14,6 +14,7 @@ import utils.python_guard  # noqa: F401  (the packaged app includes only modules
 from resources.error_strings import ToolErrors as TE
 from resources.ui_strings import DesktopToolStrings as DTS
 from utils.confirmation import ask_user
+from utils.stopping import on_stop
 
 _PROJECT_ROOT = str(Path(__file__).parent.parent)
 # The project folder is on the path only while loading the guard, so the code runs as it would on its own
@@ -111,7 +112,7 @@ def run_python(code: str, timeout: float) -> Tuple[Optional[int], str, str]:
         except OSError:
             pass
 
-    with process:
+    with process, on_stop(process.kill):
         send({"token": token, "code": code})
         for line in process.stderr:
             if not line.startswith(token):

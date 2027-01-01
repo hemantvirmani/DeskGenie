@@ -1,6 +1,6 @@
 # DeskGenie Configuration
 
-Click the gear in DeskGenie to change your OpenRouter key, the model of each role, your Google sign-in, folder names, the default save folder and memory. For everything else, edit `config.json`, where all settings live. The full schema with explanations is in `config.json.example` at the repo root.
+Click **Settings** in DeskGenie to change the appearance, your OpenRouter key, the model of each role, your Google sign-in, folder names, the default save folder and memory. For everything else, edit `config.json`, where all settings live. The full schema with explanations is in `config.json.example` at the repo root.
 
 ## Config file location
 
@@ -22,7 +22,7 @@ Click the gear in DeskGenie to change your OpenRouter key, the model of each rol
 | `logging.level` | `DEBUG` / `INFO` / `WARNING` / `ERROR` |
 | `observability.langfuse` | Langfuse keys for [tracing](#tracing); empty = off |
 | `folder_aliases` | Short names you can use in chat |
-| `preferences` | Default output dir, image quality, PDF DPI |
+| `preferences` | Appearance, default output dir, image quality, PDF DPI |
 | `memory.enabled` | Master switch for all memory features |
 | `memory.currentChatMaxMessages` | Prior turns injected from current session (default: 6) |
 | `memory.episodic.similarityThreshold` | Cosine similarity cutoff for cross-session recall (default: 0.40) |
@@ -126,7 +126,7 @@ Google runs its own MCP servers, one per product. You create one sign-in client 
    ```
 
 5. Accept the policy, click **Continue**, and copy the **Client ID** and **Client Secret**.
-6. In DeskGenie, click the gear, paste both under **Accounts** and click **Connect**. This adds Gmail and Google Calendar to your `config.json`.
+6. In DeskGenie, click **Settings** > **Accounts**, paste both and click **Connect**. This adds Gmail and Google Calendar to your `config.json`.
 7. Click **Sign in** next to each one. If you skip this, DeskGenie asks to open your browser when it first needs the account.
 
 Other products work the same way. Give each its own entry in `config.json`, like `gmail` in [`config.json.example`](../config.json.example). It then appears under **Accounts** as well:

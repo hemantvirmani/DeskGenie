@@ -1,39 +1,73 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
-import { ChevronLeft, ChevronRight, ScrollText, Settings as SettingsIcon, Trash2 } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { PanelLeft, ScrollText, Settings2, X } from 'lucide-react'
 import ChatWindow from './components/ChatWindow'
 import ChatGroupList from './components/ChatGroupList'
+import Logo from './components/Logo'
 import Settings from './components/Settings'
 import { api } from './api'
 import { UIStrings } from './uiStrings'
 import { Logger } from './consoleStrings'
+import { useRequests } from './useRequests'
 
 const UNREAD_CHECK_MS = 30000
+const SAVE_DELAY_MS = 1000
 
 // Helper functions for chat groups
 const generateGroupId = () => {
   return `group_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`
 }
 
-const generateGroupName = () => {
-  return `Chat - ${new Date().toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  })}`
-}
+const newGroup = () => ({
+  id: generateGroupId(),
+  name: UIStrings.NEW_CHAT_BUTTON,
+  hasNoName: true, // until the first message
+  messages: [],
+  logs: [],
+  createdAt: Date.now(),
+  updatedAt: Date.now()
+})
 
 function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [showLogsPanel, setShowLogsPanel] = useState(true)
+  const [showLogsPanel, setShowLogsPanel] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [problem, setProblem] = useState('')
   const [chatGroups, setChatGroups] = useState([])
   const [activeGroupId, setActiveGroupId] = useState(null)
   const [isLoaded, setIsLoaded] = useState(false)
   const logsEndRef = useRef(null)
-  const saveTimeoutRef = useRef(null)
+  const latestGroups = useRef([]) // the same as chatGroups, but never one drawing behind
+  const savedGroups = useRef(new Map()) // what is on disk, by ID
+
+  const updateGroups = (change) => {
+    latestGroups.current = change(latestGroups.current)
+    setChatGroups(latestGroups.current)
+  }
+
+  const updateGroup = (groupId, change) =>
+    updateGroups(groups => groups.map(group => group.id === groupId ? { ...group, ...change(group) } : group))
+
+  // Adds chats that come from the disk
+  const addSavedGroups = (chats) => {
+    const added = chats.filter(chat => !latestGroups.current.some(group => group.id === chat.id))
+    added.forEach(chat => savedGroups.current.set(chat.id, chat))
+    if (added.length) updateGroups(groups => [...added, ...groups])
+  }
+
+  // Saves a chat, unless nothing changed
+  const saveGroup = async (groupId) => {
+    const group = latestGroups.current.find(({ id }) => id === groupId)
+    if (!group || savedGroups.current.get(groupId) === group) return
+    savedGroups.current.set(groupId, group)
+    try {
+      await api.save_chat(group)
+    } catch (err) {
+      savedGroups.current.delete(groupId)
+      Logger.error('CHAT_SAVE_FAILED', { error: err.message })
+    }
+  }
+
+  const requests = useRequests({ updateGroup, saveGroup })
 
   // Get active group's data
   const activeGroup = chatGroups.find(g => g.id === activeGroupId)
@@ -43,7 +77,7 @@ function App() {
   // Auto-scroll logs panel when new logs arrive
   useEffect(() => {
     logsEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [logs])
+  }, [logs, showLogsPanel])
 
   // Load chats from API on mount
   useEffect(() => {
@@ -59,37 +93,13 @@ function App() {
               msg.status === 'loading' ? { ...msg, status: 'interrupted', confirmation: undefined } : msg
             )
           }))
-          setChatGroups(sanitized)
+          addSavedGroups(sanitized)
           setActiveGroupId((sanitized.find(chat => !chat.unread) ?? sanitized[0]).id)
-        } else {
-          // No saved chats, create a default one
-          const newGroup = {
-            id: generateGroupId(),
-            name: generateGroupName(),
-            messages: [],
-            logs: [],
-            createdAt: Date.now(),
-            updatedAt: Date.now()
-          }
-          setChatGroups([newGroup])
-          setActiveGroupId(newGroup.id)
-          // Save the new default group
-          saveChat(newGroup)
         }
       } catch (err) {
         Logger.error('CHAT_LOAD_FAILED', { error: err.message })
-        // Create default group on error
-        const newGroup = {
-          id: generateGroupId(),
-          name: generateGroupName(),
-          messages: [],
-          logs: [],
-          createdAt: Date.now(),
-          updatedAt: Date.now()
-        }
-        setChatGroups([newGroup])
-        setActiveGroupId(newGroup.id)
       }
+      if (!latestGroups.current.length) createChatGroup()
       setIsLoaded(true)
     }
 
@@ -101,11 +111,7 @@ function App() {
     if (!isLoaded) return
     const addUnread = async () => {
       try {
-        const chats = await api.list_unread_chats()
-        setChatGroups(prev => {
-          const added = chats.filter(chat => !prev.some(group => group.id === chat.id))
-          return added.length ? [...added, ...prev] : prev
-        })
+        addSavedGroups(await api.list_unread_chats())
       } catch (err) {
         Logger.error('CHAT_LOAD_FAILED', { error: err.message })
       }
@@ -121,160 +127,50 @@ function App() {
     }
   }, [isLoaded])
 
-  // Save chat to API
-  const saveChat = useCallback(async (chat) => {
-    try {
-      await api.save_chat(chat)
-    } catch (err) {
-      Logger.error('CHAT_SAVE_FAILED', { error: err.message })
-    }
-  }, [])
-
-  // Delete chat from API
-  const deleteChatFromAPI = useCallback(async (chatId) => {
-    try {
-      await api.delete_chat(chatId)
-    } catch (err) {
-      Logger.error('CHAT_DELETE_FAILED', { error: err.message })
-    }
-  }, [])
-
-  // Auto-save active chat when it changes (debounced)
+  // Save every chat that changed, also one that got its answer while another chat is open
   useEffect(() => {
-    if (!isLoaded || !activeGroup) return
-
-    // Clear previous timeout
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current)
-    }
-
-    // Debounce save by 1 second
-    saveTimeoutRef.current = setTimeout(() => {
-      saveChat(activeGroup)
-    }, 1000)
-
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
-      }
-    }
-  }, [activeGroup, isLoaded, saveChat])
+    if (!isLoaded) return
+    const timer = setTimeout(() => chatGroups.forEach(({ id }) => saveGroup(id)), SAVE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [chatGroups, isLoaded])
 
   // Chat group management functions
   const createChatGroup = () => {
-    const newGroup = {
-      id: generateGroupId(),
-      name: generateGroupName(),
-      messages: [],
-      logs: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now()
+    setShowSettings(false)
+    const unused = latestGroups.current.find(group => group.hasNoName && !group.messages.length)
+    if (unused) {
+      setActiveGroupId(unused.id)
+      return
     }
-    setChatGroups(prev => [newGroup, ...prev])
-    setActiveGroupId(newGroup.id)
-    saveChat(newGroup)
-    return newGroup.id
+    const group = newGroup()
+    updateGroups(groups => [group, ...groups])
+    setActiveGroupId(group.id)
   }
 
-  const renameChatGroup = (groupId, newName) => {
-    setChatGroups(prev => prev.map(group => {
-      if (group.id === groupId) {
-        const updated = { ...group, name: newName.trim() || group.name, updatedAt: Date.now() }
-        saveChat(updated)
-        return updated
-      }
-      return group
-    }))
-  }
+  const renameChatGroup = (groupId, newName) =>
+    updateGroup(groupId, () => ({ name: newName.trim(), hasNoName: false, updatedAt: Date.now() }))
 
-  const deleteChatGroup = (groupId) => {
-    // Delete from API
-    deleteChatFromAPI(groupId)
-
-    setChatGroups(prev => {
-      const filtered = prev.filter(g => g.id !== groupId)
-
-      // If deleting active group, switch to another
-      if (groupId === activeGroupId) {
-        if (filtered.length > 0) {
-          setActiveGroupId(filtered[0].id)
-        } else {
-          // Create a new default group if none left
-          const newGroup = {
-            id: generateGroupId(),
-            name: generateGroupName(),
-            messages: [],
-            logs: [],
-            createdAt: Date.now(),
-            updatedAt: Date.now()
-          }
-          setActiveGroupId(newGroup.id)
-          saveChat(newGroup)
-          return [newGroup]
-        }
-      }
-      return filtered
-    })
+  const deleteChatGroup = async (groupId) => {
+    requests.cancel(groupId)
+    updateGroups(groups => groups.filter(({ id }) => id !== groupId))
+    if (groupId === activeGroupId) {
+      if (latestGroups.current.length) setActiveGroupId(latestGroups.current[0].id)
+      else createChatGroup()
+    }
+    try {
+      await api.delete_chat(groupId)
+    } catch (err) {
+      Logger.error('CHAT_DELETE_FAILED', { error: err.message })
+    }
   }
 
   const switchToGroup = (groupId) => {
+    setShowSettings(false)
     setActiveGroupId(groupId)
-    const group = chatGroups.find(g => g.id === groupId)
-    if (group?.unread) {
-      const read = { ...group, unread: false }
-      setChatGroups(prev => prev.map(g => g.id === groupId ? read : g))
-      saveChat(read)
-    }
+    if (chatGroups.find(({ id }) => id === groupId)?.unread) updateGroup(groupId, () => ({ unread: false }))
   }
 
-  // Message management for active group
-  const addMessage = (message) => {
-    setChatGroups(prev => prev.map(group =>
-      group.id === activeGroupId
-        ? {
-            ...group,
-            messages: [...group.messages, message],
-            updatedAt: Date.now()
-          }
-        : group
-    ))
-  }
-
-  const updateLastMessage = (updatedMessage) => {
-    setChatGroups(prev => prev.map(group =>
-      group.id === activeGroupId
-        ? {
-            ...group,
-            messages: [
-              ...group.messages.slice(0, -1),
-              updatedMessage
-            ],
-            updatedAt: Date.now()
-          }
-        : group
-    ))
-  }
-
-  // Log management for active group
-  const addLog = (message, type = 'info') => {
-    const timestamp = new Date().toLocaleTimeString()
-    setChatGroups(prev => prev.map(group =>
-      group.id === activeGroupId
-        ? {
-            ...group,
-            logs: [...group.logs, { timestamp, message, type }]
-          }
-        : group
-    ))
-  }
-
-  const clearLogs = () => {
-    setChatGroups(prev => prev.map(group =>
-      group.id === activeGroupId
-        ? { ...group, logs: [], updatedAt: Date.now() }
-        : group
-    ))
-  }
+  const clearLogs = () => updateGroup(activeGroupId, () => ({ logs: [] }))
 
   // Bold the label before the first ":" in a log message
   const renderLogMessage = (message) => {
@@ -290,107 +186,109 @@ function App() {
     return message
   }
 
+  const sidebarButton = (
+    <button
+      onClick={() => setSidebarOpen(!sidebarOpen)}
+      title={sidebarOpen ? UIStrings.HIDE_CHATS : UIStrings.SHOW_CHATS}
+      aria-label={sidebarOpen ? UIStrings.HIDE_CHATS : UIStrings.SHOW_CHATS}
+      className="btn-icon"
+    >
+      <PanelLeft className="w-[18px] h-[18px]" strokeWidth={1.5} />
+    </button>
+  )
+
   return (
-    <div className="flex h-screen bg-slate-900 text-white">
-      {/* Sidebar - Chat Groups */}
-      <aside className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-slate-800 border-r border-slate-700 flex flex-col transition-all duration-300 overflow-hidden`}>
-        <div className="p-4 border-b border-slate-700 flex items-center justify-between">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            {UIStrings.CHAT_HISTORY_TITLE}
-          </h2>
-        </div>
+    <div className="flex h-screen bg-page text-ink text-[15px] leading-[1.55]">
+      {/* Sidebar */}
+      {sidebarOpen && (
+        <aside className="w-64 flex-shrink-0 flex flex-col px-2 py-2.5 bg-side">
+          <div className="flex items-center justify-between pl-2.5 pb-2.5">
+            <h1 className="flex items-center gap-2 font-semibold">
+              <Logo />
+              {UIStrings.APP_TITLE}
+            </h1>
+            {sidebarButton}
+          </div>
 
-        <ChatGroupList
-          groups={chatGroups}
-          activeGroupId={activeGroupId}
-          onSelectGroup={switchToGroup}
-          onNewGroup={createChatGroup}
-          onRenameGroup={renameChatGroup}
-          onDeleteGroup={deleteChatGroup}
-        />
+          <ChatGroupList
+            groups={chatGroups}
+            activeGroupId={showSettings ? null : activeGroupId}
+            onSelectGroup={switchToGroup}
+            onNewGroup={createChatGroup}
+            onRenameGroup={renameChatGroup}
+            onDeleteGroup={deleteChatGroup}
+          />
 
-        {/* Footer */}
-        <div className="p-4 border-t border-slate-700 text-xs text-slate-500">
-          <p>{UIStrings.VERSION_INFO}</p>
-        </div>
-      </aside>
-
-      {/* Sidebar Toggle Button */}
-      <button
-        onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-slate-700 hover:bg-slate-600 p-1 rounded-r-lg transition-all duration-300"
-        style={{ left: sidebarOpen ? '256px' : '0px' }}
-      >
-        {sidebarOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-      </button>
+          <button
+            onClick={() => setShowSettings(true)}
+            aria-current={showSettings ? 'page' : undefined}
+            className={`item mt-2 ${showSettings ? 'bg-soft' : ''}`}
+          >
+            <Settings2 className="w-[18px] h-[18px]" strokeWidth={1.5} />
+            {UIStrings.SETTINGS_TITLE}
+          </button>
+        </aside>
+      )}
 
       {/* Main Content */}
       <div className="flex flex-col flex-1 min-w-0">
-        {/* Header */}
-        <header className="bg-slate-800 border-b border-slate-700 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold flex items-center gap-2">
-              <span className="text-2xl">🧞‍♂️</span>
-              {UIStrings.APP_TITLE}
-            </h1>
-
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setShowLogsPanel(!showLogsPanel)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
-                  showLogsPanel
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-700 hover:bg-slate-600 text-white'
-                }`}
-              >
-                <ScrollText className="w-4 h-4" />
-                {UIStrings.LOGS_TITLE}
-              </button>
-              <button
-                onClick={() => setShowSettings(true)}
-                title={UIStrings.SETTINGS_TITLE}
-                aria-label={UIStrings.SETTINGS_TITLE}
-                className="p-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white transition-colors"
-              >
-                <SettingsIcon className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
+        <header className="flex-shrink-0 h-[52px] px-4 flex items-center gap-2">
+          {!sidebarOpen && sidebarButton}
+          <h2 className="flex-1 text-sm font-medium truncate">
+            {showSettings ? UIStrings.SETTINGS_TITLE : activeGroup?.name}
+          </h2>
+          {!showSettings && (
+            <button
+              onClick={() => setShowLogsPanel(!showLogsPanel)}
+              title={UIStrings.LOGS_TITLE}
+              aria-label={UIStrings.LOGS_TITLE}
+              aria-expanded={showLogsPanel}
+              className={`btn-icon ${showLogsPanel ? 'bg-soft text-ink' : ''}`}
+            >
+              <ScrollText className="w-[18px] h-[18px]" strokeWidth={1.5} />
+            </button>
+          )}
         </header>
 
-        {/* Main Area - Chat + Optional Logs Panel */}
-        <main className="flex-1 overflow-hidden flex">
-          {/* Chat Window */}
-          <div className={`flex-1 ${showLogsPanel ? 'border-r border-slate-700' : ''}`}>
+        {problem && (
+          <div role="alert" className="flex items-start gap-2 mx-4 mb-3 py-1 pl-3 pr-1 rounded-lg border border-warn text-sm text-warn">
+            <p className="flex-1 py-1 [overflow-wrap:anywhere]">{problem}</p>
+            <button onClick={() => setProblem('')} aria-label={UIStrings.CLOSE} title={UIStrings.CLOSE} className="btn-icon">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {showSettings && <main className="flex-1 min-h-0"><Settings onError={setProblem} /></main>}
+
+        {/* Chat + Optional Logs Panel. Settings only hide them, since a request may be running. */}
+        <main className={showSettings ? 'hidden' : 'flex-1 min-h-0 flex'}>
+          <div className="flex-1 min-w-0">
             <ChatWindow
+              chatId={activeGroupId}
               messages={messages}
-              addMessage={addMessage}
-              updateLastMessage={updateLastMessage}
-              addLog={addLog}
-              setShowLogsPanel={setShowLogsPanel}
+              queue={requests.queue.filter(({ groupId }) => groupId === activeGroupId)}
+              isRunning={requests.runningGroupId === activeGroupId}
+              onSend={(content) => requests.send(activeGroupId, content)}
+              onStop={requests.stop}
+              onRemoveNext={requests.remove}
               onNewChat={createChatGroup}
-              activeGroupId={activeGroupId}
             />
           </div>
 
           {/* Logs Panel */}
           {showLogsPanel && (
-            <div className="w-96 bg-slate-800 flex flex-col">
-              <div className="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
-                <h3 className="font-medium text-slate-300">{UIStrings.LOGS_SUBTITLE}</h3>
-                <button
-                  onClick={clearLogs}
-                  title={UIStrings.CLEAR_LOGS_TOOLTIP}
-                  className="flex items-center gap-1.5 px-2 py-1 rounded text-slate-400 hover:text-red-400 hover:bg-slate-700 transition-colors text-xs"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
+            <div className="w-96 max-w-[45%] flex flex-col border-l border-line">
+              <div className="flex items-center justify-between pl-4 pr-2 py-1">
+                <h3 className="text-sm font-medium">{UIStrings.LOGS_SUBTITLE}</h3>
+                <button onClick={clearLogs} title={UIStrings.CLEAR_LOGS_TOOLTIP} className="btn btn-quiet">
                   {UIStrings.CLEAR_LOGS}
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 font-mono text-sm">
+              <div className="flex-1 overflow-y-auto px-4 pb-4 font-mono text-xs [overflow-wrap:anywhere]">
                 {logs.length === 0 ? (
-                  <p className="text-slate-500 text-center mt-8">
+                  <p className="mt-8 text-center text-mute">
                     {UIStrings.LOGS_PLACEHOLDER}
                   </p>
                 ) : (
@@ -398,15 +296,9 @@ function App() {
                     {logs.map((log, index) => (
                       <div
                         key={index}
-                        className={`${
-                          log.type === 'question'
-                            ? 'text-amber-300'
-                            : log.type === 'error'
-                            ? 'text-red-400'
-                            : 'text-slate-300'
-                        }`}
+                        className={log.type === 'question' ? 'text-accent' : log.type === 'error' ? 'text-warn' : ''}
                       >
-                        <span className="text-slate-500">[{log.timestamp}]</span>{' '}
+                        <span className="text-mute">[{log.timestamp}]</span>{' '}
                         {renderLogMessage(log.message)}
                       </div>
                     ))}
@@ -418,8 +310,6 @@ function App() {
           )}
         </main>
       </div>
-
-      {showSettings && <Settings onClose={() => setShowSettings(false)} />}
     </div>
   )
 }

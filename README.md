@@ -164,7 +164,6 @@ DeskGenie/
 
 **Next**
 
-- [ ] New look for the main window and Settings, a Stop button, and typing ahead while DeskGenie works
 - [ ] Smarter memory: remember facts you mention only once, and change single facts instead of rewriting the whole list
 - [ ] Multiple subagents (see the [plan](docs/MULTI_AGENT_PLAN.md))
 

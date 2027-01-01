@@ -67,7 +67,8 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 
 ### Key flows
 
-- **Chat**: the page calls `api.send_message()` (`frontend/src/api.js`), which returns the answer. pywebview runs each call in its own thread. Meanwhile, Python sends logs and yes/no questions to `window.onDeskGenieEvent`.
+- **Chat**: the page calls `api.send_message()` (`frontend/src/api.js`), which returns the answer and the files it names. pywebview runs each call in its own thread. Meanwhile, Python sends logs and yes/no questions to `window.onDeskGenieEvent`. The page sends one message at a time and queues the rest (`frontend/src/useRequests.js`).
+- **Stop**: `api.stop_message()` sets the request's `StopSwitch` (`utils/stopping.py`). The agent and every tool call `check_stopped()` before they do anything, and `on_stop()` ends a running Python process.
 - **Agent loop**: LangGraphAgent builds a LangGraph state machine. State tracks `question`, `messages`, `answer`, `step_count`, `file_name`. Max 25 steps per iteration, recursion limit 100.
 
 ### Important files
@@ -81,6 +82,7 @@ Tools (tools/desktop_tools.py, tools/custom_tools.py)
 | `agents/agents.py` | `DeskGenieAgent` wrapper — the single public interface |
 | `tools/desktop_tools.py` | PDF, image, file, document, media tools |
 | `tools/custom_tools.py` | Web search, Wikipedia, ArXiv, YouTube, HTTP requests, Python execution, advisor |
+| `utils/stopping.py` | Lets the user stop a running request |
 | `utils/log_streamer.py` | `LogStreamer` (UI) and `ConsoleLogger` (CLI) |
 | `utils/chat_storage.py` | JSON chat persistence (platform-specific dirs) |
 | `resources/ui_strings.py` | All backend-facing strings (no hardcoding) |

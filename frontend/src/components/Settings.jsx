@@ -1,249 +1,237 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
 import Accounts from './Accounts'
+import Folders from './Folders'
 import Schedules from './Schedules'
+import SettingRow from './SettingRow'
+import Switch from './Switch'
 import { api } from '../api'
+import { setAppearance } from '../appearance'
 import { UIStrings } from '../uiStrings'
 
-const INPUT = 'w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500'
-const HELP = 'text-xs text-slate-400'
-const TITLE = 'font-medium text-slate-200'
-const BUTTON = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-50 whitespace-nowrap'
-const SECTION_STYLES = { input: INPUT, help: HELP, title: TITLE, button: BUTTON }
+// A text box that is saved when the user leaves it or presses Enter
+function SavedInput({ value, onSave, ...props }) {
+  const [text, setText] = useState(value)
+  useEffect(() => setText(value), [value])
 
-function Settings({ onClose }) {
-  const dialogRef = useRef(null)
-  const [saved, setSaved] = useState(null)
-  const [form, setForm] = useState(null)
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    api.get_settings().then(
-      settings => {
-        setSaved(settings)
-        setForm({ ...settings, openrouterKey: '', googleClient: { clientId: '', clientSecret: '' }, scheduleChanges: {} })
-      },
-      err => setError(err.message)
-    )
-  }, [])
-
-  // Open once there is something to show, with the cursor in the first field
-  useEffect(() => {
-    if ((form || error) && !dialogRef.current.open) {
-      dialogRef.current.showModal()
-      dialogRef.current.querySelector('input')?.focus()
-    }
-  }, [form, error])
-
-  const change = (values) => setForm(prev => ({ ...prev, ...values }))
-
-  const changeFolder = (index, values) => change({
-    folders: form.folders.map((folder, i) => i === index ? { ...folder, ...values } : folder)
-  })
-
-  const openFile = async () => {
-    setError('')
-    try {
-      await api.open_config_file()
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
-  const save = async (e) => {
-    e.preventDefault()
-    // Send only what changed, so that edits made in config.json in the meantime stay
-    const wanted = { ...form, folders: form.folders.filter(folder => folder.name.trim() || folder.path.trim()) }
-    const changes = {}
-    for (const key of ['folders', 'defaultOutputDir', 'memoryEnabled']) {
-      if (JSON.stringify(wanted[key]) !== JSON.stringify(saved[key])) changes[key] = wanted[key]
-    }
-    const roles = Object.entries(wanted.roles).filter(([role, llm]) => llm !== saved.roles[role])
-    if (roles.length) changes.roles = Object.fromEntries(roles)
-    if (wanted.openrouterKey.trim()) changes.openrouterKey = wanted.openrouterKey
-    if (wanted.googleClient.clientId.trim() || wanted.googleClient.clientSecret.trim()) {
-      changes.googleClient = wanted.googleClient
-    }
-    setSaving(true)
-    setError('')
-    try {
-      if (Object.keys(changes).length) await api.save_settings(changes)
-      if (Object.keys(form.scheduleChanges).length) await api.change_schedules(form.scheduleChanges)
-      onClose()
-    } catch (err) {
-      setError(err.message)
-      setSaving(false)
-    }
+  const save = (e) => {
+    // Another window takes the focus away too, but not the active element
+    if (document.activeElement !== e.target && text !== value) onSave(text)
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      onClose={onClose}
-      aria-labelledby="settings-title"
-      className="w-full max-w-2xl max-h-[90vh] p-0 overflow-hidden rounded-xl bg-slate-800 text-white border border-slate-700 backdrop:bg-black/60"
-    >
-      <form onSubmit={save} className="flex flex-col max-h-[90vh]">
-        <h2 id="settings-title" className="px-6 py-4 text-lg font-semibold border-b border-slate-700">
-          {UIStrings.SETTINGS_TITLE}
-        </h2>
+    <input
+      {...props}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur() }}
+      className="field"
+    />
+  )
+}
 
-        {form && (
-          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-7">
-            <section className="space-y-2">
-              <label htmlFor="settings-key" className={`block ${TITLE}`}>{UIStrings.SETTINGS_KEY}</label>
-              <input
-                id="settings-key"
-                type="password"
-                autoComplete="new-password"
-                value={form.openrouterKey}
-                onChange={(e) => change({ openrouterKey: e.target.value })}
-                className={INPUT}
-              />
-              <p className={HELP}>
-                {UIStrings.SETTINGS_KEY_STATUS[form.keyStatus]}{' '}
-                <a href={UIStrings.SETTINGS_KEY_URL} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">
-                  {UIStrings.SETTINGS_KEY_LINK}
-                </a>
-              </p>
-            </section>
+// Every change is saved at once. "onError" gets a message for the user, or '' once there is no problem anymore.
+function Settings({ onError }) {
+  const [settings, setSettings] = useState(null)
+  const [tab, setTab] = useState('general')
+  const [savedCount, setSavedCount] = useState(0)
+  const [newKey, setNewKey] = useState('')
+  const lastChange = useRef(Promise.resolve())
 
-            <section className="space-y-3">
-              <h3 className={TITLE}>{UIStrings.SETTINGS_MODELS}</h3>
-              {Object.entries(UIStrings.SETTINGS_ROLES).map(([role, { name, help }]) => (
-                <div key={role} className="grid grid-cols-[1fr_1.4fr] gap-4 items-center">
-                  <label htmlFor={`settings-${role}`}>
-                    <span className="block text-sm">{name}</span>
-                    <span className={`block ${HELP}`}>{help}</span>
-                  </label>
-                  <select
-                    id={`settings-${role}`}
-                    value={form.roles[role]}
-                    onChange={(e) => change({ roles: { ...form.roles, [role]: e.target.value } })}
-                    className={INPUT}
-                  >
-                    {!form.llms.some(llm => llm.name === form.roles[role]) && (
-                      <option value={form.roles[role]}>{form.roles[role]}</option>
-                    )}
-                    {form.llms.map(llm => (
-                      <option key={llm.name} value={llm.name}>{llm.name} ({llm.model})</option>
-                    ))}
-                  </select>
-                </div>
-              ))}
-            </section>
+  useEffect(() => {
+    api.get_settings().then(setSettings, err => onError(err.message))
+  }, [onError])
 
-            <Accounts
-              initial={saved}
-              client={form.googleClient}
-              onClientChange={(googleClient) => change({ googleClient })}
-              onError={setError}
-              styles={SECTION_STYLES}
-            />
+  const appearance = settings?.appearance
+  useEffect(() => {
+    if (appearance) setAppearance(appearance)
+  }, [appearance])
 
-            <Schedules
-              schedules={form.schedules}
-              changes={form.scheduleChanges}
-              onChange={(scheduleChanges) => change({ scheduleChanges })}
-              styles={SECTION_STYLES}
-            />
+  // Changes run one after another, so that an older answer never replaces a newer one.
+  // "work" returns the new settings. Afterwards the page shows what is really saved.
+  const run = (work) => {
+    lastChange.current = lastChange.current.then(async () => {
+      try {
+        setSettings(await work())
+        onError('')
+        setSavedCount(count => count + 1)
+        return true
+      } catch (err) {
+        onError(err.message)
+        await api.get_settings().then(setSettings, () => {})
+        return false
+      }
+    })
+    return lastChange.current
+  }
 
-            <section className="space-y-2">
-              <h3 className={TITLE}>{UIStrings.SETTINGS_FOLDERS}</h3>
-              <p className={HELP}>{UIStrings.SETTINGS_FOLDERS_HELP}</p>
-              {form.folders.map((folder, index) => (
-                <div key={index} className="flex gap-2">
-                  <input
-                    value={folder.name}
-                    onChange={(e) => changeFolder(index, { name: e.target.value })}
-                    placeholder={UIStrings.SETTINGS_FOLDER_NAME}
-                    aria-label={UIStrings.SETTINGS_FOLDER_NAME}
-                    className={`${INPUT} !w-36 flex-shrink-0`}
-                  />
-                  <input
-                    value={folder.path}
-                    onChange={(e) => changeFolder(index, { path: e.target.value })}
-                    placeholder={UIStrings.SETTINGS_FOLDER_PATH}
-                    aria-label={UIStrings.SETTINGS_FOLDER_PATH}
-                    className={INPUT}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => change({ folders: form.folders.filter((_, i) => i !== index) })}
-                    title={UIStrings.SETTINGS_FOLDER_REMOVE}
-                    aria-label={UIStrings.SETTINGS_FOLDER_REMOVE}
-                    className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-700"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() => change({ folders: [...form.folders, { name: '', path: '' }] })}
-                className="flex items-center gap-1.5 px-2 py-1 -ml-2 rounded text-sm text-blue-400 hover:bg-slate-700"
+  const show = (values) => setSettings(prev => ({ ...prev, ...values }))
+
+  const save = (changes) => {
+    show(changes)
+    return run(() => api.save_settings(changes))
+  }
+
+  const saveRole = (role, llm) => {
+    show({ roles: { ...settings.roles, [role]: llm } })
+    run(() => api.save_settings({ roles: { [role]: llm } }))
+  }
+
+  const saveKey = async (e) => {
+    e.preventDefault()
+    if (newKey.trim() && await run(() => api.save_settings({ openrouterKey: newKey }))) setNewKey('')
+  }
+
+  const changeSchedule = (id, change) => run(async () => {
+    await api.change_schedules({ [id]: change })
+    return api.get_settings()
+  })
+
+  const openFile = () => api.open_config_file().then(() => onError(''), err => onError(err.message))
+
+  const openFileRow = (
+    <SettingRow title={UIStrings.SETTINGS_OPEN_FILE_TITLE} help={UIStrings.SETTINGS_OPEN_FILE_HELP}>
+      <button type="button" onClick={openFile} title={settings?.configFile} className="btn btn-line">
+        {UIStrings.SETTINGS_OPEN_FILE}
+      </button>
+    </SettingRow>
+  )
+
+  const renderTab = () => {
+    switch (tab) {
+      case 'general':
+        return (
+          <>
+            <SettingRow
+              title={UIStrings.SETTINGS_APPEARANCE}
+              help={UIStrings.SETTINGS_APPEARANCE_HELP}
+              htmlFor="settings-appearance"
+            >
+              <select
+                id="settings-appearance"
+                value={settings.appearance}
+                onChange={(e) => save({ appearance: e.target.value })}
+                className="field"
               >
-                <Plus className="w-4 h-4" />
-                {UIStrings.SETTINGS_FOLDER_ADD}
-              </button>
-            </section>
-
-            <section className="space-y-2">
-              <label htmlFor="settings-output" className={`block ${TITLE}`}>{UIStrings.SETTINGS_OUTPUT_DIR}</label>
-              <input
+                {Object.entries(UIStrings.SETTINGS_APPEARANCES).map(([value, name]) => (
+                  <option key={value} value={value}>{name}</option>
+                ))}
+              </select>
+            </SettingRow>
+            <SettingRow
+              title={UIStrings.SETTINGS_OUTPUT_DIR}
+              help={UIStrings.SETTINGS_OUTPUT_DIR_HELP}
+              htmlFor="settings-output"
+            >
+              <SavedInput
                 id="settings-output"
-                value={form.defaultOutputDir}
-                onChange={(e) => change({ defaultOutputDir: e.target.value })}
-                className={INPUT}
+                value={settings.defaultOutputDir}
+                onSave={(defaultOutputDir) => save({ defaultOutputDir })}
               />
-              <p className={HELP}>{UIStrings.SETTINGS_OUTPUT_DIR_HELP}</p>
-            </section>
+            </SettingRow>
+            <SettingRow title={UIStrings.SETTINGS_MEMORY} help={UIStrings.SETTINGS_MEMORY_HELP}>
+              <Switch
+                on={settings.memoryEnabled}
+                label={UIStrings.SETTINGS_MEMORY}
+                onChange={(memoryEnabled) => save({ memoryEnabled })}
+              />
+            </SettingRow>
+            {openFileRow}
+            <p className="pt-6 text-xs text-mute">{UIStrings.VERSION_INFO}</p>
+          </>
+        )
+      case 'models':
+        return (
+          <>
+            <SettingRow
+              title={UIStrings.SETTINGS_KEY}
+              help={
+                <>
+                  {UIStrings.SETTINGS_KEY_STATUS[settings.keyStatus]}{' '}
+                  <a href={UIStrings.SETTINGS_KEY_URL} target="_blank" rel="noreferrer" className="link">
+                    {UIStrings.SETTINGS_KEY_LINK}
+                  </a>
+                </>
+              }
+              htmlFor="settings-key"
+            >
+              <form onSubmit={saveKey} className="flex gap-2">
+                <input
+                  id="settings-key"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newKey}
+                  onChange={(e) => setNewKey(e.target.value)}
+                  className="field"
+                />
+                {newKey.trim() && (
+                  <button type="submit" className="btn btn-main !h-[34px]">{UIStrings.SETTINGS_SAVE}</button>
+                )}
+              </form>
+            </SettingRow>
+            {Object.entries(UIStrings.SETTINGS_ROLES).map(([role, { name, help }]) => (
+              <SettingRow key={role} title={name} help={help} htmlFor={`settings-${role}`}>
+                <select
+                  id={`settings-${role}`}
+                  value={settings.roles[role]}
+                  onChange={(e) => saveRole(role, e.target.value)}
+                  className="field"
+                >
+                  {!settings.llms.some(llm => llm.name === settings.roles[role]) && (
+                    <option value={settings.roles[role]}>{settings.roles[role]}</option>
+                  )}
+                  {settings.llms.map(llm => (
+                    <option key={llm.name} value={llm.name}>{llm.name} ({llm.model})</option>
+                  ))}
+                </select>
+              </SettingRow>
+            ))}
+          </>
+        )
+      case 'accounts':
+        return <Accounts settings={settings} onSettings={setSettings} onError={onError} />
+      case 'schedules':
+        return <Schedules schedules={settings.schedules} onChange={changeSchedule} />
+      default:
+        return (
+          <Folders
+            folders={settings.folders}
+            onSave={(folders) => run(() => api.save_settings({ folders }))}
+            onError={onError}
+          />
+        )
+    }
+  }
 
-            <label className="flex items-center justify-between gap-4 cursor-pointer">
-              <span>
-                <span className={`block ${TITLE}`}>{UIStrings.SETTINGS_MEMORY}</span>
-                <span className={HELP}>{UIStrings.SETTINGS_MEMORY_HELP}</span>
-              </span>
-              <input
-                type="checkbox"
-                checked={form.memoryEnabled}
-                onChange={(e) => change({ memoryEnabled: e.target.checked })}
-                className="w-5 h-5 accent-blue-600"
-              />
-            </label>
+  const { title, help } = UIStrings.SETTINGS_TABS[tab]
+
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="flex gap-8 max-w-[900px] px-4 pt-3 pb-10 text-sm">
+        <nav aria-label={UIStrings.SETTINGS_TITLE} className="w-[168px] flex-shrink-0 flex flex-col gap-px">
+          {Object.entries(UIStrings.SETTINGS_TABS).map(([name, { title }]) => (
+            <button
+              key={name}
+              onClick={() => setTab(name)}
+              aria-current={tab === name ? 'page' : undefined}
+              className={`item ${tab === name ? 'bg-soft' : ''}`}
+            >
+              {title}
+            </button>
+          ))}
+        </nav>
+        <section className="flex-1 min-w-0">
+          <div className="flex items-baseline gap-3 mt-0.5 mb-1">
+            <h2 className="text-lg font-semibold">{title}</h2>
+            {savedCount > 0 && (
+              <span key={savedCount} role="status" className="fade-away text-mute">{UIStrings.SETTINGS_SAVED}</span>
+            )}
           </div>
-        )}
-
-        {error && <p role="alert" className="px-6 py-3 text-sm text-red-400 break-words">{error}</p>}
-
-        <div className="flex items-center gap-3 px-6 py-4 border-t border-slate-700">
-          <button
-            type="button"
-            onClick={openFile}
-            title={form?.configFile}
-            className="text-sm text-blue-400 hover:underline"
-          >
-            {UIStrings.SETTINGS_OPEN_FILE}
-          </button>
-          <span className={`${HELP} flex-1`}>{UIStrings.SETTINGS_OPEN_FILE_HELP}</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg font-medium bg-slate-600 hover:bg-slate-500 text-white"
-          >
-            {UIStrings.SETTINGS_CANCEL}
-          </button>
-          <button
-            type="submit"
-            disabled={!form || saving}
-            className="px-4 py-2 rounded-lg font-medium bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50"
-          >
-            {UIStrings.SETTINGS_SAVE}
-          </button>
-        </div>
-      </form>
-    </dialog>
+          {help && <p className="text-mute">{help}</p>}
+          <div>{settings ? renderTab() : openFileRow}</div>
+        </section>
+      </div>
+    </div>
   )
 }
 

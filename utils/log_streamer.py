@@ -2,14 +2,20 @@
 
 import functools
 import inspect
-from typing import Optional, Callable, Dict
+from contextvars import ContextVar
+from typing import Any, Optional, Callable, Dict
 from enum import Enum
 import threading
+
+from utils.stopping import check_stopped
 
 # Global logger instance - shared across all modules
 # Set once at startup via set_global_logger()
 _global_logger: Optional["Logger"] = None
 _global_logger_lock = threading.Lock()
+
+# LangGraph copies the context into the threads that run tools, so each request keeps its own logger
+_request_logger: ContextVar[Optional["Logger"]] = ContextVar("request_logger", default=None)
 
 
 def set_global_logger(logger: "Logger") -> None:
@@ -27,14 +33,25 @@ def set_global_logger(logger: "Logger") -> None:
         _global_logger = logger
 
 
+def set_request_logger(logger: Optional["Logger"]) -> None:
+    """Set the logger for work in the current context. It takes the place of the global one there.
+
+    Args:
+        logger: The logger of a request, or None to use the global one.
+    """
+    _request_logger.set(logger)
+
+
 def get_global_logger() -> "Logger":
-    """Get the global logger instance.
+    """Get the logger of the current request, or else the global one.
 
     If no logger has been set, creates a default ConsoleLogger.
 
     Returns:
-        The global logger instance
+        The logger instance
     """
+    if logger := _request_logger.get():
+        return logger
     global _global_logger
     with _global_logger_lock:
         if _global_logger is None:
@@ -112,10 +129,10 @@ class ConsoleLogger:
     def tool(self, message: str, **metadata):
         self.log(message, LogLevel.TOOL, **metadata)
 
-    def tool_call(self, name: str, detail: str = '', **metadata):
-        """Log a tool invocation in standard format: '* Name: detail'."""
+    def tool_call(self, name: str, detail: str = '', about: str = '', **metadata):
+        """Log a tool invocation in standard format: '* Name: detail'. The window also shows "about" in its steps."""
         message = f"* {name}: {detail}" if detail else f"* {name}"
-        self.log(message, LogLevel.TOOL, **metadata)
+        self.log(message, LogLevel.TOOL, step={"name": name, "about": about}, **metadata)
 
     def step(self, message: str, **metadata):
         self.log(message, LogLevel.STEP, **metadata)
@@ -127,17 +144,19 @@ class ConsoleLogger:
 class LogStreamer(ConsoleLogger):
     """Logger for the window: passes each entry on instead of printing it."""
 
-    def __init__(self, send: Callable[[Dict[str, str]], None]) -> None:
+    def __init__(self, send: Callable[[Dict[str, Any]], None]) -> None:
         """Create a logger.
 
         Args:
-            send: Receives each entry, a dict with its ``level`` and ``message``.
+            send: Receives each entry, a dict with its ``level`` and ``message``. Entries of tools also have a
+                ``step`` for the user, with its ``name`` and what it is ``about``.
         """
         super().__init__()
         self._send = send
 
     def log(self, message: str, level: LogLevel = LogLevel.INFO, **metadata) -> None:
-        self._send({"level": level.value, "message": message})
+        step = {"step": metadata["step"]} if "step" in metadata else {}
+        self._send({"level": level.value, "message": message, **step})
 
 
 # Type alias for logger interface
@@ -193,10 +212,19 @@ def log_tool_call(display_name: str, detail_param: int | None = None):
             except Exception:
                 return ""
 
+        def _resolve_about(args, kwargs) -> str:
+            """Return the main parameter in a form for the user, or nothing if it is code or a long text."""
+            index = detail_param or 0
+            value = args[index] if index < len(args) else kwargs.get(params[index]) if index < len(params) else ""
+            if isinstance(value, list):
+                value = ", ".join(map(str, value))
+            return _format_value(value) if isinstance(value, str) and "\n" not in value else ""
+
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
+            check_stopped()
             detail = _resolve_detail(args, kwargs)
-            get_global_logger().tool_call(display_name, detail)
+            get_global_logger().tool_call(display_name, detail, _resolve_about(args, kwargs))
             return func(*args, **kwargs)
 
         return wrapper

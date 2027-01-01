@@ -2,63 +2,243 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#faf9f5, #262624);
+  --side: light-dark(#f1efe7, #1f1e1c);
+  --box: light-dark(#ffffff, #30302d);
+  --soft: light-dark(#e6e2d6, #3a3935);
+  --mine: light-dark(#dcebea, #28403f);
+  --ask: light-dark(#f8ecdb, #40332a);
+  --ink: light-dark(#1f1e1b, #f2f0e9);
+  --mute: light-dark(#636057, #b0ada2);
+  --line: light-dark(#e6e3d9, #3d3c38);
+  --edge: light-dark(#d6d2c6, #504e48);
+  --off: light-dark(#8a867a, #8a877c);
+  --accent: light-dark(#0f6674, #7cc7d1);
+  --on-accent: light-dark(#ffffff, #0b2226);
+  --warn: light-dark(#9c4221, #eda57f);
 }
 
-::-webkit-scrollbar-track {
-  background: #1e293b;
+/* Set by appearance.js. Anything else follows Windows. */
+:root[data-appearance='light'] {
+  color-scheme: light;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #475569;
+:root[data-appearance='dark'] {
+  color-scheme: dark;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply h-8 px-3 rounded-lg text-sm font-medium leading-none whitespace-nowrap flex-shrink-0 transition-colors hover:bg-soft disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-main {
+    @apply bg-accent text-on-accent hover:bg-accent hover:brightness-110;
+  }
+
+  .btn-line {
+    @apply border border-line;
+  }
+
+  .btn-quiet {
+    @apply text-mute hover:text-ink;
+  }
+
+  .btn-delete {
+    @apply text-mute hover:text-warn;
+  }
+
+  /* A round or square button with only an icon */
+  .btn-icon {
+    @apply w-8 h-8 p-0 rounded-lg flex-shrink-0 grid place-items-center text-mute transition-colors hover:bg-soft hover:text-ink;
+  }
+
+  /* A row in a list to choose from */
+  .item {
+    @apply w-full h-8 px-2.5 rounded-lg flex flex-shrink-0 items-center gap-2.5 text-sm text-left transition-colors hover:bg-soft;
+  }
+
+  .item:focus-visible,
+  .item > :focus-visible {
+    outline-offset: -2px;
+  }
+
+  .field {
+    @apply w-full h-[34px] px-2.5 rounded-lg text-sm text-ink bg-box border border-edge placeholder:text-mute transition-colors hover:border-off;
+  }
+
+  select.field {
+    @apply appearance-none pr-8 truncate cursor-pointer bg-no-repeat;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23808a8c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+    background-position: right 10px center;
+  }
+
+  /* An example request on the first screen. Each has its own color. */
+  .example {
+    --tint: light-dark(#b4492a, #ee9a7c);
+    @apply p-3.5 rounded-[14px] flex items-start gap-3 text-sm leading-normal text-left bg-box border border-line transition-colors;
+  }
+
+  .example:nth-child(2) { --tint: light-dark(#8a4a8f, #d39ad8); }
+  .example:nth-child(3) { --tint: light-dark(#8a6100, #e2b862); }
+  .example:nth-child(4) { --tint: light-dark(#3f7336, #9ccb8f); }
+  .example:nth-child(5) { --tint: light-dark(#2f66a8, #93bdf0); }
+  .example:nth-child(6) { --tint: light-dark(#0f6674, #7cc7d1); }
+
+  .example:hover {
+    border-color: var(--tint);
+  }
+
+  .example-icon {
+    @apply w-9 h-9 rounded-[10px] flex-shrink-0 grid place-items-center;
+    color: var(--tint);
+    background: color-mix(in srgb, var(--tint) 14%, transparent);
+  }
+
+  .link {
+    @apply text-accent hover:underline;
+  }
+}
+
+/* An answer, which the model writes in Markdown */
+.answer {
+  overflow-wrap: anywhere;
+}
+
+.answer > * + * {
+  margin-top: 0.75rem;
+}
+
+.answer p,
+.answer li {
+  white-space: pre-line; /* Markdown would join single lines */
+}
+
+.answer li:has(> ul, > ol, > p) {
+  white-space: normal;
+}
+
+.answer ul,
+.answer ol {
+  padding-left: 1.4rem;
+  white-space: normal;
+}
+
+.answer ul {
+  list-style: disc;
+}
+
+.answer ol {
+  list-style: decimal;
+}
+
+.answer .contains-task-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+.answer h1,
+.answer h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.answer h3,
+.answer h4,
+.answer h5,
+.answer h6 {
+  font-weight: 600;
+}
+
+.answer :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: 0.35rem;
+}
+
+.answer code {
+  padding: 0.1em 0.35em;
   border-radius: 4px;
+  background: var(--soft);
+  font-size: 0.9em;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #64748b;
+.answer pre {
+  overflow-x: auto;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: var(--side);
 }
 
-/* Message animations */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+.answer pre code {
+  padding: 0;
+  background: none;
+  overflow-wrap: normal;
+}
+
+.answer blockquote {
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--line);
+  color: var(--mute);
+}
+
+.answer hr {
+  border-color: var(--line);
+}
+
+.answer .table-box {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.answer table {
+  width: 100%;
+  overflow-wrap: normal;
+}
+
+.answer th,
+.answer td {
+  padding: 0.5rem 0.875rem;
+  text-align: left;
+}
+
+.answer th {
+  background: var(--side);
+  font-weight: 600;
+}
+
+.answer tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+/* "Saved" shows for a moment after a setting changed */
+@keyframes fade-away {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.fade-away {
+  animation: fade-away 2.5s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    transition: none !important;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  .animate-spin {
+    animation: none;
   }
-}
-
-.message-enter {
-  animation: fadeIn 0.3s ease-out;
-}
-
-/* Typing indicator */
-@keyframes bounce {
-  0%, 60%, 100% {
-    transform: translateY(0);
-  }
-  30% {
-    transform: translateY(-4px);
-  }
-}
-
-.typing-dot {
-  animation: bounce 1.4s infinite ease-in-out;
-}
-
-.typing-dot:nth-child(1) {
-  animation-delay: 0s;
-}
-
-.typing-dot:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.typing-dot:nth-child(3) {
-  animation-delay: 0.4s;
 }
