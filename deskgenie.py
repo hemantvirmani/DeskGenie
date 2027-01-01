@@ -121,7 +121,7 @@ def _run_cli() -> None:
     from utils.log_streamer import set_global_logger, ConsoleLogger
     from resources.log_strings import CLIMessages as CLI
 
-    set_global_logger(ConsoleLogger(task_id='cli'))
+    set_global_logger(ConsoleLogger())
 
     parser = argparse.ArgumentParser(description='Run the DeskGenie agent.')
     parser.add_argument('--query', type=str,

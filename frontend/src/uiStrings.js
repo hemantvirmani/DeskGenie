@@ -18,6 +18,8 @@ export const UIStrings = {
   HIDE_CHATS: "Hide the chat list",
   SHOW_CHATS: "Show the chat list",
   CLOSE: "Close",
+  CHAT_SAVE_FAILED: "This chat could not be saved: {error}",
+  CHAT_DELETE_FAILED: "The chat could not be deleted, so it will come back: {error}",
 
   // Settings.jsx strings
   SETTINGS_TITLE: "Settings",

@@ -102,33 +102,33 @@ class TestLogStreamerShortcuts:
 
 class TestConsoleLogger:
     def test_log_prints(self, capsys):
-        c = ConsoleLogger("cli")
+        c = ConsoleLogger()
         c.log("hello world", LogLevel.INFO)
         out = capsys.readouterr().out
         assert "hello world" in out
 
     def test_info_prints(self, capsys):
-        c = ConsoleLogger("cli")
+        c = ConsoleLogger()
         c.info("info msg")
         assert "info msg" in capsys.readouterr().out
 
     def test_error_prints(self, capsys):
-        c = ConsoleLogger("cli")
+        c = ConsoleLogger()
         c.error("err msg")
         assert "err msg" in capsys.readouterr().out
 
     def test_tool_call_with_detail_prints(self, capsys):
-        c = ConsoleLogger("cli")
+        c = ConsoleLogger()
         c.tool_call("Web Search", "python")
         assert "* Web Search: python" in capsys.readouterr().out
 
     def test_tool_call_without_detail_prints(self, capsys):
-        c = ConsoleLogger("cli")
+        c = ConsoleLogger()
         c.tool_call("Calc")
         assert "* Calc" in capsys.readouterr().out
 
     def test_question_warning_success_step_result_print(self, capsys):
-        c = ConsoleLogger("cli")
+        c = ConsoleLogger()
         c.question("q")
         c.warning("w")
         c.success("s")
@@ -149,7 +149,7 @@ class TestGlobalLogger:
         assert isinstance(logger, ConsoleLogger)
 
     def test_set_and_get_global_logger(self):
-        c = ConsoleLogger("global-test")
+        c = ConsoleLogger()
         set_global_logger(c)
         assert get_global_logger() is c
 

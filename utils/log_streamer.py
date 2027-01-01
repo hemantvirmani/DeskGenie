@@ -55,7 +55,7 @@ def get_global_logger() -> "Logger":
     global _global_logger
     with _global_logger_lock:
         if _global_logger is None:
-            _global_logger = ConsoleLogger(task_id="default")
+            _global_logger = ConsoleLogger()
         return _global_logger
 
 
@@ -75,8 +75,7 @@ class LogLevel(Enum):
 class ConsoleLogger:
     """Logger that prints to the console (for CLI mode), in colors that match the UI panel."""
 
-    def __init__(self, task_id: str = "cli"):
-        self.task_id = task_id
+    def __init__(self):
         # Import colorama for colored console output
         try:
             from colorama import Fore, Style

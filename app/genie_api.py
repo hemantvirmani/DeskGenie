@@ -142,13 +142,13 @@ class GenieApi:
         """List the reminders and scheduled results that the user has not opened yet."""
         return chat_storage.list_unread_chats()
 
-    def save_chat(self, chat: Dict[str, Any]) -> bool:
-        """Save or update a chat. Returns False if that failed."""
-        return chat_storage.save_chat(chat)
+    def save_chat(self, chat: Dict[str, Any]) -> None:
+        """Save or update a chat."""
+        chat_storage.save_chat(chat)
 
-    def delete_chat(self, chat_id: str) -> bool:
-        """Delete a chat. Returns False if there is none with this ID."""
-        return chat_storage.delete_chat(chat_id)
+    def delete_chat(self, chat_id: str) -> None:
+        """Delete a chat, if it was saved."""
+        chat_storage.delete_chat(chat_id)
 
     # --- Settings ---
 

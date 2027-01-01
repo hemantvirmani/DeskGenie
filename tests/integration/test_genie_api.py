@@ -59,10 +59,10 @@ class TestChats:
     def test_save_read_and_delete(self, api, sample_chat):
         assert api.list_chats() == []
         chat = {**sample_chat, "messages": [{"role": "user", "content": "Hello"}]}
-        assert api.save_chat(chat)
+        api.save_chat(chat)
         assert api.list_chats() == [chat]
-        assert api.delete_chat(chat["id"])
-        assert api.list_chats() == [] and api.delete_chat(chat["id"]) is False
+        api.delete_chat(chat["id"])
+        assert api.list_chats() == []
 
     def test_scheduled_result_is_unread_until_the_page_saves_it(self, api):
         from utils.chat_storage import save_scheduled_run

@@ -63,7 +63,7 @@ function App() {
       await api.save_chat(group)
     } catch (err) {
       savedGroups.current.delete(groupId)
-      Logger.error('CHAT_SAVE_FAILED', { error: err.message })
+      setProblem(UIStrings.CHAT_SAVE_FAILED.replace('{error}', () => err.message))
     }
   }
 
@@ -160,7 +160,7 @@ function App() {
     try {
       await api.delete_chat(groupId)
     } catch (err) {
-      Logger.error('CHAT_DELETE_FAILED', { error: err.message })
+      setProblem(UIStrings.CHAT_DELETE_FAILED.replace('{error}', () => err.message))
     }
   }
 

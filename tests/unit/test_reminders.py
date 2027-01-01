@@ -109,6 +109,12 @@ class TestShowing:
         reminders.show_due_reminders()
         assert len(shown) == 15 and len(list_unread_chats()) == 15
 
+    def test_a_full_disk_does_not_stop_the_notification(self, shown):
+        reminders._path().write_text(json.dumps([{"id": "a", "time": "2020-01-01T00:00:00", "text": "Hi"}]))
+        with patch.object(reminders, "save_scheduled_run", side_effect=OSError("disk full")):
+            reminders.show_due_reminders()
+        assert shown == [("Reminder", "Hi")] and reminders.list_reminders() == []
+
     def test_app_shows_them_and_survives_a_damaged_file(self, shown, api, tmp_dir):
         import time
         with patch.object(config, "DUE_CHECK_SECONDS", 0.05):

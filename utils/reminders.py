@@ -79,8 +79,11 @@ def show_due_reminders() -> None:
             return
         for reminder in due:
             time = format_time(datetime.fromisoformat(reminder["time"]))
-            save_scheduled_run(S.CHAT_NAME, [{"user": S.CHAT_REQUEST.format(time=time, text=reminder["text"]),
-                                              "assistant": S.CHAT_ANSWER.format(text=reminder["text"])}], limit=None)
+            try:
+                save_scheduled_run(S.CHAT_NAME, [{"user": S.CHAT_REQUEST.format(time=time, text=reminder["text"]),
+                                                  "assistant": S.CHAT_ANSWER.format(text=reminder["text"])}], limit=None)
+            except OSError as e:  # the notification must still appear
+                print(SM.REMINDERS_FAILED.format(error=e))
         save_json(_path(), [r for r in reminders if r not in due])
     for reminder in due:
         notify(S.NOTIFICATION_TITLE, reminder["text"])

@@ -3,6 +3,7 @@
 Stores each chat group as a separate JSON file in the chats directory.
 """
 
+import contextlib
 import json
 import re
 from datetime import datetime
@@ -59,47 +60,29 @@ def get_chat(chat_id: str) -> Optional[dict]:
         return None
 
 
-def save_chat(chat: dict) -> bool:
+def save_chat(chat: dict) -> None:
     """Save a chat group to disk.
 
     Args:
         chat: Chat group object with at least an 'id' field
 
-    Returns:
-        True if saved successfully, False otherwise
+    Raises:
+        OSError: If it cannot be saved.
     """
-    if "id" not in chat:
-        return False
-
-    chat_path = get_chats_dir() / f"{chat['id']}.json"
-
-    try:
-        with open(chat_path, "w", encoding="utf-8") as f:
-            json.dump(chat, f, indent=2, ensure_ascii=False)
-        return True
-    except IOError:
-        return False
+    with open(get_chats_dir() / f"{chat['id']}.json", "w", encoding="utf-8") as f:
+        json.dump(chat, f, indent=2, ensure_ascii=False)
 
 
-def delete_chat(chat_id: str) -> bool:
-    """Delete a chat group from disk.
+def delete_chat(chat_id: str) -> None:
+    """Delete a chat group from disk, if it is there.
 
     Args:
         chat_id: The chat group ID
 
-    Returns:
-        True if deleted successfully, False otherwise
+    Raises:
+        OSError: If it cannot be deleted.
     """
-    chat_path = get_chats_dir() / f"{chat_id}.json"
-
-    if not chat_path.exists():
-        return False
-
-    try:
-        chat_path.unlink()
-        return True
-    except IOError:
-        return False
+    (get_chats_dir() / f"{chat_id}.json").unlink(missing_ok=True)
 
 
 def list_unread_chats() -> list[dict]:
@@ -112,7 +95,7 @@ def list_unread_chats() -> list[dict]:
     return sorted((c for c in chats if c and c.get("unread")), key=lambda c: c.get("createdAt", 0), reverse=True)
 
 
-def save_scheduled_run(task_name: str, steps: list[dict], limit: Optional[int] = _KEEP_UNREAD_RUNS) -> bool:
+def save_scheduled_run(task_name: str, steps: list[dict], limit: Optional[int] = _KEEP_UNREAD_RUNS) -> None:
     """Save the answers of a scheduled task as a new unread chat, and drop its oldest unread ones.
 
     Args:
@@ -120,15 +103,15 @@ def save_scheduled_run(task_name: str, steps: list[dict], limit: Optional[int] =
         steps: Dicts with the 'user' request and the 'assistant' answer, in order
         limit: How many unread runs of this task to keep, or None for all
 
-    Returns:
-        True if saved successfully, False otherwise
+    Raises:
+        OSError: If the chat cannot be saved.
     """
     now = datetime.now()
     created = int(now.timestamp() * 1000)
     prefix = SCHEDULED_PREFIX + re.sub(r"\W+", "_", task_name) + "_"
     while (get_chats_dir() / f"{prefix}{created}.json").exists():  # reminders can be due at the same moment
         created += 1
-    saved = save_chat({
+    save_chat({
         "id": f"{prefix}{created}",
         "name": S.SCHEDULED_CHAT_NAME.format(task=task_name, time=f"{now:%b} {now.day}, {now.hour % 12 or 12}:{now:%M %p}"),
         "messages": [{"role": role, "content": step[role]} for step in steps for role in ("user", "assistant")],
@@ -139,21 +122,5 @@ def save_scheduled_run(task_name: str, steps: list[dict], limit: Optional[int] =
     })
     runs = [c for c in list_unread_chats() if re.fullmatch(rf"{re.escape(prefix)}\d+", c["id"])]
     for chat in runs[limit:] if limit else []:
-        delete_chat(chat["id"])
-    return saved
-
-
-def save_all_chats(chats: list[dict]) -> bool:
-    """Save multiple chat groups at once.
-
-    Args:
-        chats: List of chat group objects
-
-    Returns:
-        True if all saved successfully, False otherwise
-    """
-    success = True
-    for chat in chats:
-        if not save_chat(chat):
-            success = False
-    return success
+        with contextlib.suppress(OSError):  # the next run tries again
+            delete_chat(chat["id"])
